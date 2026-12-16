@@ -26,6 +26,7 @@ import androidx.compose.foundation.background as bg2
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import com.jinatra.pursio.MainVm
+import com.jinatra.pursio.core.Dates
 import com.jinatra.pursio.ui.components.*
 import com.jinatra.pursio.ui.theme.PT
 import com.jinatra.pursio.ui.theme.Themes
@@ -48,6 +49,18 @@ fun SettingsScreen(vm: MainVm, onBack: () -> Unit, onPin: () -> Unit, onAi: () -
             val text = ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.readText().orEmpty()
             msg = "Imported ${vm.importCsv(text)} rows"
         }
+    }
+    var backupAsk by remember { mutableStateOf(false) }
+    var backupPw by remember { mutableStateOf<CharArray?>(null) }
+    var restoreBlob by remember { mutableStateOf<ByteArray?>(null) }
+    val backupSave = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val pw = backupPw; backupPw = null
+        if (uri != null && pw != null) scope.launch {
+            val bytes = vm.backup(pw); ctx.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }; msg = "Backup saved"
+        }
+    }
+    val restorePick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) restoreBlob = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }
     }
     ScreenScaffold("Settings", onBack) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -93,6 +106,8 @@ fun SettingsScreen(vm: MainVm, onBack: () -> Unit, onPin: () -> Unit, onAi: () -
             }
             PCard {
                 Text("Your data", color = t.tx, style = MaterialTheme.typography.titleMedium)
+                NavRow(Icons.Rounded.Lock, "Encrypted backup", "A password-protected file you keep safe") { backupAsk = true }
+                NavRow(Icons.Rounded.Restore, "Restore from backup", "Replaces what is on this phone") { restorePick.launch(arrayOf("*/*")) }
                 NavRow(Icons.Rounded.FileUpload, "Export CSV", "All transactions") { export.launch("pursio-export.csv") }
                 NavRow(Icons.Rounded.FileDownload, "Import CSV", "A file in the same format") { import.launch(arrayOf("text/*", "application/csv")) }
                 if (st.demoData) NavRow(Icons.Rounded.DeleteSweep, "Remove sample data", "Keeps your settings") { vm.removeDemo() } else NavRow(Icons.Rounded.Science, "Load sample data", "A month of example spending") { vm.loadDemo() }
@@ -101,6 +116,29 @@ fun SettingsScreen(vm: MainVm, onBack: () -> Unit, onPin: () -> Unit, onAi: () -
             }
             Text("Pursio 0.1.0 \u00B7 by Jinatra \u00B7 GPLv3", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(4.dp))
         }
+    }
+    if (backupAsk) {
+        var p1 by remember { mutableStateOf("") }; var p2 by remember { mutableStateOf("") }
+        AlertDialog(onDismissRequest = { backupAsk = false }, title = { Text("Choose a backup password") }, text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("You will need it to restore. Pursio cannot recover it for you.", style = MaterialTheme.typography.bodyMedium)
+                Field(p1, { p1 = it }, "Password (8+ characters)", visual = true)
+                Field(p2, { p2 = it }, "Repeat password", visual = true, isError = p2.isNotEmpty() && p1 != p2)
+            }
+        }, confirmButton = {
+            TextButton({ backupPw = p1.toCharArray(); backupAsk = false; backupSave.launch("pursio-backup-${Dates.today()}.pursio") }, enabled = p1.length >= 8 && p1 == p2) { Text("Save file") }
+        }, dismissButton = { TextButton({ backupAsk = false }) { Text("Cancel") } })
+    }
+    restoreBlob?.let { blob ->
+        var pw by remember { mutableStateOf("") }; var wrong by remember { mutableStateOf(false) }
+        AlertDialog(onDismissRequest = { restoreBlob = null }, title = { Text("Restore backup?") }, text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Everything on this phone is replaced by the backup. This cannot be undone.", style = MaterialTheme.typography.bodyMedium)
+                Field(pw, { pw = it; wrong = false }, "Backup password", visual = true, isError = wrong, supporting = if (wrong) "Wrong password, or not a Pursio backup" else null)
+            }
+        }, confirmButton = {
+            TextButton({ scope.launch { if (vm.restore(blob, pw.toCharArray())) { restoreBlob = null; msg = "Restored" } else wrong = true } }, enabled = pw.isNotEmpty()) { Text("Restore", color = t.warn) }
+        }, dismissButton = { TextButton({ restoreBlob = null }) { Text("Cancel") } })
     }
     if (confirmWipe) AlertDialog(onDismissRequest = { confirmWipe = false }, title = { Text("Erase everything?") },
         text = { Text("All accounts, transactions, budgets and goals on this phone will be deleted. This cannot be undone.") },

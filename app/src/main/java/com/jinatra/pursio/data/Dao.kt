@@ -21,6 +21,19 @@ interface PursioDao {
     @Query("SELECT * FROM ReviewItemE WHERE receivedAt >= :from") suspend fun reviewsSince(from: Long): List<ReviewItemE>
     @Query("SELECT categoryId FROM TxnE WHERE merchant = :m COLLATE NOCASE AND categoryId IS NOT NULL ORDER BY occurredAt DESC LIMIT 1") suspend fun lastCategoryFor(m: String): String?
     @Query("SELECT * FROM AccountE WHERE archived = 0 ORDER BY name") suspend fun accountsNow(): List<AccountE>
+    @Query("SELECT * FROM AccountE") suspend fun allAccountE(): List<AccountE>
+    @Query("SELECT * FROM CategoryE") suspend fun allCategoryE(): List<CategoryE>
+    @Query("SELECT * FROM TxnE") suspend fun allTxnE(): List<TxnE>
+    @Query("SELECT * FROM BudgetE") suspend fun allBudgetE(): List<BudgetE>
+    @Query("SELECT * FROM GoalE") suspend fun allGoalE(): List<GoalE>
+    @Query("SELECT * FROM BillE") suspend fun allBillE(): List<BillE>
+    @Query("SELECT * FROM DebtE") suspend fun allDebtE(): List<DebtE>
+    @Query("SELECT * FROM RecurringE") suspend fun allRecurringE(): List<RecurringE>
+    @Query("SELECT * FROM GroupE") suspend fun allGroupE(): List<GroupE>
+    @Query("SELECT * FROM MemberE") suspend fun allMemberE(): List<MemberE>
+    @Query("SELECT * FROM SplitExpenseE") suspend fun allSplitExpenseE(): List<SplitExpenseE>
+    @Query("SELECT * FROM SplitShareE") suspend fun allSplitShareE(): List<SplitShareE>
+    @Query("SELECT * FROM SettlementE") suspend fun allSettlementE(): List<SettlementE>
     @Query("SELECT COUNT(*) FROM AccountE") suspend fun accountCount(): Int
     @Query("SELECT COUNT(*) FROM CategoryE") suspend fun categoryCount(): Int
 

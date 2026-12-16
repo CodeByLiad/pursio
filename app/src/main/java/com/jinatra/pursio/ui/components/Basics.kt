@@ -13,6 +13,10 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -109,10 +113,11 @@ fun TextAction(text: String, onClick: () -> Unit) {
 }
 
 @Composable
-fun Field(value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier, keyboard: androidx.compose.foundation.text.KeyboardOptions = androidx.compose.foundation.text.KeyboardOptions.Default, singleLine: Boolean = true, supporting: String? = null, isError: Boolean = false) {
+fun Field(value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier, keyboard: androidx.compose.foundation.text.KeyboardOptions = androidx.compose.foundation.text.KeyboardOptions.Default, singleLine: Boolean = true, supporting: String? = null, isError: Boolean = false, visual: Boolean = false) {
     val t = PT.c
     OutlinedTextField(value, onChange, modifier.fillMaxWidth(), label = { Text(label) }, singleLine = singleLine, shape = SmallShape,
-        keyboardOptions = keyboard, isError = isError,
+        keyboardOptions = if (visual) keyboard.copy(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password) else keyboard, isError = isError,
+        visualTransformation = if (visual) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         supportingText = supporting?.let { { Text(it) } },
         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = t.pri, unfocusedBorderColor = t.line, focusedLabelColor = t.priText,
             unfocusedLabelColor = t.mut, focusedTextColor = t.tx, unfocusedTextColor = t.tx, cursorColor = t.pri, focusedContainerColor = t.surf, unfocusedContainerColor = t.surf))
@@ -166,4 +171,21 @@ fun Chip(selected: Boolean, onClick: () -> Unit, label: @Composable () -> Unit, 
         colors = FilterChipDefaults.filterChipColors(
             containerColor = t.surf, labelColor = t.tx, selectedContainerColor = t.pri.copy(alpha = .2f), selectedLabelColor = t.priText),
         border = FilterChipDefaults.filterChipBorder(true, selected, borderColor = t.line, selectedBorderColor = t.pri))
+}
+
+/** A dropdown that shows one chosen option; options are (id, label). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun Dropdown(label: String, options: List<Pair<String, String>>, selected: String?, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
+    val t = PT.c
+    var open by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(open, { open = it }, modifier) {
+        OutlinedTextField(options.firstOrNull { it.first == selected }?.second ?: "", {}, Modifier.menuAnchor().fillMaxWidth(), readOnly = true,
+            label = { Text(label) }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) }, shape = SmallShape, singleLine = true,
+            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = t.pri, unfocusedBorderColor = t.line, focusedLabelColor = t.priText,
+                unfocusedLabelColor = t.mut, focusedTextColor = t.tx, unfocusedTextColor = t.tx, focusedContainerColor = t.surf, unfocusedContainerColor = t.surf))
+        ExposedDropdownMenu(open, { open = false }) {
+            options.forEach { (id, l) -> DropdownMenuItem({ Text(l) }, { onSelect(id); open = false }, Modifier.heightIn(min = 48.dp)) }
+        }
+    }
 }

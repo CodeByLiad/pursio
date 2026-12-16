@@ -1,1 +1,2 @@
 -keep class net.zetetic.** { *; }
+-keep class com.jinatra.pursio.data.*E { *; }

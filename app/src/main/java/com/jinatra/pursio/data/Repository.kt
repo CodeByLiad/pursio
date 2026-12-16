@@ -145,6 +145,59 @@ class Repository(ctx: Context, val prefs: Prefs) {
         dao.deleteMembersOf(id); dao.deleteGroup(id)
     }
 
+    suspend fun exportBackup(password: CharArray): ByteArray {
+        val root = org.json.JSONObject().put("app", "pursio").put("schema", 3).put("currency", prefs.currency)
+        for (c in BackupJson.classes) {
+            val rows: List<Any> = when (c) {
+        AccountE::class.java -> dao.allAccountE()
+        CategoryE::class.java -> dao.allCategoryE()
+        TxnE::class.java -> dao.allTxnE()
+        BudgetE::class.java -> dao.allBudgetE()
+        GoalE::class.java -> dao.allGoalE()
+        BillE::class.java -> dao.allBillE()
+        DebtE::class.java -> dao.allDebtE()
+        RecurringE::class.java -> dao.allRecurringE()
+        GroupE::class.java -> dao.allGroupE()
+        MemberE::class.java -> dao.allMemberE()
+        SplitExpenseE::class.java -> dao.allSplitExpenseE()
+        SplitShareE::class.java -> dao.allSplitShareE()
+        SettlementE::class.java -> dao.allSettlementE()
+                else -> emptyList()
+            }
+            root.put(c.simpleName, BackupJson.toJson(rows, c))
+        }
+        return BackupCrypto.seal(root.toString().toByteArray(), password)
+    }
+
+    /** Replaces everything on the phone with the backup. Returns false (and changes nothing) if the password or file is wrong. */
+    suspend fun importBackup(blob: ByteArray, password: CharArray): Boolean {
+        val plain = BackupCrypto.open(blob, password) ?: run { android.util.Log.e("PursioBackup", "decrypt failed, blob=" + blob.size); return false }
+        val root = try { org.json.JSONObject(String(plain)) } catch (e: Exception) { return false }
+        if (root.optString("app") != "pursio") return false
+        val parsed = try { BackupJson.classes.map { c -> BackupJson.fromJson(root.optJSONArray(c.simpleName) ?: org.json.JSONArray(), c) } } catch (e: Exception) { android.util.Log.e("PursioBackup", "parse failed: " + e); return false }
+        wipeAll()
+        parsed.flatten().forEach { r ->
+            when (r) {
+            is AccountE -> dao.put(r)
+            is CategoryE -> dao.put(r)
+            is TxnE -> dao.put(r)
+            is BudgetE -> dao.put(r)
+            is GoalE -> dao.put(r)
+            is BillE -> dao.put(r)
+            is DebtE -> dao.put(r)
+            is RecurringE -> dao.put(r)
+            is GroupE -> dao.put(r)
+            is MemberE -> dao.put(r)
+            is SplitExpenseE -> dao.put(r)
+            is SplitShareE -> dao.put(r)
+            is SettlementE -> dao.put(r)
+            }
+        }
+        prefs.currency = root.optString("currency", prefs.currency)
+        prefs.onboarded = true; prefs.demoData = false
+        return true
+    }
+
     suspend fun saveAccount(a: AccountE) = dao.put(a)
     suspend fun saveGoal(g: GoalE) = dao.put(g)
     suspend fun deleteGoal(id: String) = dao.deleteGoal(id)

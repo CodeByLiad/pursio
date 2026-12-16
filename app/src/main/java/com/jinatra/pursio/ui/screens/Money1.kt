@@ -60,42 +60,44 @@ fun AddTxnScreen(vm: MainVm, editId: String?, onDone: () -> Unit) {
     val shown = cats.filter { it.kind == if (kind == "income") "income" else "expense" }
     val day = Dates.toDate(at)
     ScreenScaffold(if (existing != null) "Edit transaction" else "Add transaction", onDone) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (existing == null || !isTransfer) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 buildList { add("expense" to "Expense"); add("income" to "Income"); if (existing == null && accts.size > 1) add("transfer" to "Transfer") }.forEach { (k, l) ->
                     Chip(kind == k, { kind = k; cat = null }, { Text(l) }, Modifier.heightIn(min = 48.dp))
                 }
             }
-            Field(amount, { amount = it }, "Amount ($cur)", keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                isError = amount.isNotEmpty() && !valid, supporting = if (amount.isNotEmpty() && parsed == null) "Enter a positive number with up to ${Money.digits(cur)} decimals" else null)
-            if (kind != "transfer") {
-                Field(merchant, { merchant = it }, if (kind == "income") "From" else "Where")
-                Text("Category", color = t.mut, style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    shown.forEach { c -> Chip(cat == c.id, { cat = c.id }, { Text(c.name) }, Modifier.heightIn(min = 48.dp)) }
+            PCard {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Field(amount, { amount = it }, "Amount ($cur)", keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        isError = amount.isNotEmpty() && !valid, supporting = if (amount.isNotEmpty() && parsed == null) "Enter a positive number with up to ${Money.digits(cur)} decimals" else null)
+                    if (kind != "transfer") Field(merchant, { merchant = it }, if (kind == "income") "From" else "Where")
+                    if (kind == "transfer" && !isTransfer) {
+                        Dropdown("From account", accts.filter { it.id != to }.map { it.id to it.name }, from, { acct = it; if (toAcct == it) toAcct = null })
+                        Dropdown("To account", accts.filter { it.id != from }.map { it.id to it.name }, to, { toAcct = it })
+                    } else if (accts.size > 1 && !isTransfer) Dropdown("Account", accts.map { it.id to it.name }, from, { acct = it })
                 }
             }
-            if (accts.size > 1 && !isTransfer) {
-                Text(if (kind == "transfer") "From" else "Account", color = t.mut, style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    accts.forEach { a -> Chip(from == a.id, { acct = a.id; if (toAcct == a.id) toAcct = null }, { Text(a.name) }, Modifier.heightIn(min = 48.dp)) }
+            if (kind != "transfer") PCard {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Category", color = t.mut, style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        shown.forEach { c -> Chip(cat == c.id, { cat = c.id }, { Text(c.name) }, Modifier.heightIn(min = 48.dp)) }
+                    }
                 }
             }
-            if (kind == "transfer") {
-                Text("To", color = t.mut, style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    accts.filter { it.id != from }.forEach { a -> Chip(to == a.id, { toAcct = a.id }, { Text(a.name) }, Modifier.heightIn(min = 48.dp)) }
+            PCard {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Date", color = t.mut, style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Chip(day == Dates.today(), { at = System.currentTimeMillis() }, { Text("Today") }, Modifier.heightIn(min = 48.dp))
+                        Chip(day == Dates.today().minusDays(1), { at = System.currentTimeMillis() - 86_400_000L }, { Text("Yesterday") }, Modifier.heightIn(min = 48.dp))
+                        Chip(day != Dates.today() && day != Dates.today().minusDays(1), { picking = true }, { Text(if (day != Dates.today() && day != Dates.today().minusDays(1)) day.toString() else "Pick a date") }, Modifier.heightIn(min = 48.dp))
+                    }
+                    if (existing == null && kind != "transfer") ToggleRow("Repeat every month", "On the ${Dates.ordinal(day.dayOfMonth)}, added for you", repeat) { repeat = it }
+                    Field(note, { note = it }, "Note (optional)")
+                    if (existing != null && existing.source != "manual") Text("Added from ${existing.source}. Change anything that is wrong.", color = t.mut, style = MaterialTheme.typography.bodySmall)
                 }
             }
-            Text("Date", color = t.mut, style = MaterialTheme.typography.labelLarge)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip(day == Dates.today(), { at = System.currentTimeMillis() }, { Text("Today") }, Modifier.heightIn(min = 48.dp))
-                Chip(day == Dates.today().minusDays(1), { at = System.currentTimeMillis() - 86_400_000L }, { Text("Yesterday") }, Modifier.heightIn(min = 48.dp))
-                Chip(day != Dates.today() && day != Dates.today().minusDays(1), { picking = true }, { Text(if (day != Dates.today() && day != Dates.today().minusDays(1)) day.toString() else "Pick a date") }, Modifier.heightIn(min = 48.dp))
-            }
-            if (existing == null && kind != "transfer") ToggleRow("Repeat every month", "On the ${Dates.ordinal(Dates.toDate(at).dayOfMonth)}, added for you", repeat) { repeat = it }
-            Field(note, { note = it }, "Note (optional)")
-            if (existing != null && existing.source != "manual") Text("Added from ${existing.source}. Change anything that is wrong.", color = t.mut, style = MaterialTheme.typography.bodySmall)
         }
         Box(Modifier.padding(20.dp).navigationBarsPadding().imePadding()) {
             PrimaryButton(if (existing != null) "Save changes" else "Save", {

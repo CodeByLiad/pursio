@@ -129,6 +129,8 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     fun wipe() = viewModelScope.launch { repo.wipeAll(); refreshSettings() }
     fun removeDemo() = viewModelScope.launch { repo.wipeAll(); repo.completeOnboarding(prefs.currency, "Cash", 0, 0, false); prefs.onboarded = true; refreshSettings() }
     fun loadDemo() = viewModelScope.launch { repo.loadDemo(prefs.currency); prefs.demoData = true; refreshSettings() }
+    suspend fun backup(pw: CharArray): ByteArray = repo.exportBackup(pw)
+    suspend fun restore(blob: ByteArray, pw: CharArray): Boolean = repo.importBackup(blob, pw).also { if (it) refreshSettings() }
     suspend fun csv(): String = repo.exportCsv(allTxns.value, categories.value.associateBy { it.id }, accounts.value.associateBy { it.id })
     suspend fun importCsv(text: String): Int = accounts.value.firstOrNull()?.let { repo.importCsv(text, it.id, categories.value) } ?: 0
 

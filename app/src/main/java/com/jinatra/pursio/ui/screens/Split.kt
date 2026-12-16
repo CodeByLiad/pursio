@@ -194,33 +194,38 @@ fun SplitAddScreen(vm: MainVm, groupId: String, onDone: () -> Unit) {
         else -> null
     }
     ScreenScaffold("Add expense", onDone) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Field(title, { title = it }, "What was it for")
-            Field(amount, { amount = it }, "Total ($cur)", keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), isError = amount.isNotEmpty() && total == null)
-            Text("Paid by", color = t.mut, style = MaterialTheme.typography.labelLarge)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { v.members.forEach { m -> Chip(paidBy == m.id, { paidBy = m.id }, { Text(m.name) }, Modifier.heightIn(min = 48.dp)) } }
-            Text("Split between", color = t.mut, style = MaterialTheme.typography.labelLarge)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                v.members.forEach { m -> Chip(m.id in picked, { picked = if (m.id in picked) picked - m.id else picked + m.id }, { Text(m.name) }, Modifier.heightIn(min = 48.dp)) }
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("equal" to "Equally", "exact" to "Exact amounts", "percent" to "Percent", "shares" to "Shares").forEach { (k, l) -> Chip(method == k, { method = k }, { Text(l) }, Modifier.heightIn(min = 48.dp)) }
-            }
-            if (method != "equal") ids.forEach { m ->
-                Field(entries[m] ?: "", { entries[m] = it }, v.name(m) + when (method) { "exact" -> " ($cur)"; "percent" -> " (%)"; else -> " (shares)" },
-                    keyboard = KeyboardOptions(keyboardType = if (method == "shares") KeyboardType.Number else KeyboardType.Decimal))
-            }
-            hint?.let { Text(it, color = if (shares != null) t.ok else t.mut, style = MaterialTheme.typography.bodyMedium) }
-            if (v.me != null && v.me.id in picked) {
-                Text("Your share goes to", color = t.mut, style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    cats.filter { it.kind == "expense" }.forEach { c -> Chip(cat == c.id, { cat = c.id }, { Text(c.name) }, Modifier.heightIn(min = 48.dp)) }
-                }
-                if (accts.size > 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    accts.forEach { a -> Chip((acct ?: accts.first().id) == a.id, { acct = a.id }, { Text(a.name) }, Modifier.heightIn(min = 48.dp)) }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            PCard {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Field(title, { title = it }, "What was it for")
+                    Field(amount, { amount = it }, "Total ($cur)", keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), isError = amount.isNotEmpty() && total == null)
+                    Dropdown("Paid by", v.members.map { it.id to it.name }, paidBy, { paidBy = it })
                 }
             }
-            if (shares != null && v.me != null && v.me.id in picked) Text("Your share: " + Money.format(shares[v.me.id] ?: 0, cur) + ". That is what counts as your spending.", color = t.mut, style = MaterialTheme.typography.bodySmall)
+            PCard {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Split between", color = t.mut, style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        v.members.forEach { m -> Chip(m.id in picked, { picked = if (m.id in picked) picked - m.id else picked + m.id }, { Text(m.name) }, Modifier.heightIn(min = 48.dp)) }
+                    }
+                    Dropdown("How to split", listOf("equal" to "Equally", "exact" to "Exact amounts", "percent" to "Percent", "shares" to "Shares"), method, { method = it })
+                    if (method != "equal") ids.forEach { m ->
+                        Field(entries[m] ?: "", { entries[m] = it }, v.name(m) + when (method) { "exact" -> " ($cur)"; "percent" -> " (%)"; else -> " (shares)" },
+                            keyboard = KeyboardOptions(keyboardType = if (method == "shares") KeyboardType.Number else KeyboardType.Decimal))
+                    }
+                    hint?.let { Text(it, color = if (shares != null) t.ok else t.mut, style = MaterialTheme.typography.bodyMedium) }
+                }
+            }
+            if (v.me != null && v.me.id in picked) PCard {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Your share goes to", color = t.mut, style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        cats.filter { it.kind == "expense" }.forEach { c -> Chip(cat == c.id, { cat = c.id }, { Text(c.name) }, Modifier.heightIn(min = 48.dp)) }
+                    }
+                    if (accts.size > 1) Dropdown("Account", accts.map { it.id to it.name }, acct ?: accts.first().id, { acct = it })
+                    if (shares != null) Text("Your share: " + Money.format(shares[v.me.id] ?: 0, cur) + ". That is what counts as your spending.", color = t.mut, style = MaterialTheme.typography.bodySmall)
+                }
+            }
         }
         Box(Modifier.padding(20.dp).navigationBarsPadding().imePadding()) {
             PrimaryButton("Save", {
