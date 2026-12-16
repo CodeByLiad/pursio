@@ -71,6 +71,8 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     val reviews = repo.reviews.keep(emptyList())
     val month = MutableStateFlow(YearMonth.now())
     val monthTxns = month.flatMapLatest { repo.monthTxns(it) }.keep(emptyList())
+    /** The month that is happening now, for Plan. Reports can page `month` elsewhere without touching this. */
+    val thisMonthTxns = allTxns.map { l -> val ym = YearMonth.now(); l.filter { YearMonth.from(Dates.toDate(it.occurredAt)) == ym } }.keep(emptyList())
 
     /** Balance per account: opening plus income and transfers in, minus expenses and transfers out. */
     val balances = combine(accounts, allTxns) { a, t ->
@@ -106,6 +108,11 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     // ---- actions
     fun addExpense(accountId: String, minor: Long, merchant: String, categoryId: String?, note: String, kind: String = "expense", at: Long = System.currentTimeMillis()) =
         viewModelScope.launch { repo.addTxn(TxnE(accountId = accountId, kind = kind, amountMinor = minor, categoryId = categoryId, merchant = merchant, note = note, occurredAt = at)) }
+    /** Both halves of a transfer change together, so the two account balances stay equal and opposite. */
+    fun editTransfer(out: TxnE, minor: Long, note: String, at: Long) = viewModelScope.launch {
+        repo.addTxn(out.copy(amountMinor = minor, note = note, occurredAt = at))
+        allTxns.value.firstOrNull { it.id == out.id + "-in" }?.let { repo.addTxn(it.copy(amountMinor = minor, note = note, occurredAt = at)) }
+    }
     fun saveTxn(t: TxnE) = viewModelScope.launch { repo.addTxn(t) }
     fun transfer(from: String, to: String, minor: Long, note: String, at: Long) = viewModelScope.launch { repo.transfer(from, to, minor, note, at) }
     fun deleteTxn(id: String) = viewModelScope.launch { repo.deleteTxn(id) }
@@ -126,7 +133,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     fun dismissReview(id: String) = viewModelScope.launch { repo.dismissReview(id) }
     fun finishOnboarding(cur: String, acct: String, opening: Long, budget: Long, demo: Boolean) =
         viewModelScope.launch { repo.completeOnboarding(cur, acct, opening, budget, demo); refreshSettings() }
-    fun wipe() = viewModelScope.launch { repo.wipeAll(); refreshSettings() }
+    fun wipe() = viewModelScope.launch { repo.wipeAll(); secrets.putApiKey(""); prefs.aiMode = "none"; refreshSettings() }
     fun removeDemo() = viewModelScope.launch { repo.wipeAll(); repo.completeOnboarding(prefs.currency, "Cash", 0, 0, false); prefs.onboarded = true; refreshSettings() }
     fun loadDemo() = viewModelScope.launch { repo.loadDemo(prefs.currency); prefs.demoData = true; refreshSettings() }
     suspend fun backup(pw: CharArray): ByteArray = repo.exportBackup(pw)

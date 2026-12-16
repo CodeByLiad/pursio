@@ -34,7 +34,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(vm: MainVm, onBack: () -> Unit, onPin: () -> Unit, onAi: () -> Unit) {
+fun SettingsScreen(vm: MainVm, onBack: () -> Unit, onPin: () -> Unit, onAi: () -> Unit, onPrivacy: () -> Unit) {
     val t = PT.c
     val st by vm.settings.collectAsState()
     val ctx = LocalContext.current
@@ -89,6 +89,7 @@ fun SettingsScreen(vm: MainVm, onBack: () -> Unit, onPin: () -> Unit, onAi: () -
             }
             PCard {
                 Text("Privacy and lock", color = t.tx, style = MaterialTheme.typography.titleMedium)
+                NavRow(Icons.Rounded.PrivacyTip, "Privacy policy", "What Pursio stores, reads and sends", onPrivacy)
                 ToggleRow("App lock", if (st.lockEnabled) "PIN is set" else "Ask for a PIN when the app opens", st.lockEnabled) { v -> if (v) onPin() else vm.edit { clearPin() } }
                 if (st.lockEnabled) {
                     ToggleRow("Use fingerprint or face", null, st.biometric) { v -> vm.edit { biometric = v } }
@@ -149,16 +150,25 @@ fun SettingsScreen(vm: MainVm, onBack: () -> Unit, onPin: () -> Unit, onAi: () -
 @Composable
 fun PrivacyScreen(onBack: () -> Unit) {
     val t = PT.c
-    ScreenScaffold("Privacy", onBack) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    ScreenScaffold("Privacy policy", onBack) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text("Pursio by Jinatra \u00B7 Version 0.1 \u00B7 Updated 17 December 2026", color = t.mut, style = MaterialTheme.typography.bodySmall)
+            Text("The short version: your money data stays on your phone. Jinatra has no server, no accounts and no analytics for Pursio, so we cannot see your data.", color = t.tx, style = MaterialTheme.typography.bodyLarge)
             listOf(
-                "Your data stays on this phone" to "Everything is stored in an encrypted database. Pursio has no server and no account.",
-                "No trackers" to "No analytics, ads, Firebase or Google Play Services.",
-                "Network is off unless you turn something on" to "The only features that go online are AI with your own key, model downloads and sync you set up. Each one is opt-in.",
-                "What AI sees" to "When you ask the AI, Pursio sends a short summary of your plan figures, never your transactions or message text.",
-                "Auto-capture" to "Off until you turn it on. Payment alerts are read on this phone only. Alerts Pursio cannot read with confidence are kept for 7 days in Needs review, then deleted.",
-                "You can leave" to "Export everything as CSV, or erase it all, any time from Settings.",
-            ).forEach { (h, b) -> PCard { Text(h, color = t.tx, style = MaterialTheme.typography.titleMedium); Text(b, color = t.mut, style = MaterialTheme.typography.bodyMedium) } }
+                "What Pursio stores" to "Your accounts, transactions, budgets, goals, bills, debts, repeating items and split groups. They live in a database on this phone, encrypted with a key that is kept in the Android Keystore. Settings such as your theme and currency are stored on the phone too. Android backup is switched off for Pursio, so this data is not copied to your Google account.",
+                "What Pursio can read, only if you allow it" to "Payment notifications: off until you turn it on here and give Notification access in Android. Pursio looks at notifications from all apps to find payments, keeps only what looks like a payment, and ignores the rest.\nText messages: off until you turn it on and allow SMS. One-time codes and promotions are ignored.\nA message Pursio is not sure about is kept for 7 days in Needs review so you can decide, then deleted. Messages are never uploaded.\nNotifications from Pursio itself, such as bill reminders, are optional.",
+                "What leaves your phone" to "With every optional feature off, Pursio makes no network requests.\nAI with your own key: when you chat, Pursio sends a short summary of your plan figures and your question to the service address you entered, over https. It never sends your transactions or message text. Your key is stored encrypted on the phone. The AI provider's own privacy terms apply to what you send them.\nPursio has no ads, tracking, crash reporting, Firebase or Google Play Services.",
+                "App lock" to "A PIN you choose, optionally with fingerprint or face. The PIN is stored as a salted hash. After five wrong tries the lock makes you wait. While the lock is on, Pursio hides its content from screenshots and the recent-apps view.",
+                "Backups and exports" to "An encrypted backup is a file protected by a password only you know. If you lose the password, nobody can recover it, including Jinatra. A CSV export is plain text: keep it somewhere safe. Pursio only writes these files where you choose.",
+                "Sharing" to "Split summaries are shared only when you tap Share, through the app you pick. The people in a split group do not need Pursio and are stored only as names on your phone.",
+                "Your control" to "You can export your data, restore from a backup, remove sample data, or erase everything from Settings at any time. Erasing also removes your AI key. Uninstalling Pursio removes the rest.",
+                "Children" to "Pursio does not collect personal information from anyone, children included.",
+                "Changes and contact" to "If this policy changes, the new version ships inside the app and the date above changes. Pursio is open source under GPLv3, so you can read exactly what it does. A contact address will be added before the first public release.",
+            ).forEach { (h, b) -> PCard { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(h, color = t.tx, style = MaterialTheme.typography.titleMedium)
+                b.split("\n").forEach { Text(it, color = t.mut, style = MaterialTheme.typography.bodyMedium) }
+            } } }
+            Spacer(Modifier.height(24.dp))
         }
     }
 }
@@ -197,14 +207,16 @@ fun PinSetupScreen(vm: MainVm, onDone: () -> Unit) {
 fun LockScreen(vm: MainVm, onUnlock: () -> Unit, onBiometric: (() -> Unit)?) {
     val t = PT.c
     var pin by remember { mutableStateOf("") }; var bad by remember { mutableStateOf(false) }
+    var wait by remember { mutableStateOf(vm.prefs.lockoutLeftMs()) }
+    LaunchedEffect(wait > 0) { while (wait > 0) { kotlinx.coroutines.delay(500); wait = vm.prefs.lockoutLeftMs() } }
     Column(Modifier.fillMaxSize().background(t.bg).statusBarsPadding().navigationBarsPadding().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Icon(Icons.Rounded.Lock, null, tint = t.priText, modifier = Modifier.size(36.dp))
         Spacer(Modifier.height(12.dp))
         Text("Pursio is locked", color = t.tx, style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(20.dp))
-        Field(pin, { pin = it.filter(Char::isDigit).take(8); bad = false }, "PIN", keyboard = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), isError = bad, supporting = if (bad) "Wrong PIN" else null)
+        Field(pin, { pin = it.filter(Char::isDigit).take(8); bad = false }, "PIN", keyboard = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), isError = bad || wait > 0, supporting = if (wait > 0) "Too many tries. Wait ${(wait + 999) / 1000} s" else if (bad) "Wrong PIN" else null)
         Spacer(Modifier.height(12.dp))
-        PrimaryButton("Unlock", { if (vm.prefs.checkPin(pin)) onUnlock() else { bad = true; pin = "" } }, enabled = pin.length >= 4)
+        PrimaryButton("Unlock", { if (vm.prefs.checkPin(pin)) { vm.prefs.clearPinFails(); onUnlock() } else { vm.prefs.recordWrongPin(); wait = vm.prefs.lockoutLeftMs(); bad = true; pin = "" } }, enabled = pin.length >= 4 && wait == 0L)
         if (onBiometric != null) TextAction("Use fingerprint or face", onBiometric)
     }
 }
@@ -242,11 +254,11 @@ private fun CapturePanel(vm: MainVm, st: com.jinatra.pursio.Settings) {
 private fun RemindersPanel(vm: MainVm, st: com.jinatra.pursio.Settings) {
     val t = PT.c
     val ctx = LocalContext.current
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> vm.edit { billReminders = ok } }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> vm.edit { billReminders = ok }; if (ok) com.jinatra.pursio.capture.Reminders.checkNow(ctx) }
     PCard {
         Text("Reminders", color = t.tx, style = MaterialTheme.typography.titleMedium)
         ToggleRow("Bill reminders", "A notice up to 2 days before a bill is due", st.billReminders) { v ->
-            if (v && !com.jinatra.pursio.capture.Reminders.canNotify(ctx)) ask.launch(android.Manifest.permission.POST_NOTIFICATIONS) else vm.edit { billReminders = v }
+            if (v && !com.jinatra.pursio.capture.Reminders.canNotify(ctx)) ask.launch(android.Manifest.permission.POST_NOTIFICATIONS) else { vm.edit { billReminders = v }; if (v) com.jinatra.pursio.capture.Reminders.checkNow(ctx) }
         }
     }
 }

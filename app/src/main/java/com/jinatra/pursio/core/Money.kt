@@ -46,13 +46,14 @@ object Money {
         val d = digits(currency)
         val t = text.trim().replace(" ", "")
         if (t.isEmpty()) return null
-        val norm = if (t.contains(',') && !t.contains('.')) t.replace(',', '.') else t.replace(",", "")
+        val norm = if (t.contains(',') && !t.contains('.') && !(t.count { it == ',' } == 1 && t.substringAfter(',').length == 3 && d != 3)) t.replace(',', '.') else t.replace(",", "")
         val parts = norm.split('.')
         if (parts.size > 2 || parts[0].any { !it.isDigit() }) return null
         val frac = parts.getOrNull(1) ?: ""
         if (frac.any { !it.isDigit() } || frac.length > d) return null
         val whole = if (parts[0].isEmpty()) 0L else parts[0].toLongOrNull() ?: return null
         val fracMinor = if (d == 0) 0L else frac.padEnd(d, '0').toLongOrNull() ?: 0L
+        if (whole > Long.MAX_VALUE / pow10(d) / 2) return null
         return whole * pow10(d) + fracMinor
     }
 }

@@ -63,7 +63,7 @@ fun SplitGroupsScreen(vm: MainVm, onBack: () -> Unit, onOpen: (String) -> Unit) 
                 val v = rememberGroupView(vm, g.id)
                 PCard(onClick = { onOpen(g.id) }) {
                     Text(g.name, color = t.tx, style = MaterialTheme.typography.titleMedium)
-                    Text("${v?.members?.size ?: 0} people", color = t.mut, style = MaterialTheme.typography.bodySmall)
+                    Text((v?.members?.size ?: 0).let { if (it == 1) "1 person" else "$it people" }, color = t.mut, style = MaterialTheme.typography.bodySmall)
                     val net = v?.myNet ?: 0L
                     Text(netText(net, cur), color = if (net > 0) t.ok else if (net < 0) t.warn else t.mut, style = MaterialTheme.typography.bodyMedium)
                 }
@@ -185,7 +185,7 @@ fun SplitAddScreen(vm: MainVm, groupId: String, onDone: () -> Unit) {
     val shares: Map<String, Long>? = if (total == null || total <= 0 || ids.isEmpty()) null else when (method) {
         "equal" -> SplitEngine.equal(total, ids)
         "exact" -> ids.associateWith { Money.parse(entries[it] ?: "", cur) ?: 0L }.takeIf { SplitEngine.exactIsValid(total, it) }
-        "percent" -> ids.associateWith { ((entries[it]?.replace(',', '.')?.toBigDecimalOrNull() ?: java.math.BigDecimal.ZERO) * java.math.BigDecimal(100)).toInt() }
+        "percent" -> ids.associateWith { ((entries[it]?.replace(',', '.')?.takeIf { s -> s.matches(Regex("[0-9]*\\.?[0-9]*")) }?.toBigDecimalOrNull() ?: java.math.BigDecimal.ZERO) * java.math.BigDecimal(100)).toInt() }
             .takeIf { w -> w.values.sum() == 10_000 }?.let { SplitEngine.byWeights(total, it) }
         else -> ids.associateWith { entries[it]?.toIntOrNull() ?: 0 }.takeIf { w -> w.values.all { it > 0 } }?.let { SplitEngine.byWeights(total, it) }
     }

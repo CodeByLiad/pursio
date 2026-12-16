@@ -82,7 +82,7 @@ fun HomeScreen(vm: MainVm, onReview: () -> Unit, onTxns: () -> Unit, onSettings:
         if (h.reviewCount > 0) item {
             Row(Modifier.fillMaxWidth().clip(SmallShape).background(t.snackBg).clickable(role = Role.Button, onClick = onReview).heightIn(min = 52.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Warning, null, tint = t.snackTx, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(10.dp))
-                Text("${h.reviewCount} messages need review", color = t.snackTx, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                Text(if (h.reviewCount == 1) "1 message needs review" else "${h.reviewCount} messages need review", color = t.snackTx, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
                 Text("Review", color = t.acc, style = MaterialTheme.typography.labelLarge)
             }
         }
@@ -119,7 +119,7 @@ private fun Headline(h: HomeState, vm: MainVm) {
             Text(if (p.overPace) "${Money.format(p.paceDeltaMinor, cur)} over the ideal pace" else "${Money.format(under, cur)} under the ideal pace",
                 color = if (p.overPace) t.warn else t.ok, style = MaterialTheme.typography.titleMedium)
         }
-        Text("${Money.format(p.leftMinor, cur)} left \u00B7 ${p.daysToGo} days to go", color = t.mut, style = MaterialTheme.typography.bodyMedium)
+        Text((if (p.leftMinor >= 0) "${Money.format(p.leftMinor, cur)} left" else "${Money.format(-p.leftMinor, cur)} over budget") + " \u00B7 ${p.daysToGo} days to go", color = t.mut, style = MaterialTheme.typography.bodyMedium)
     }
 }
 // HomeState lives in MainVm.kt

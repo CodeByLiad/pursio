@@ -18,15 +18,15 @@ object MessageParser {
     const val CONFIDENT = 0.75
 
     private val noise = Regex("""(?i)\b(otp|one[- ]time (password|code)|verification code|verify|login code|passcode|do not share|never share|promo(tion)?|% off|discount code|win |lottery|click here|http[s]?://\S*offer)\b""")
-    private val debitWords = Regex("""(?i)\b(spent|debited|debit|paid|payment of|payment|purchase|purchased|withdrawn|withdrawal|sent|charged|pos|cash out|transfer(red)? to)\b""")
-    private val creditWords = Regex("""(?i)\b(credited|credit|received|deposited|deposit|refund(ed)?|cash in|salary|transfer(red)? from)\b""")
+    private val debitWords = Regex("""(?i)\b(spent|debited|debit(?! card)|paid|payment of|payment(?! received)|purchase|purchased|withdrawn|withdrawal|sent|charged|pos|cash out|transfer(red)? to)\b""")
+    private val creditWords = Regex("""(?i)\b(credited|credit(?! card)|received|deposited|deposit|refund(ed)?|cash in|salary|transfer(red)? from)\b""")
 
     private val symbolMap = mapOf("$" to "USD", "£" to "GBP", "€" to "EUR", "₹" to "INR", "৳" to "BDT", "¥" to "JPY", "₦" to "NGN", "₱" to "PHP", "₨" to "PKR")
     private val codeMap = mapOf("tk" to "BDT", "rs" to "INR", "inr" to "INR", "usd" to "USD", "eur" to "EUR", "gbp" to "GBP", "bdt" to "BDT",
         "pkr" to "PKR", "lkr" to "LKR", "npr" to "NPR", "aed" to "AED", "sar" to "SAR", "myr" to "MYR", "sgd" to "SGD", "php" to "PHP",
         "ngn" to "NGN", "kes" to "KES", "zar" to "ZAR", "cad" to "CAD", "aud" to "AUD", "jpy" to "JPY", "idr" to "IDR", "thb" to "THB")
 
-    private const val NUM = """([0-9]{1,3}(?:,[0-9]{2,3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)"""
+    private const val NUM = """([0-9]{1,3}(?:,[0-9]{2,3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)(?![0-9]|[.,][0-9])"""
     private val amountBefore = Regex("""(?i)(\$|£|€|₹|৳|¥|₦|₱|₨|\b(?:tk|rs|inr|usd|eur|gbp|bdt|pkr|lkr|npr|aed|sar|myr|sgd|php|ngn|kes|zar|cad|aud|jpy|idr|thb))\.?\s?$NUM""")
     private val amountAfter = Regex("""(?i)$NUM\s?(\b(?:tk|taka|rs|inr|usd|eur|gbp|bdt|pkr|lkr|npr|aed|sar|myr|sgd|php|ngn|kes|zar|cad|aud|jpy|idr|thb)\b)""")
     private val merchantAfter = Regex("""(?i)\b(?:at|to|from|@|merchant|towards)\s+([A-Za-z0-9][A-Za-z0-9 &'._\-]{1,40}?)(?=\s+(?:on|using|via|ref|txn|trx|avail|bal|balance|card|a/c|acct|account|with|for|dated|at)\b|[.,;:\n]|$)""")
@@ -39,7 +39,8 @@ object MessageParser {
         // First money figure that is not a balance.
         val amt = findAmount(t) ?: return null
         val debit = debitWords.containsMatchIn(t); val credit = creditWords.containsMatchIn(t)
-        if (!debit && !credit) return Parsed(amt.first, amt.second, false, "", 0.3)
+        // No payment wording at all (a chat asking to borrow $5, a shop ad): not ours to keep.
+        if (!debit && !credit) return null
         val isCredit = credit && (!debit || creditWords.find(t)!!.range.first < debitWords.find(t)!!.range.first)
         val merchant = merchantAfter.findAll(t).map { it.groupValues[1].trim().trimEnd('.', ' ') }
             .firstOrNull { m -> m.length >= 2 && m.split(' ').first().lowercase() !in stop } ?: ""

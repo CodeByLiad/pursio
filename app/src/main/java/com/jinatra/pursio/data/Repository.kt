@@ -2,6 +2,7 @@ package com.jinatra.pursio.data
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.withTransaction
 import com.jinatra.pursio.core.Dates
 import com.jinatra.pursio.engine.BudgetEngine
 import com.jinatra.pursio.engine.Plan
@@ -171,10 +172,11 @@ class Repository(ctx: Context, val prefs: Prefs) {
 
     /** Replaces everything on the phone with the backup. Returns false (and changes nothing) if the password or file is wrong. */
     suspend fun importBackup(blob: ByteArray, password: CharArray): Boolean {
-        val plain = BackupCrypto.open(blob, password) ?: run { android.util.Log.e("PursioBackup", "decrypt failed, blob=" + blob.size); return false }
+        val plain = BackupCrypto.open(blob, password) ?: run { return false }
         val root = try { org.json.JSONObject(String(plain)) } catch (e: Exception) { return false }
         if (root.optString("app") != "pursio") return false
-        val parsed = try { BackupJson.classes.map { c -> BackupJson.fromJson(root.optJSONArray(c.simpleName) ?: org.json.JSONArray(), c) } } catch (e: Exception) { android.util.Log.e("PursioBackup", "parse failed: " + e); return false }
+        val parsed = try { BackupJson.classes.map { c -> BackupJson.fromJson(root.optJSONArray(c.simpleName) ?: org.json.JSONArray(), c) } } catch (e: Exception) { return false }
+        db.withTransaction {
         wipeAll()
         parsed.flatten().forEach { r ->
             when (r) {
@@ -192,6 +194,7 @@ class Repository(ctx: Context, val prefs: Prefs) {
             is SplitShareE -> dao.put(r)
             is SettlementE -> dao.put(r)
             }
+        }
         }
         prefs.currency = root.optString("currency", prefs.currency)
         prefs.onboarded = true; prefs.demoData = false
@@ -254,7 +257,7 @@ class Repository(ctx: Context, val prefs: Prefs) {
                 categoryId = cat, merchant = merchant, occurredAt = now, source = source))
             return Captured.ADDED
         }
-        dao.put(ReviewItemE(rawText = text.take(400), receivedAt = now, amountMinor = signed, merchant = p.merchant, source = source))
+        dao.put(ReviewItemE(rawText = text.take(400), receivedAt = now, amountMinor = signed, merchant = merchant, source = source))
         return Captured.REVIEW
     }
     suspend fun dismissReview(id: String) = dao.deleteReview(id)
@@ -269,7 +272,7 @@ class Repository(ctx: Context, val prefs: Prefs) {
         val key = Dates.ymKey(Dates.today()) * 100 + Dates.today().dayOfMonth
         val prev = dao.snapshotBefore(key)
         val raw = plan.dailyLimitMinor
-        val shown = if (prefs.autoAdjust && prefs.planApproved && prev != null) BudgetEngine.clampChange(prev.limitMinor, raw) else raw
+        val shown = if (prefs.autoAdjust && prefs.planApproved && prev != null && prev.dateKey / 100 == key / 100) BudgetEngine.clampChange(prev.limitMinor, raw) else raw
         val reason = if (plan.overPace)
             "Spending is ahead of your pace, so the days left are lower."
         else "You are on or under your pace."
@@ -347,7 +350,8 @@ class Repository(ctx: Context, val prefs: Prefs) {
     // ---- CSV
     suspend fun exportCsv(txns: List<TxnE>, cats: Map<String, CategoryE>, accts: Map<String, AccountE>): String {
         val sb = StringBuilder("date,kind,amount,currency,account,category,merchant,note,source\n")
-        fun q(s: String) = "\"" + s.replace("\"", "\"\"") + "\""
+        // A cell that starts with = + - @ would run as a formula in a spreadsheet, so it gets a leading apostrophe.
+        fun q(s: String) = "\"" + (if (s.isNotEmpty() && s[0] in "=+-@\t\r") "'" + s else s).replace("\"", "\"\"") + "\""
         for (t in txns) {
             val a = accts[t.accountId]
             sb.append(Dates.toDate(t.occurredAt)).append(',').append(t.kind).append(',')
@@ -367,9 +371,11 @@ class Repository(ctx: Context, val prefs: Prefs) {
             val f = splitCsv(line)
             if (f.size < 7) continue
             val date = runCatching { LocalDate.parse(f[0]) }.getOrNull() ?: continue
-            val amt = f[2].toLongOrNull() ?: continue
-            dao.put(TxnE(accountId = accountId, kind = f[1].ifBlank { "expense" }, amountMinor = amt,
-                categoryId = byName[f[5].lowercase()]?.id, merchant = f[6], note = f.getOrElse(7) { "" },
+            val amt = f[2].toLongOrNull()?.takeIf { it > 0 } ?: continue
+            val kind = f[1].ifBlank { "expense" }.takeIf { it == "expense" || it == "income" } ?: continue
+            fun unq(s: String) = if (s.length > 1 && s[0] == '\'' && s[1] in "=+-@\t\r") s.substring(1) else s
+            dao.put(TxnE(accountId = accountId, kind = kind, amountMinor = amt,
+                categoryId = byName[f[5].lowercase()]?.id, merchant = unq(f[6]).take(200), note = unq(f.getOrElse(7) { "" }).take(500),
                 occurredAt = Dates.startOfDay(date) + 43_200_000L, source = "import"))
             n++
         }

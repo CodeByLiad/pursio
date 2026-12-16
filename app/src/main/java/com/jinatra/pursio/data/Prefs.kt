@@ -40,10 +40,19 @@ class Prefs(ctx: Context) {
             .putString("pinHash", hash(pin, salt)).putBoolean("lockEnabled", true).apply()
     }
     fun checkPin(pin: String): Boolean {
+        if (lockoutLeftMs() > 0) return false
         val salt = Base64.decode(p.getString("pinSalt", "") ?: return false, Base64.NO_WRAP)
         val want = p.getString("pinHash", null) ?: return false
         return MessageDigest.isEqual(hash(pin, salt).toByteArray(), want.toByteArray())
     }
+    /** Wrong PINs: after 5 in a row the lock screen waits 30 s, doubling each time up to 15 minutes. */
+    fun lockoutLeftMs(): Long = (p.getLong("lockUntil", 0) - System.currentTimeMillis()).coerceAtLeast(0)
+    fun recordWrongPin() {
+        val n = p.getInt("pinFails", 0) + 1
+        val wait = if (n >= 5) (30_000L shl (n - 5).coerceAtMost(5)).coerceAtMost(900_000L) else 0L
+        p.edit().putInt("pinFails", n).putLong("lockUntil", System.currentTimeMillis() + wait).apply()
+    }
+    fun clearPinFails() { p.edit().putInt("pinFails", 0).putLong("lockUntil", 0).apply() }
     fun clearPin() { p.edit().remove("pinSalt").remove("pinHash").putBoolean("lockEnabled", false).apply() }
     fun hasPin(): Boolean = p.getString("pinHash", null) != null
 

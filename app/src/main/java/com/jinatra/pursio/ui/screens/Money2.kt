@@ -85,7 +85,7 @@ fun BillEditScreen(vm: MainVm, id: String?, onDone: () -> Unit) {
     val bills by vm.bills.collectAsState()
     val b = bills.firstOrNull { it.id == id }
     var name by remember { mutableStateOf(b?.name ?: "") }
-    var amt by remember { mutableStateOf(b?.let { Money.format(it.amountMinor, cur).filter { c -> c.isDigit() || c == '.' } } ?: "") }
+    var amt by remember { mutableStateOf(b?.let { Money.plain(it.amountMinor, cur) } ?: "") }
     var day by remember { mutableStateOf(b?.dueDay?.toString() ?: "") }
     val av = Money.parse(amt, cur); val dv = day.toIntOrNull()
     ScreenScaffold(if (b == null) "New bill" else b.name, onDone) {
@@ -121,7 +121,7 @@ fun MoreScreen(vm: MainVm, go: (String) -> Unit) {
         PCard {
             NavRow(Icons.Rounded.AutoAwesome, "Pursio AI", "Plan with your own key or a local model") { go("ai") }
             NavRow(Icons.Rounded.Settings, "Settings", "Theme, lock, data") { go("settings") }
-            NavRow(Icons.Rounded.PrivacyTip, "Privacy", "What stays on this phone") { go("privacy") }
+            NavRow(Icons.Rounded.PrivacyTip, "Privacy policy", "What stays on this phone") { go("privacy") }
             NavRow(Icons.Rounded.Favorite, "Support Pursio", "Free and open source") { go("support") }
         }
     }

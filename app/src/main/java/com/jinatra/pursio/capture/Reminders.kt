@@ -42,6 +42,11 @@ object Reminders {
             PeriodicWorkRequestBuilder<DailyWorker>(1, TimeUnit.DAYS).build())
     }
 
+    /** Looks at the bills straight away, so turning reminders on does not wait up to a day for the first notice. */
+    fun checkNow(ctx: Context) {
+        WorkManager.getInstance(ctx).enqueue(androidx.work.OneTimeWorkRequestBuilder<DailyWorker>().build())
+    }
+
     fun canNotify(ctx: Context) = android.os.Build.VERSION.SDK_INT < 33 ||
         ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 

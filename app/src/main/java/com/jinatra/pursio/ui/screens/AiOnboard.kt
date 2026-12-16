@@ -68,11 +68,11 @@ fun AiSetup(vm: MainVm, onBack: () -> Unit) {
             PCard {
                 Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.Key, null, tint = AiViolet); Spacer(Modifier.width(10.dp)); Text("Use your own API key", color = t.tx, style = MaterialTheme.typography.titleMedium) }
                 Text("Works with OpenAI or any compatible service, including one you host. Pursio sends a short summary of your plan figures, never your transactions.", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 6.dp))
-                Field(url, { url = it }, "Service address")
+                Field(url, { url = it }, "Service address", isError = url.isNotBlank() && !url.trim().startsWith("https://"), supporting = if (url.isNotBlank() && !url.trim().startsWith("https://")) "Must start with https:// so your key is never sent in the clear" else null)
                 Spacer(Modifier.height(8.dp)); Field(model, { model = it }, "Model name")
-                Spacer(Modifier.height(8.dp)); Field(key, { key = it }, "API key", keyboard = KeyboardOptions(keyboardType = KeyboardType.Password), supporting = "Stored encrypted on this phone")
+                Spacer(Modifier.height(8.dp)); Field(key, { key = it }, "API key", visual = true, supporting = "Stored encrypted on this phone")
                 Spacer(Modifier.height(10.dp))
-                PrimaryButton("Save and open chat", { vm.secrets.putApiKey(key.trim()); vm.edit { aiMode = "api"; aiBaseUrl = url.trim(); aiModel = model.trim() } }, enabled = url.startsWith("http") && model.isNotBlank())
+                PrimaryButton("Save and open chat", { vm.secrets.putApiKey(key.trim()); vm.edit { aiMode = "api"; aiBaseUrl = url.trim(); aiModel = model.trim() } }, enabled = url.trim().startsWith("https://") && model.isNotBlank())
             }
             PCard {
                 Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.PhoneAndroid, null, tint = AiViolet); Spacer(Modifier.width(10.dp)); Text("Run a model on this phone", color = t.tx, style = MaterialTheme.typography.titleMedium) }

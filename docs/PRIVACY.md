@@ -1,6 +1,6 @@
 # Pursio: Privacy statement (draft)
 
-Draft 0.1, 2026-12-16. This will become the privacy policy in the app and on the project page. It describes what the app is designed to do.
+Draft 0.2, 2026-12-17. The in-app Privacy policy (Settings, Privacy and lock) is the authoritative text for the current build; this file also lists planned features, marked below.
 
 ## The short version
 
@@ -15,9 +15,9 @@ Pursio keeps your financial data **on your phone**. Jinatra has no server, no ac
 
 | Permission | Why | Control |
 |---|---|---|
-| Notification access | Reads transaction notifications from the apps you tick | Off by default. Per-app allow-list. |
-| SMS | Reads bank messages from senders you approve | Off by default. Per-sender allow-list. OTPs are discarded. |
-| Email (IMAP) | Reads transaction emails from folders and senders you choose | Off by default. Credentials stay in the device keystore. |
+| Notification access | Reads payment-like notifications from all apps, keeps only those that look like transactions | Off by default. Per-app allow-list is planned. |
+| SMS | Reads bank messages | Off by default. OTPs and chat-style messages are ignored. Per-sender allow-list is planned. |
+| Email (IMAP) | Planned, not built yet | n/a |
 | Notifications | Bill and budget reminders | Optional |
 
 ## What leaves your device, and only if you turn it on
@@ -25,11 +25,11 @@ Pursio keeps your financial data **on your phone**. Jinatra has no server, no ac
 | Feature | What is sent | To whom |
 |---|---|---|
 | Own-key AI | Aggregated figures for planning, or a single message for parsing | The AI provider you chose |
-| Local AI model download | A request for the model file | The model host |
-| Sync | Encrypted data segments | Your own WebDAV, Nextcloud or Syncthing target |
-| IMAP | Mail requests | Your mail server |
+| Local AI model download | Planned, not built yet | n/a |
+| Sync | Planned, not built yet | n/a |
+| IMAP | Planned, not built yet | n/a |
 
-With everything off, the app makes **no network requests**. The in-app **Privacy ledger** lists every request the app has made.
+With everything off, the app makes **no network requests**. A Privacy ledger listing every request is planned.
 
 ## What Pursio never does
 

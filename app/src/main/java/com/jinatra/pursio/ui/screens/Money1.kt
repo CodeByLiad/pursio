@@ -28,6 +28,7 @@ import com.jinatra.pursio.data.*
 import com.jinatra.pursio.engine.BudgetEngine
 import com.jinatra.pursio.ui.components.*
 import com.jinatra.pursio.ui.theme.PT
+import com.jinatra.pursio.ui.theme.neg
 import com.jinatra.pursio.ui.theme.SmallShape
 import java.time.LocalDate
 import java.time.YearMonth
@@ -103,7 +104,7 @@ fun AddTxnScreen(vm: MainVm, editId: String?, onDone: () -> Unit) {
             PrimaryButton(if (existing != null) "Save changes" else "Save", {
                 when {
                     kind == "transfer" -> vm.transfer(from!!, to!!, parsed!!, note.trim(), at)
-                    existing != null && isTransfer -> vm.saveTxn(existing.copy(amountMinor = parsed!!, note = note.trim(), occurredAt = at))
+                    existing != null && isTransfer -> vm.editTransfer(existing, parsed!!, note.trim(), at)
                     existing != null -> vm.saveTxn(existing.copy(kind = kind, accountId = from ?: existing.accountId, amountMinor = parsed!!, merchant = merchant.trim(), categoryId = cat, note = note.trim(), occurredAt = at))
                     else -> {
                         vm.addExpense(from ?: accts.first().id, parsed!!, merchant.trim(), cat, note.trim(), kind, at)
@@ -166,7 +167,7 @@ fun PlanScreen(vm: MainVm, onGoal: (String?) -> Unit, onBudget: () -> Unit, onAi
     val t = PT.c
     val cur = vm.settings.value.currency
     val budgets by vm.budgets.collectAsState(); val cats by vm.categories.collectAsState()
-    val txns by vm.monthTxns.collectAsState(); val goals by vm.goals.collectAsState()
+    val txns by vm.thisMonthTxns.collectAsState(); val goals by vm.goals.collectAsState()
     val st by vm.settings.collectAsState()
     val spentBy = txns.filter { it.kind == "expense" }.groupBy { it.categoryId }.mapValues { e -> e.value.sumOf { it.amountMinor } }
     val total = budgets.firstOrNull { it.categoryId == null }
@@ -180,7 +181,7 @@ fun PlanScreen(vm: MainVm, onGoal: (String?) -> Unit, onBudget: () -> Unit, onAi
                 else {
                     Text("${Money.format(spent, cur)} of ${Money.format(total.limitMinor, cur)}", color = t.tx, style = MaterialTheme.typography.titleLarge)
                     Spacer(Modifier.height(8.dp)); Meter(spent, total.limitMinor); Spacer(Modifier.height(6.dp))
-                    Text("${Money.format(total.limitMinor - spent, cur)} left", color = t.mut, style = MaterialTheme.typography.bodyMedium)
+                    Text(if (total.limitMinor >= spent) "${Money.format(total.limitMinor - spent, cur)} left" else "${Money.format(spent - total.limitMinor, cur)} over budget", color = if (total.limitMinor >= spent) t.mut else t.neg, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
@@ -247,7 +248,7 @@ private fun CatBudgetRow(c: CategoryE, spent: Long, limit: Long?, cur: String, o
 
 @Composable
 fun AmountDialog(title: String, cur: String, initial: Long?, onDismiss: () -> Unit, onSave: (Long) -> Unit) {
-    var s by remember { mutableStateOf(initial?.let { Money.format(it, cur).filter { ch -> ch.isDigit() || ch == '.' } } ?: "") }
+    var s by remember { mutableStateOf(initial?.let { Money.plain(it, cur) } ?: "") }
     val v = Money.parse(s, cur)
     AlertDialog(onDismissRequest = onDismiss, title = { Text(title) },
         text = { Field(s, { s = it }, "Amount ($cur)", keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), isError = s.isNotEmpty() && v == null, supporting = if (initial != null) "Set 0 to remove" else null) },
@@ -260,7 +261,7 @@ fun BudgetEditScreen(vm: MainVm, onDone: () -> Unit) {
     val cur = vm.settings.value.currency
     val b by vm.budgets.collectAsState()
     val cur0 = b.firstOrNull { it.categoryId == null }?.limitMinor
-    var s by remember { mutableStateOf(cur0?.let { Money.format(it, cur).filter { c -> c.isDigit() || c == '.' } } ?: "") }
+    var s by remember { mutableStateOf(cur0?.let { Money.plain(it, cur) } ?: "") }
     val v = Money.parse(s, cur)
     ScreenScaffold("Monthly budget", onDone) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -277,7 +278,7 @@ fun GoalEditScreen(vm: MainVm, id: String?, onDone: () -> Unit) {
     val goals by vm.goals.collectAsState()
     val g = goals.firstOrNull { it.id == id }
     var name by remember { mutableStateOf(g?.name ?: "") }
-    var target by remember { mutableStateOf(g?.let { Money.format(it.targetMinor, cur).filter { c -> c.isDigit() || c == '.' } } ?: "") }
+    var target by remember { mutableStateOf(g?.let { Money.plain(it.targetMinor, cur) } ?: "") }
     var months by remember { mutableStateOf(g?.deadline?.let { ChronoUnit.MONTHS.between(Dates.today(), Dates.toDate(it)).toString() } ?: "") }
     var add by remember { mutableStateOf("") }
     val tv = Money.parse(target, cur); val av = Money.parse(add, cur)

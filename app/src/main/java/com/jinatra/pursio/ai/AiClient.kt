@@ -23,6 +23,7 @@ object AiClient {
             runCatching {
                 val msgs = JSONArray().put(JSONObject().put("role", "system").put("content", SYSTEM + "\n\nCurrent figures:\n" + summary))
                 history.takeLast(12).forEach { msgs.put(JSONObject().put("role", if (it.fromUser) "user" else "assistant").put("content", it.text)) }
+                require(baseUrl.trim().startsWith("https://")) { "The service address must start with https://" }
                 val body = JSONObject().put("model", model).put("messages", msgs).put("temperature", 0.3).toString()
                 val url = URL(baseUrl.trimEnd('/') + "/chat/completions")
                 val c = (url.openConnection() as HttpURLConnection).apply {

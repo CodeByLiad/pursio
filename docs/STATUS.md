@@ -50,9 +50,9 @@ The APK lands in `app/build/outputs/apk/debug/`.
 
 | Area | State |
 |---|---|
-| Auto-capture | SMS verified end to end; notification listener built but not exercised live. Conservative parser, 12 unit tests |
+| Auto-capture | SMS and notification capture verified end to end (spend, salary added; OTP and chat ignored). Conservative parser with unit tests |
 | Edit, transfers | Edit any transaction; transfers between accounts with From/To dropdowns that exclude each other |
-| Repeating and reminders | Monthly repeats (idempotent, catches up missed months); daily worker; bill reminder notice not yet seen firing |
+| Repeating and reminders | Monthly repeats (idempotent, catches up missed months); daily worker; bill reminder notice seen firing (room rent, internet, gym) |
 | Split expenses | Groups, equal/exact/percent/shares, settle up, share summary. Only your share counts as spending. 5 unit tests |
 | Encrypted backup | AES-256-GCM, PBKDF2 key from your password. Save and restore round trip verified, wrong password rejected |
 | Colour rule | Money out is red, money in is green in every theme |
@@ -63,3 +63,15 @@ The APK lands in `app/build/outputs/apk/debug/`.
 - No physical device, TalkBack or large-font pass. No instrumented tests.
 - Local AI (llama.cpp), email capture, sync, translations, currency conversion and parser packs are not built.
 - Release signing key and F-Droid submission are for the maintainer to do.
+
+## Security and bug pass (verified on the emulator unless noted)
+
+- PIN lock: 5 wrong tries lock for 30 s, doubling to 15 min. App content is hidden from screenshots and recents while the lock is on.
+- AI: API key field is masked; the service address must be https; wiping data also clears the key.
+- Restore runs in one transaction. CSV export neutralises spreadsheet formulas and CSV import validates every row.
+- Fixed from review: editing a transfer now updates both halves; Plan always shows the current month; amount parsing no longer truncates European formats or misreads "credit card" and "payment received".
+- In-app Privacy policy screen, linked from Settings.
+
+Known and accepted: the PIN is a screen gate, not the database key; a spoofed SMS or notification could add a fake item (it shows in review or Recent); the notification listener sees all apps' notifications but keeps only payment-like text; turning app lock off needs no PIN.
+
+Not yet fixed from review (lower severity): input lost on rotation, date picker can be a day off in extreme time zones, Home does not refresh at midnight until data changes, CSV import cannot read multi-line notes and re-importing duplicates rows.

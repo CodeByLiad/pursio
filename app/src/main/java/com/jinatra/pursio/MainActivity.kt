@@ -56,6 +56,10 @@ class MainActivity : FragmentActivity() {
             }
             owner.lifecycle.addObserver(obs); onDispose { owner.lifecycle.removeObserver(obs) }
         }
+        // While the lock is on, hide the app from screenshots and the recent-apps preview.
+        LaunchedEffect(st.lockEnabled) {
+            if (st.lockEnabled) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        }
         if (st.lockEnabled && locked) {
             val canBio = st.biometric && BiometricManager.from(this).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
             val bio = { prompt { locked = false } }
@@ -104,7 +108,7 @@ private fun AppRoot(vm: MainVm) {
             composable("repeating") { RepeatingScreen(vm) { back() } }
             composable("debts") { DebtsScreen(vm) { back() } }
             composable("reports") { ReportsScreen(vm) { back() } }
-            composable("settings") { SettingsScreen(vm, { back() }, { go("pin") }, { go("ai") }) }
+            composable("settings") { SettingsScreen(vm, { back() }, { go("pin") }, { go("ai") }, { go("privacy") }) }
             composable("pin") { PinSetupScreen(vm) { back() } }
             composable("ai") { AiScreen(vm) { back() } }
             composable("privacy") { PrivacyScreen { back() } }

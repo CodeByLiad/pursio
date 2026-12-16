@@ -47,4 +47,8 @@ class MessageParserTest {
         assertEquals("c-food", MessageParser.guessCategory("Corner Cafe")); assertEquals("c-trans", MessageParser.guessCategory("Metro Rail"))
         assertNull(MessageParser.guessCategory("Zzz"))
     }
+    @Test fun chatWithAmountButNoPaymentWordsIsIgnored() { assertNull(MessageParser.parse("hey can you lend me \$5 for lunch tomorrow")) }
+    @Test fun creditCardChargeIsAnExpense() { assertFalse(p("Your credit card was charged \$50.00 at Shell")!!.credit) }
+    @Test fun paymentReceivedIsIncome() { assertTrue(p("Payment received \$50.00 from Sam")!!.credit) }
+    @Test fun europeanFormatIsNotTruncated() { val r = p("Card spent EUR 1.234,56 at Rewe"); assertTrue(r == null || r.amountMinor != 123L) }
 }
