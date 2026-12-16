@@ -2,6 +2,7 @@
 
 package com.jinatra.pursio.ui.screens
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -44,16 +45,16 @@ fun AddTxnScreen(vm: MainVm, editId: String?, onDone: () -> Unit) {
     val cur = vm.settings.value.currency
     val existing = remember(editId) { editId?.let { id -> vm.allTxns.value.firstOrNull { it.id == id } } }
     val isTransfer = existing?.kind == "transfer_out"
-    var kind by remember { mutableStateOf(when (existing?.kind) { "income" -> "income"; "transfer_out" -> "transfer"; else -> "expense" }) }
-    var amount by remember { mutableStateOf(existing?.let { Money.plain(it.amountMinor, cur) } ?: "") }
-    var merchant by remember { mutableStateOf(existing?.merchant ?: "") }
-    var note by remember { mutableStateOf(existing?.note ?: "") }
-    var cat by remember { mutableStateOf(existing?.categoryId) }
-    var acct by remember { mutableStateOf(existing?.accountId) }
-    var toAcct by remember { mutableStateOf<String?>(null) }
-    var at by remember { mutableStateOf(existing?.occurredAt ?: System.currentTimeMillis()) }
-    var picking by remember { mutableStateOf(false) }
-    var repeat by remember { mutableStateOf(false) }
+    var kind by rememberSaveable { mutableStateOf(when (existing?.kind) { "income" -> "income"; "transfer_out" -> "transfer"; else -> "expense" }) }
+    var amount by rememberSaveable { mutableStateOf(existing?.let { Money.plain(it.amountMinor, cur) } ?: "") }
+    var merchant by rememberSaveable { mutableStateOf(existing?.merchant ?: "") }
+    var note by rememberSaveable { mutableStateOf(existing?.note ?: "") }
+    var cat by rememberSaveable { mutableStateOf(existing?.categoryId) }
+    var acct by rememberSaveable { mutableStateOf(existing?.accountId) }
+    var toAcct by rememberSaveable { mutableStateOf<String?>(null) }
+    var at by rememberSaveable { mutableStateOf(existing?.occurredAt ?: System.currentTimeMillis()) }
+    var picking by rememberSaveable { mutableStateOf(false) }
+    var repeat by rememberSaveable { mutableStateOf(false) }
     val parsed = Money.parse(amount, cur)
     val from = acct ?: accts.firstOrNull()?.id
     val to = toAcct ?: accts.firstOrNull { it.id != from }?.id
@@ -117,8 +118,8 @@ fun AddTxnScreen(vm: MainVm, editId: String?, onDone: () -> Unit) {
         }
     }
     if (picking) {
-        val ds = rememberDatePickerState(initialSelectedDateMillis = at)
-        DatePickerDialog({ picking = false }, confirmButton = { TextButton({ ds.selectedDateMillis?.let { at = it + 12 * 3_600_000L }; picking = false }) { Text("OK") } },
+        val ds = rememberDatePickerState(initialSelectedDateMillis = Dates.toPickerMillis(at))
+        DatePickerDialog({ picking = false }, confirmButton = { TextButton({ ds.selectedDateMillis?.let { at = Dates.fromPickerMillis(it) }; picking = false }) { Text("OK") } },
             dismissButton = { TextButton({ picking = false }) { Text("Cancel") } }) { DatePicker(ds) }
     }
 }
@@ -128,7 +129,7 @@ fun AddTxnScreen(vm: MainVm, editId: String?, onDone: () -> Unit) {
 fun TxnsScreen(vm: MainVm, onBack: () -> Unit, onEdit: (String) -> Unit) {
     val t = PT.c
     val all by vm.allTxns.collectAsState(); val cats by vm.categories.collectAsState()
-    var q by remember { mutableStateOf("") }
+    var q by rememberSaveable { mutableStateOf("") }
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val list = all.filter { it.kind != "transfer_in" && (q.isBlank() || it.merchant.contains(q, true) || vm.catName(it.categoryId).contains(q, true)) }
@@ -232,7 +233,7 @@ fun Meter(value: Long, max: Long, good: Boolean = false) {
 @Composable
 private fun CatBudgetRow(c: CategoryE, spent: Long, limit: Long?, cur: String, onSet: (Long) -> Unit) {
     val t = PT.c
-    var edit by remember { mutableStateOf(false) }
+    var edit by rememberSaveable { mutableStateOf(false) }
     PCard(onClick = { edit = true }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             CatBubble(c, 40); Spacer(Modifier.width(12.dp))
@@ -248,7 +249,7 @@ private fun CatBudgetRow(c: CategoryE, spent: Long, limit: Long?, cur: String, o
 
 @Composable
 fun AmountDialog(title: String, cur: String, initial: Long?, onDismiss: () -> Unit, onSave: (Long) -> Unit) {
-    var s by remember { mutableStateOf(initial?.let { Money.plain(it, cur) } ?: "") }
+    var s by rememberSaveable { mutableStateOf(initial?.let { Money.plain(it, cur) } ?: "") }
     val v = Money.parse(s, cur)
     AlertDialog(onDismissRequest = onDismiss, title = { Text(title) },
         text = { Field(s, { s = it }, "Amount ($cur)", keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), isError = s.isNotEmpty() && v == null, supporting = if (initial != null) "Set 0 to remove" else null) },
@@ -261,7 +262,7 @@ fun BudgetEditScreen(vm: MainVm, onDone: () -> Unit) {
     val cur = vm.settings.value.currency
     val b by vm.budgets.collectAsState()
     val cur0 = b.firstOrNull { it.categoryId == null }?.limitMinor
-    var s by remember { mutableStateOf(cur0?.let { Money.plain(it, cur) } ?: "") }
+    var s by rememberSaveable { mutableStateOf(cur0?.let { Money.plain(it, cur) } ?: "") }
     val v = Money.parse(s, cur)
     ScreenScaffold("Monthly budget", onDone) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -277,10 +278,10 @@ fun GoalEditScreen(vm: MainVm, id: String?, onDone: () -> Unit) {
     val cur = vm.settings.value.currency
     val goals by vm.goals.collectAsState()
     val g = goals.firstOrNull { it.id == id }
-    var name by remember { mutableStateOf(g?.name ?: "") }
-    var target by remember { mutableStateOf(g?.let { Money.plain(it.targetMinor, cur) } ?: "") }
-    var months by remember { mutableStateOf(g?.deadline?.let { ChronoUnit.MONTHS.between(Dates.today(), Dates.toDate(it)).toString() } ?: "") }
-    var add by remember { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf(g?.name ?: "") }
+    var target by rememberSaveable { mutableStateOf(g?.let { Money.plain(it.targetMinor, cur) } ?: "") }
+    var months by rememberSaveable { mutableStateOf(g?.deadline?.let { ChronoUnit.MONTHS.between(Dates.today(), Dates.toDate(it)).toString() } ?: "") }
+    var add by rememberSaveable { mutableStateOf("") }
     val tv = Money.parse(target, cur); val av = Money.parse(add, cur)
     ScreenScaffold(if (g == null) "New goal" else g.name, onDone) {
         Column(Modifier.padding(20.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {

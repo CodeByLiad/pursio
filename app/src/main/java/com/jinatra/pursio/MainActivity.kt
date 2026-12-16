@@ -46,11 +46,12 @@ class MainActivity : FragmentActivity() {
     @Composable
     private fun Locked(vm: MainVm, content: @Composable () -> Unit) {
         val st by vm.settings.collectAsState()
-        var locked by remember { mutableStateOf(st.lockEnabled) }
+        var locked by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(st.lockEnabled) }
         var leftAt by remember { mutableLongStateOf(0L) }
         val owner = LocalLifecycleOwner.current
         DisposableEffect(owner, st.lockEnabled, st.lockAfterSec) {
             val obs = LifecycleEventObserver { _, e ->
+                if (e == Lifecycle.Event.ON_START) vm.refreshDay()
                 if (e == Lifecycle.Event.ON_STOP) leftAt = System.currentTimeMillis()
                 if (e == Lifecycle.Event.ON_START && st.lockEnabled && leftAt > 0 && System.currentTimeMillis() - leftAt >= st.lockAfterSec * 1000L) locked = true
             }

@@ -74,4 +74,6 @@ The APK lands in `app/build/outputs/apk/debug/`.
 
 Known and accepted: the PIN is a screen gate, not the database key; a spoofed SMS or notification could add a fake item (it shows in review or Recent); the notification listener sees all apps' notifications but keeps only payment-like text; turning app lock off needs no PIN.
 
-Not yet fixed from review (lower severity): input lost on rotation, date picker can be a day off in extreme time zones, Home does not refresh at midnight until data changes, CSV import cannot read multi-line notes and re-importing duplicates rows.
+Also fixed: typed input and the lock state survive rotation, the date picker uses the local day in every time zone, Home refreshes when the app returns on a new day, CSV import reads multi-line notes and skips rows already present.
+
+Still open: the PIN is a screen gate, not the database key (by design for now); transfers and split rows are not part of CSV import.

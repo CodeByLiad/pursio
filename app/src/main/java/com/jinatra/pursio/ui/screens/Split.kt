@@ -2,6 +2,7 @@
 
 package com.jinatra.pursio.ui.screens
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import android.content.Intent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -54,7 +55,7 @@ private fun netText(net: Long, cur: String) = when {
 fun SplitGroupsScreen(vm: MainVm, onBack: () -> Unit, onOpen: (String) -> Unit) {
     val t = PT.c
     val groups by vm.groups.collectAsState(); val cur = vm.settings.value.currency
-    var adding by remember { mutableStateOf(false) }
+    var adding by rememberSaveable { mutableStateOf(false) }
     ScreenScaffold("Split expenses", onBack) {
         Column(Modifier.padding(horizontal = 20.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Share a bill with friends or flatmates. They do not need the app. Only your own share counts as your spending.", color = t.mut, style = MaterialTheme.typography.bodyMedium)
@@ -72,7 +73,7 @@ fun SplitGroupsScreen(vm: MainVm, onBack: () -> Unit, onOpen: (String) -> Unit) 
         }
     }
     if (adding) {
-        var name by remember { mutableStateOf("") }; var others by remember { mutableStateOf("") }
+        var name by rememberSaveable { mutableStateOf("") }; var others by rememberSaveable { mutableStateOf("") }
         AlertDialog(onDismissRequest = { adding = false }, title = { Text("New group") }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Field(name, { name = it }, "Group name")
@@ -91,8 +92,8 @@ fun GroupScreen(vm: MainVm, id: String, onBack: () -> Unit, onAdd: (String) -> U
     val v = rememberGroupView(vm, id); val cur = vm.settings.value.currency
     val accts by vm.accounts.collectAsState()
     val ctx = LocalContext.current
-    var confirmDelete by remember { mutableStateOf(false) }
-    var addMember by remember { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var addMember by rememberSaveable { mutableStateOf(false) }
     if (v == null) { ScreenScaffold("Group", onBack) { EmptyState("Group not found", "It may have been deleted.") }; return }
     val moves = SplitEngine.simplify(v.balances)
     fun summary(): String = buildString {
@@ -155,7 +156,7 @@ fun GroupScreen(vm: MainVm, id: String, onBack: () -> Unit, onAdd: (String) -> U
         }
     }
     if (addMember) {
-        var n by remember { mutableStateOf("") }
+        var n by rememberSaveable { mutableStateOf("") }
         AlertDialog(onDismissRequest = { addMember = false }, title = { Text("Add a person") }, text = { Field(n, { n = it }, "Name") },
             confirmButton = { TextButton({ vm.addMember(id, n); addMember = false }, enabled = n.isNotBlank()) { Text("Add") } },
             dismissButton = { TextButton({ addMember = false }) { Text("Cancel") } })
@@ -173,12 +174,14 @@ fun SplitAddScreen(vm: MainVm, groupId: String, onDone: () -> Unit) {
     val v = rememberGroupView(vm, groupId); val cur = vm.settings.value.currency
     val cats by vm.categories.collectAsState(); val accts by vm.accounts.collectAsState()
     if (v == null) { ScreenScaffold("Add expense", onDone) { EmptyState("Group not found", "") }; return }
-    var title by remember { mutableStateOf("") }; var amount by remember { mutableStateOf("") }
-    var paidBy by remember { mutableStateOf(v.me?.id ?: v.members.first().id) }
-    var picked by remember { mutableStateOf(v.members.map { it.id }.toSet()) }
-    var method by remember { mutableStateOf("equal") }
-    val entries = remember { mutableStateMapOf<String, String>() }
-    var cat by remember { mutableStateOf<String?>(null) }; var acct by remember { mutableStateOf<String?>(null) }
+    var title by rememberSaveable { mutableStateOf("") }; var amount by rememberSaveable { mutableStateOf("") }
+    var paidBy by rememberSaveable { mutableStateOf(v.me?.id ?: v.members.first().id) }
+    var picked by rememberSaveable { mutableStateOf(v.members.map { it.id }.toSet()) }
+    var method by rememberSaveable { mutableStateOf("equal") }
+    val entries = rememberSaveable(saver = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.snapshots.SnapshotStateMap<String, String>, String>(
+        save = { m -> m.map { "${it.key}\u0000${it.value}" } },
+        restore = { l -> mutableStateMapOf<String, String>().also { m -> l.forEach { s -> val i = s.indexOf('\u0000'); m[s.substring(0, i)] = s.substring(i + 1) } } })) { mutableStateMapOf<String, String>() }
+    var cat by rememberSaveable { mutableStateOf<String?>(null) }; var acct by rememberSaveable { mutableStateOf<String?>(null) }
     val total = Money.parse(amount, cur)
     val ids = v.members.map { it.id }.filter { it in picked }
 

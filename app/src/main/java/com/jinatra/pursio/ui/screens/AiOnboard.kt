@@ -2,6 +2,7 @@
 
 package com.jinatra.pursio.ui.screens
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -60,8 +61,8 @@ fun AiScreen(vm: MainVm, onBack: () -> Unit) {
 fun AiSetup(vm: MainVm, onBack: () -> Unit) {
     val t = PT.c
     val st by vm.settings.collectAsState()
-    var url by remember { mutableStateOf(st.aiBaseUrl) }; var model by remember { mutableStateOf(st.aiModel) }; var key by remember { mutableStateOf("") }
-    var show by remember { mutableStateOf(false) }
+    var url by rememberSaveable { mutableStateOf(st.aiBaseUrl) }; var model by rememberSaveable { mutableStateOf(st.aiModel) }; var key by remember { mutableStateOf("") }
+    var show by rememberSaveable { mutableStateOf(false) }
     ScreenScaffold("Set up AI", onBack) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp).imePadding(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("Pursio AI needs a model to think with. Nothing is sent anywhere until you choose, and the app's rules always check what it suggests.", color = t.mut, style = MaterialTheme.typography.bodyLarge)
@@ -88,7 +89,7 @@ fun AiChat(vm: MainVm, onBack: () -> Unit) {
     val t = PT.c
     val st by vm.settings.collectAsState()
     val msgs = remember { mutableStateListOf(ChatMsg(false, "Ask about your plan. For example: why is my limit lower today, or how much should I save each month for my goal?")) }
-    var input by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }
+    var input by rememberSaveable { mutableStateOf("") }; var busy by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope(); val list = rememberLazyListState()
     fun send(q: String) {
         if (q.isBlank() || busy) return
@@ -125,10 +126,10 @@ private val CircleShapeX = androidx.compose.foundation.shape.CircleShape
 fun OnboardingScreen(vm: MainVm) {
     val t = PT.c
     var step by remember { mutableIntStateOf(0) }
-    var cur by remember { mutableStateOf(java.util.Currency.getInstance(java.util.Locale.getDefault()).currencyCode.takeIf { runCatching { java.util.Currency.getInstance(it) }.isSuccess } ?: "USD") }
-    var budget by remember { mutableStateOf("") }
-    var acct by remember { mutableStateOf("Cash") }
-    var opening by remember { mutableStateOf("") }
+    var cur by rememberSaveable { mutableStateOf(java.util.Currency.getInstance(java.util.Locale.getDefault()).currencyCode.takeIf { runCatching { java.util.Currency.getInstance(it) }.isSuccess } ?: "USD") }
+    var budget by rememberSaveable { mutableStateOf("") }
+    var acct by rememberSaveable { mutableStateOf("Cash") }
+    var opening by rememberSaveable { mutableStateOf("") }
     val last = 3
     fun finish(demo: Boolean) {
         val b = Money.parse(budget, cur) ?: 0L

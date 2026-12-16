@@ -69,10 +69,13 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     val bills = repo.bills.keep(emptyList())
     val debts = repo.debts.keep(emptyList())
     val reviews = repo.reviews.keep(emptyList())
-    val month = MutableStateFlow(YearMonth.now())
+/** Emits when the date changes, so "today" figures refresh after midnight and when the app returns. */
+    val dayTick = MutableStateFlow(java.time.LocalDate.now())
+    fun refreshDay() { dayTick.value = java.time.LocalDate.now() }
+        val month = MutableStateFlow(YearMonth.now())
     val monthTxns = month.flatMapLatest { repo.monthTxns(it) }.keep(emptyList())
     /** The month that is happening now, for Plan. Reports can page `month` elsewhere without touching this. */
-    val thisMonthTxns = allTxns.map { l -> val ym = YearMonth.now(); l.filter { YearMonth.from(Dates.toDate(it.occurredAt)) == ym } }.keep(emptyList())
+    val thisMonthTxns = combine(allTxns, dayTick) { l, _ -> val ym = YearMonth.now(); l.filter { YearMonth.from(Dates.toDate(it.occurredAt)) == ym } }.keep(emptyList())
 
     /** Balance per account: opening plus income and transfers in, minus expenses and transfers out. */
     val balances = combine(accounts, allTxns) { a, t ->
@@ -83,7 +86,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         }
     }.keep(emptyMap())
 
-    val home: StateFlow<HomeState> = combine(allTxns, budgets, settings, reviews) { txns, bs, st, rv ->
+    val home: StateFlow<HomeState> = combine(allTxns, budgets, settings, reviews, dayTick) { txns, bs, st, rv, _ ->
         val today = Dates.today(); val ym = YearMonth.from(today)
         val inMonth = txns.filter { it.kind == "expense" && Dates.toDate(it.occurredAt).let { d -> YearMonth.from(d) == ym } }
         val spent = inMonth.sumOf { it.amountMinor }

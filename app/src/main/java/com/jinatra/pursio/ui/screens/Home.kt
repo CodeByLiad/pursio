@@ -2,6 +2,7 @@
 
 package com.jinatra.pursio.ui.screens
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -41,7 +42,7 @@ fun HomeScreen(vm: MainVm, onReview: () -> Unit, onTxns: () -> Unit, onSettings:
     val h by vm.homeShown.collectAsState()
     val cats by vm.categories.collectAsState()
     val cur = h.currency
-    var table by remember { mutableStateOf(false) }
+    var table by rememberSaveable { mutableStateOf(false) }
     val p = h.plan
     LazyColumn(Modifier.fillMaxSize().background(t.bg).statusBarsPadding(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 130.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {

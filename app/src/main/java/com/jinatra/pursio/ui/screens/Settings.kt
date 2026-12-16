@@ -2,6 +2,7 @@
 
 package com.jinatra.pursio.ui.screens
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -39,8 +40,8 @@ fun SettingsScreen(vm: MainVm, onBack: () -> Unit, onPin: () -> Unit, onAi: () -
     val st by vm.settings.collectAsState()
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var confirmWipe by remember { mutableStateOf(false) }
-    var msg by remember { mutableStateOf<String?>(null) }
+    var confirmWipe by rememberSaveable { mutableStateOf(false) }
+    var msg by rememberSaveable { mutableStateOf<String?>(null) }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri != null) scope.launch { ctx.contentResolver.openOutputStream(uri)?.use { it.write(vm.csv().toByteArray()) }; msg = "Exported" }
     }
@@ -50,7 +51,7 @@ fun SettingsScreen(vm: MainVm, onBack: () -> Unit, onPin: () -> Unit, onAi: () -
             msg = "Imported ${vm.importCsv(text)} rows"
         }
     }
-    var backupAsk by remember { mutableStateOf(false) }
+    var backupAsk by rememberSaveable { mutableStateOf(false) }
     var backupPw by remember { mutableStateOf<CharArray?>(null) }
     var restoreBlob by remember { mutableStateOf<ByteArray?>(null) }
     val backupSave = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->

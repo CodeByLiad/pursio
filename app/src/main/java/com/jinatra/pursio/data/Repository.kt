@@ -366,7 +366,9 @@ class Repository(ctx: Context, val prefs: Prefs) {
     suspend fun importCsv(text: String, accountId: String, cats: List<CategoryE>): Int {
         var n = 0
         val byName = cats.associateBy { it.name.lowercase() }
-        for (line in text.lineSequence().drop(1)) {
+        val seen = dao.allTxnE().filter { it.accountId == accountId }
+            .map { Triple(Dates.toDate(it.occurredAt).toString() + it.kind + it.amountMinor, it.merchant.lowercase(), 0) }.toMutableSet()
+        for (line in csvRecords(text).drop(1)) {
             if (line.isBlank()) continue
             val f = splitCsv(line)
             if (f.size < 7) continue
@@ -374,12 +376,27 @@ class Repository(ctx: Context, val prefs: Prefs) {
             val amt = f[2].toLongOrNull()?.takeIf { it > 0 } ?: continue
             val kind = f[1].ifBlank { "expense" }.takeIf { it == "expense" || it == "income" } ?: continue
             fun unq(s: String) = if (s.length > 1 && s[0] == '\'' && s[1] in "=+-@\t\r") s.substring(1) else s
+            if (!seen.add(Triple(date.toString() + kind + amt, unq(f[6]).take(200).lowercase(), 0))) continue
             dao.put(TxnE(accountId = accountId, kind = kind, amountMinor = amt,
                 categoryId = byName[f[5].lowercase()]?.id, merchant = unq(f[6]).take(200), note = unq(f.getOrElse(7) { "" }).take(500),
                 occurredAt = Dates.startOfDay(date) + 43_200_000L, source = "import"))
             n++
         }
         return n
+    }
+
+    /** Splits the file into records, keeping line breaks that sit inside quoted cells. */
+    private fun csvRecords(text: String): List<String> {
+        val out = ArrayList<String>(); val sb = StringBuilder(); var inQ = false
+        for (ch in text) {
+            when {
+                ch == '"' -> { inQ = !inQ; sb.append(ch) }
+                (ch == '\n' || ch == '\r') && !inQ -> { if (sb.isNotEmpty()) { out.add(sb.toString()); sb.clear() } }
+                else -> sb.append(ch)
+            }
+        }
+        if (sb.isNotEmpty()) out.add(sb.toString())
+        return out
     }
 
     private fun splitCsv(line: String): List<String> {

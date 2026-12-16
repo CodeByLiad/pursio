@@ -2,6 +2,7 @@
 
 package com.jinatra.pursio.ui.screens
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -84,9 +85,9 @@ fun BillEditScreen(vm: MainVm, id: String?, onDone: () -> Unit) {
     val cur = vm.settings.value.currency
     val bills by vm.bills.collectAsState()
     val b = bills.firstOrNull { it.id == id }
-    var name by remember { mutableStateOf(b?.name ?: "") }
-    var amt by remember { mutableStateOf(b?.let { Money.plain(it.amountMinor, cur) } ?: "") }
-    var day by remember { mutableStateOf(b?.dueDay?.toString() ?: "") }
+    var name by rememberSaveable { mutableStateOf(b?.name ?: "") }
+    var amt by rememberSaveable { mutableStateOf(b?.let { Money.plain(it.amountMinor, cur) } ?: "") }
+    var day by rememberSaveable { mutableStateOf(b?.dueDay?.toString() ?: "") }
     val av = Money.parse(amt, cur); val dv = day.toIntOrNull()
     ScreenScaffold(if (b == null) "New bill" else b.name, onDone) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -132,7 +133,7 @@ fun MoreScreen(vm: MainVm, go: (String) -> Unit) {
 fun AccountsScreen(vm: MainVm, onBack: () -> Unit) {
     val t = PT.c
     val accts by vm.accounts.collectAsState(); val bal by vm.balances.collectAsState()
-    var add by remember { mutableStateOf(false) }
+    var add by rememberSaveable { mutableStateOf(false) }
     ScreenScaffold("Accounts", onBack) {
         Column(Modifier.padding(horizontal = 20.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val groups = accts.groupBy { it.currency }
@@ -154,8 +155,8 @@ fun AccountsScreen(vm: MainVm, onBack: () -> Unit) {
 
 @Composable
 private fun AddAccountDialog(defCur: String, onDismiss: () -> Unit, onSave: (AccountE) -> Unit) {
-    var name by remember { mutableStateOf("") }; var cur by remember { mutableStateOf(defCur) }; var open by remember { mutableStateOf("") }
-    var type by remember { mutableStateOf("bank") }
+    var name by rememberSaveable { mutableStateOf("") }; var cur by rememberSaveable { mutableStateOf(defCur) }; var open by rememberSaveable { mutableStateOf("") }
+    var type by rememberSaveable { mutableStateOf("bank") }
     val ov = if (open.isBlank()) 0L else Money.parse(open, cur)
     AlertDialog(onDismissRequest = onDismiss, title = { Text("New account") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -178,7 +179,7 @@ fun ReviewScreen(vm: MainVm, onBack: () -> Unit) {
         LazyColumn(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
             if (rev.isEmpty()) item { EmptyState("All clear", "Messages Pursio could not read with confidence show up here.") }
             items(rev, key = { it.id }) { r ->
-                var cat by remember { mutableStateOf<String?>(null) }
+                var cat by rememberSaveable { mutableStateOf<String?>(null) }
                 PCard {
                     Text(r.merchant, color = t.tx, style = MaterialTheme.typography.titleMedium)
                     Text((if (r.amountMinor < 0) "+" else "") + Money.format(kotlin.math.abs(r.amountMinor), cur) + " \u00B7 from a ${r.source}", color = if (r.amountMinor < 0) t.ok else t.neg, style = MaterialTheme.typography.bodyMedium)
@@ -197,7 +198,7 @@ fun ReviewScreen(vm: MainVm, onBack: () -> Unit) {
 fun DebtsScreen(vm: MainVm, onBack: () -> Unit) {
     val t = PT.c
     val debts by vm.debts.collectAsState(); val cur = vm.settings.value.currency
-    var add by remember { mutableStateOf(false) }
+    var add by rememberSaveable { mutableStateOf(false) }
     val owedToMe = debts.filter { !it.settled && it.direction == "lent" }.sumOf { it.amountMinor }
     val iOwe = debts.filter { !it.settled && it.direction == "borrowed" }.sumOf { it.amountMinor }
     ScreenScaffold("Debts and loans", onBack) {
@@ -219,7 +220,7 @@ fun DebtsScreen(vm: MainVm, onBack: () -> Unit) {
         }
     }
     if (add) {
-        var who by remember { mutableStateOf("") }; var amt by remember { mutableStateOf("") }; var dir by remember { mutableStateOf("lent") }
+        var who by rememberSaveable { mutableStateOf("") }; var amt by rememberSaveable { mutableStateOf("") }; var dir by rememberSaveable { mutableStateOf("lent") }
         val v = Money.parse(amt, cur)
         AlertDialog(onDismissRequest = { add = false }, title = { Text("New entry") }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
