@@ -90,3 +90,6 @@ fun PursioTheme(family: String, mode: String, content: @Composable () -> Unit) {
         MaterialTheme(colorScheme = scheme, typography = Type, content = content)
     }
 }
+
+/** Money going out is always red, money coming in is always green ([PTokens.ok]), in every theme. */
+val PTokens.neg: Color get() = if (dark) Color(0xFFFF6B6B) else Color(0xFFC62828)

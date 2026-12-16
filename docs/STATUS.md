@@ -45,3 +45,21 @@ The APK lands in `app/build/outputs/apk/debug/`.
 
 - Verified by unit tests and by running the debug APK on an Android 15 (API 35) x86_64 emulator: onboarding, sample data, Home in light and dark, Plan, Bills, More, add-transaction (saved and shown on Home), AI setup, and dragging the AI button to an edge. No physical device yet, and no TalkBack, large-font or low-end-phone checks.
 - Local development setup: JDK 17, Android SDK at `%LOCALAPPDATA%\Android\Sdk` (platform 35, build-tools 35), an AVD named `pursio`.
+
+## Added since the first build (verified on an Android 15 emulator unless noted)
+
+| Area | State |
+|---|---|
+| Auto-capture | SMS verified end to end; notification listener built but not exercised live. Conservative parser, 12 unit tests |
+| Edit, transfers | Edit any transaction; transfers between accounts with From/To dropdowns that exclude each other |
+| Repeating and reminders | Monthly repeats (idempotent, catches up missed months); daily worker; bill reminder notice not yet seen firing |
+| Split expenses | Groups, equal/exact/percent/shares, settle up, share summary. Only your share counts as spending. 5 unit tests |
+| Encrypted backup | AES-256-GCM, PBKDF2 key from your password. Save and restore round trip verified, wrong password rejected |
+| Colour rule | Money out is red, money in is green in every theme |
+| Release build | `assembleRelease` (R8) succeeds, unsigned. Not installed or tested |
+
+## Not done or not verified
+
+- No physical device, TalkBack or large-font pass. No instrumented tests.
+- Local AI (llama.cpp), email capture, sync, translations, currency conversion and parser packs are not built.
+- Release signing key and F-Droid submission are for the maintainer to do.

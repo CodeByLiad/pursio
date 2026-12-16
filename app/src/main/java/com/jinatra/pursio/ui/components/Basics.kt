@@ -184,8 +184,15 @@ fun Dropdown(label: String, options: List<Pair<String, String>>, selected: Strin
             label = { Text(label) }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) }, shape = SmallShape, singleLine = true,
             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = t.pri, unfocusedBorderColor = t.line, focusedLabelColor = t.priText,
                 unfocusedLabelColor = t.mut, focusedTextColor = t.tx, unfocusedTextColor = t.tx, focusedContainerColor = t.surf, unfocusedContainerColor = t.surf))
-        ExposedDropdownMenu(open, { open = false }) {
-            options.forEach { (id, l) -> DropdownMenuItem({ Text(l) }, { onSelect(id); open = false }, Modifier.heightIn(min = 48.dp)) }
+        ExposedDropdownMenu(open, { open = false }, Modifier.background(t.surf, SmallShape).padding(vertical = 4.dp), shape = SmallShape,
+            containerColor = t.surf, tonalElevation = 0.dp, shadowElevation = 6.dp) {
+            options.forEach { (id, l) ->
+                val on = id == selected
+                DropdownMenuItem({ Text(l, color = if (on) t.priText else t.tx, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, style = MaterialTheme.typography.bodyLarge) },
+                    { onSelect(id); open = false },
+                    Modifier.padding(horizontal = 6.dp).heightIn(min = 48.dp).background(if (on) t.pri.copy(alpha = .14f) else Color.Transparent, RoundedCornerShape(12.dp)),
+                    trailingIcon = if (on) ({ Icon(Icons.Rounded.Check, null, tint = t.priText) }) else null)
+            }
         }
     }
 }

@@ -21,6 +21,7 @@ import com.jinatra.pursio.data.*
 import com.jinatra.pursio.engine.SplitEngine
 import com.jinatra.pursio.ui.components.*
 import com.jinatra.pursio.ui.theme.PT
+import com.jinatra.pursio.ui.theme.neg
 
 /** What a group looks like right now, from one place so every screen agrees. */
 private class GroupView(val group: GroupE, val members: List<MemberE>, val expenses: List<SplitExpenseE>,
@@ -108,7 +109,7 @@ fun GroupScreen(vm: MainVm, id: String, onBack: () -> Unit, onAdd: (String) -> U
                     val b = v.balances[m.id] ?: 0L
                     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
                         Text(m.name, color = t.tx, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                        Text(when { b > 0 -> "is owed ${Money.format(b, cur)}"; b < 0 -> "owes ${Money.format(-b, cur)}"; else -> "settled" }, color = t.mut, style = MaterialTheme.typography.bodyMedium)
+                        Text(when { b > 0 -> "is owed ${Money.format(b, cur)}"; b < 0 -> "owes ${Money.format(-b, cur)}"; else -> "settled" }, color = if (b > 0) t.ok else if (b < 0) t.neg else t.mut, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }

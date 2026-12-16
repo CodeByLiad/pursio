@@ -31,6 +31,7 @@ import com.jinatra.pursio.data.TxnE
 import com.jinatra.pursio.ui.components.*
 import com.jinatra.pursio.ui.theme.CardShape
 import com.jinatra.pursio.ui.theme.PT
+import com.jinatra.pursio.ui.theme.neg
 import com.jinatra.pursio.ui.theme.SmallShape
 import java.time.YearMonth
 
@@ -162,7 +163,7 @@ fun TxnRow(tx: TxnE, vm: MainVm, cats: List<com.jinatra.pursio.data.CategoryE>, 
             Text("${cat?.name ?: "Uncategorised"} \u00B7 $day", color = t.mut, style = MaterialTheme.typography.bodySmall)
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text(Money.format(if (income) tx.amountMinor else -tx.amountMinor, cur, signed = income), color = if (income) t.ok else t.tx, style = MaterialTheme.typography.titleMedium)
+            Text(Money.format(if (income) tx.amountMinor else -tx.amountMinor, cur, signed = income), color = if (income) t.ok else t.neg, style = MaterialTheme.typography.titleMedium)
             val src = when (tx.source) { "notification" -> "Notif" to Icons.Rounded.Notifications; "sms" -> "SMS" to Icons.Rounded.Sms; "ai" -> "AI" to Icons.Rounded.AutoAwesome
                 "email" -> "Email" to Icons.Rounded.Mail; "recurring" -> "Repeat" to Icons.Rounded.Repeat; "split" -> "Split" to Icons.Rounded.Group; "import" -> "Import" to Icons.Rounded.FileDownload; else -> "Manual" to null }
             Tag(src.first, src.second)

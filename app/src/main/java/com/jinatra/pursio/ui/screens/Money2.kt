@@ -30,6 +30,7 @@ import com.jinatra.pursio.core.Money
 import com.jinatra.pursio.data.*
 import com.jinatra.pursio.ui.components.*
 import com.jinatra.pursio.ui.theme.PT
+import com.jinatra.pursio.ui.theme.neg
 import kotlinx.coroutines.launch
 import java.io.File
 import java.time.YearMonth
@@ -180,7 +181,7 @@ fun ReviewScreen(vm: MainVm, onBack: () -> Unit) {
                 var cat by remember { mutableStateOf<String?>(null) }
                 PCard {
                     Text(r.merchant, color = t.tx, style = MaterialTheme.typography.titleMedium)
-                    Text((if (r.amountMinor < 0) "+" else "") + Money.format(kotlin.math.abs(r.amountMinor), cur) + " \u00B7 from a ${r.source}", color = t.mut, style = MaterialTheme.typography.bodyMedium)
+                    Text((if (r.amountMinor < 0) "+" else "") + Money.format(kotlin.math.abs(r.amountMinor), cur) + " \u00B7 from a ${r.source}", color = if (r.amountMinor < 0) t.ok else t.neg, style = MaterialTheme.typography.bodyMedium)
                     Text("\u201C${r.rawText}\u201D", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 6.dp))
                     @OptIn(ExperimentalLayoutApi::class)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { cats.filter { it.kind == "expense" }.take(6).forEach { c -> Chip(cat == c.id, { cat = c.id }, { Text(c.name) }, Modifier.heightIn(min = 48.dp)) } }
@@ -202,7 +203,7 @@ fun DebtsScreen(vm: MainVm, onBack: () -> Unit) {
     ScreenScaffold("Debts and loans", onBack) {
         Column(Modifier.padding(horizontal = 20.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             PCard { Row { Column(Modifier.weight(1f)) { Text("Owed to you", color = t.mut, style = MaterialTheme.typography.labelLarge); Text(Money.format(owedToMe, cur), color = t.ok, style = MaterialTheme.typography.titleLarge) }
-                Column(Modifier.weight(1f)) { Text("You owe", color = t.mut, style = MaterialTheme.typography.labelLarge); Text(Money.format(iOwe, cur), color = t.tx, style = MaterialTheme.typography.titleLarge) } } }
+                Column(Modifier.weight(1f)) { Text("You owe", color = t.mut, style = MaterialTheme.typography.labelLarge); Text(Money.format(iOwe, cur), color = t.neg, style = MaterialTheme.typography.titleLarge) } } }
             if (debts.isEmpty()) EmptyState("Nothing here", "Track money you lent or borrowed so it is not forgotten.")
             debts.forEach { d ->
                 PCard { Row(verticalAlignment = Alignment.CenterVertically) {
@@ -210,7 +211,7 @@ fun DebtsScreen(vm: MainVm, onBack: () -> Unit) {
                         Text(d.person, color = t.tx, style = MaterialTheme.typography.titleMedium)
                         Text((if (d.direction == "lent") "You lent" else "You borrowed") + (d.dueDate?.let { " \u00B7 back by ${Dates.toDate(it)}" } ?: "") + if (d.settled) " \u00B7 settled" else "", color = t.mut, style = MaterialTheme.typography.bodySmall)
                     }
-                    Text(Money.format(d.amountMinor, cur), color = if (d.settled) t.mut else t.tx, style = MaterialTheme.typography.titleMedium)
+                    Text(Money.format(d.amountMinor, cur), color = if (d.settled) t.mut else if (d.direction == "lent") t.ok else t.neg, style = MaterialTheme.typography.titleMedium)
                 }
                     Row { if (!d.settled) TextAction("Mark settled") { vm.saveDebt(d.copy(settled = true)) }; Spacer(Modifier.weight(1f)); TextAction("Delete") { vm.deleteDebt(d.id) } } }
             }
@@ -247,7 +248,7 @@ fun ReportsScreen(vm: MainVm, onBack: () -> Unit) {
                 IconButton({ vm.month.value = ym.plusMonths(1) }, Modifier.size(48.dp), enabled = ym < YearMonth.now()) { Icon(Icons.Rounded.ChevronRight, "Next month", tint = if (ym < YearMonth.now()) t.tx else t.line) }
             }
             PCard { Row {
-                Column(Modifier.weight(1f)) { Text("Spent", color = t.mut, style = MaterialTheme.typography.labelLarge); Text(Money.format(exp.sumOf { it.amountMinor }, cur), color = t.tx, style = MaterialTheme.typography.titleLarge) }
+                Column(Modifier.weight(1f)) { Text("Spent", color = t.mut, style = MaterialTheme.typography.labelLarge); Text(Money.format(exp.sumOf { it.amountMinor }, cur), color = t.neg, style = MaterialTheme.typography.titleLarge) }
                 Column(Modifier.weight(1f)) { Text("Income", color = t.mut, style = MaterialTheme.typography.labelLarge); Text(Money.format(inc.sumOf { it.amountMinor }, cur), color = t.ok, style = MaterialTheme.typography.titleLarge) }
             } }
             SectionLabel("By category")
@@ -276,7 +277,7 @@ fun RepeatingScreen(vm: MainVm, onBack: () -> Unit) {
                         Text(r.merchant.ifBlank { if (r.kind == "income") "Income" else "Expense" }, color = t.tx, style = MaterialTheme.typography.titleMedium)
                         Text("Every month on the ${Dates.ordinal(r.dayOfMonth)}", color = t.mut, style = MaterialTheme.typography.bodySmall)
                     }
-                    Text(Money.format(if (r.kind == "income") r.amountMinor else -r.amountMinor, cur, signed = r.kind == "income"), color = if (r.kind == "income") t.ok else t.tx, style = MaterialTheme.typography.titleMedium)
+                    Text(Money.format(if (r.kind == "income") r.amountMinor else -r.amountMinor, cur, signed = r.kind == "income"), color = if (r.kind == "income") t.ok else t.neg, style = MaterialTheme.typography.titleMedium)
                 }
                     Row { Spacer(Modifier.weight(1f)); TextAction("Stop repeating") { vm.deleteRecurring(r.id) } } }
             }
