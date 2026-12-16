@@ -12,6 +12,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -63,7 +65,7 @@ fun AiSetup(vm: MainVm, onBack: () -> Unit) {
     ScreenScaffold("Set up AI", onBack) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp).imePadding(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("Pursio AI needs a model to think with. Nothing is sent anywhere until you choose, and the app's rules always check what it suggests.", color = t.mut, style = MaterialTheme.typography.bodyLarge)
-            Card {
+            PCard {
                 Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.Key, null, tint = AiViolet); Spacer(Modifier.width(10.dp)); Text("Use your own API key", color = t.tx, style = MaterialTheme.typography.titleMedium) }
                 Text("Works with OpenAI or any compatible service, including one you host. Pursio sends a short summary of your plan figures, never your transactions.", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 6.dp))
                 Field(url, { url = it }, "Service address")
@@ -72,7 +74,7 @@ fun AiSetup(vm: MainVm, onBack: () -> Unit) {
                 Spacer(Modifier.height(10.dp))
                 PrimaryButton("Save and open chat", { vm.secrets.putApiKey(key.trim()); vm.edit { aiMode = "api"; aiBaseUrl = url.trim(); aiModel = model.trim() } }, enabled = url.startsWith("http") && model.isNotBlank())
             }
-            Card {
+            PCard {
                 Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.PhoneAndroid, null, tint = AiViolet); Spacer(Modifier.width(10.dp)); Text("Run a model on this phone", color = t.tx, style = MaterialTheme.typography.titleMedium) }
                 Text("Works offline and keeps everything on the device. Local models are planned for a later release; until then, use your own key or the built-in rules.", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 6.dp))
                 GhostButton("Use built-in rules only", { vm.edit { aiMode = "rules" } }, Modifier.fillMaxWidth())
@@ -112,7 +114,7 @@ fun AiChat(vm: MainVm, onBack: () -> Unit) {
         Row(Modifier.padding(12.dp).navigationBarsPadding().imePadding(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { Field(input, { input = it }, "Ask about your money") }
             Spacer(Modifier.width(8.dp))
-            IconButton({ send(input) }, Modifier.size(52.dp).clip(CircleShapeX).background(AiViolet), enabled = input.isNotBlank() && !busy) { Icon(Icons.Rounded.Send, "Send", tint = Color.White) }
+            IconButton({ send(input) }, Modifier.size(52.dp).clip(CircleShapeX).background(AiViolet), enabled = input.isNotBlank() && !busy) { Icon(Icons.AutoMirrored.Rounded.Send, "Send", tint = Color.White) }
         }
     }
 }

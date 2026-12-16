@@ -53,7 +53,7 @@ fun HomeScreen(vm: MainVm, onReview: () -> Unit, onTxns: () -> Unit, onSettings:
         }
         if (p == null) {
             item {
-                Card {
+                PCard {
                     Text("Set a monthly budget", color = t.tx, style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(4.dp))
                     Text("Pursio turns it into one number: what you can spend today.", color = t.mut, style = MaterialTheme.typography.bodyMedium)
@@ -73,11 +73,6 @@ fun HomeScreen(vm: MainVm, onReview: () -> Unit, onTxns: () -> Unit, onSettings:
             item {
                 Column {
                     DayBars(h.daily, p.daysInMonth, p.idealDailyMinor, cur)
-                    Row(Modifier.fillMaxWidth().padding(end = 44.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Day 1", color = t.mut, fontSize = 11.sp)
-                        Text("Today", color = t.tx, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Day ${p.daysInMonth}", color = t.mut, fontSize = 11.sp)
-                    }
                     TextAction(if (table) "Hide table" else "View as table") { table = !table }
                     if (table) DayTable(h.daily, cur)
                 }

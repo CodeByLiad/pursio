@@ -13,6 +13,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -45,11 +47,11 @@ fun BillsScreen(vm: MainVm, onEdit: (String?) -> Unit) {
     LazyColumn(Modifier.fillMaxSize().background(t.bg).statusBarsPadding(), contentPadding = PaddingValues(20.dp, 8.dp, 20.dp, 130.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { Text("Bills", color = t.tx, style = MaterialTheme.typography.headlineMedium) }
         item { Text("${Money.format(due.sumOf { it.amountMinor }, cur)} still due this month", color = t.mut, style = MaterialTheme.typography.bodyLarge) }
-        if (bills.isEmpty()) item { Card { EmptyState("No bills yet", "Add rent, internet or a subscription and Pursio reminds you.", "Add a bill") { onEdit(null) } } }
+        if (bills.isEmpty()) item { PCard { EmptyState("No bills yet", "Add rent, internet or a subscription and Pursio reminds you.", "Add a bill") { onEdit(null) } } }
         item { if (due.isNotEmpty()) SectionLabel("Due") }
         items(due, key = { it.id }) { b ->
             val late = b.dueDay < today
-            Card(onClick = { onEdit(b.id) }) {
+            PCard(onClick = { onEdit(b.id) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(b.name, color = t.tx, style = MaterialTheme.typography.titleMedium)
@@ -63,7 +65,7 @@ fun BillsScreen(vm: MainVm, onEdit: (String?) -> Unit) {
         }
         item { if (paid.isNotEmpty()) SectionLabel("Paid this month") }
         items(paid, key = { "p" + it.id }) { b ->
-            Card(onClick = { onEdit(b.id) }) {
+            PCard(onClick = { onEdit(b.id) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Check, null, tint = t.ok); Spacer(Modifier.width(10.dp))
                     Text(b.name, color = t.tx, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -105,15 +107,15 @@ fun MoreScreen(vm: MainVm, go: (String) -> Unit) {
     Column(Modifier.fillMaxSize().background(t.bg).statusBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp, 8.dp, 20.dp, 130.dp)) {
         Text("More", color = t.tx, style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(12.dp))
-        Card {
+        PCard {
             NavRow(Icons.Rounded.AccountBalanceWallet, "Accounts", "Cash, bank and cards") { go("accounts") }
-            NavRow(Icons.Rounded.ReceiptLong, "Transactions", "Search and edit") { go("txns") }
+            NavRow(Icons.AutoMirrored.Rounded.ReceiptLong, "Transactions", "Search and edit") { go("txns") }
             NavRow(Icons.Rounded.MarkEmailUnread, "Needs review", if (rev.isEmpty()) "Nothing waiting" else "${rev.size} waiting") { go("review") }
             NavRow(Icons.Rounded.BarChart, "Reports", "Where your money went") { go("reports") }
             NavRow(Icons.Rounded.Handshake, "Debts and loans", "Lent and borrowed") { go("debts") }
         }
         Spacer(Modifier.height(12.dp))
-        Card {
+        PCard {
             NavRow(Icons.Rounded.AutoAwesome, "Pursio AI", "Plan with your own key or a local model") { go("ai") }
             NavRow(Icons.Rounded.Settings, "Settings", "Theme, lock, data") { go("settings") }
             NavRow(Icons.Rounded.PrivacyTip, "Privacy", "What stays on this phone") { go("privacy") }
@@ -136,7 +138,7 @@ fun AccountsScreen(vm: MainVm, onBack: () -> Unit) {
                 Text(Money.format(list.sumOf { bal[it.id] ?: 0L }, cur), color = t.tx, style = MaterialTheme.typography.headlineMedium)
             }
             accts.forEach { a ->
-                Card { Row(verticalAlignment = Alignment.CenterVertically) {
+                PCard { Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) { Text(a.name, color = t.tx, style = MaterialTheme.typography.titleMedium); Text(a.type.replaceFirstChar { it.uppercase() } + " \u00B7 " + a.currency, color = t.mut, style = MaterialTheme.typography.bodySmall) }
                     Text(Money.format(bal[a.id] ?: 0, a.currency), color = t.tx, style = MaterialTheme.typography.titleMedium)
                 } }
@@ -155,7 +157,7 @@ private fun AddAccountDialog(defCur: String, onDismiss: () -> Unit, onSave: (Acc
     AlertDialog(onDismissRequest = onDismiss, title = { Text("New account") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Field(name, { name = it }, "Name")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("cash", "bank", "card", "wallet").forEach { FilterChip(type == it, { type = it }, { Text(it) }) } }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("cash", "bank", "card", "wallet").forEach { Chip(type == it, { type = it }, { Text(it) }) } }
             Field(cur, { cur = it.uppercase().take(3) }, "Currency code")
             Field(open, { open = it }, "Opening balance", keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), isError = ov == null)
         }
@@ -174,12 +176,12 @@ fun ReviewScreen(vm: MainVm, onBack: () -> Unit) {
             if (rev.isEmpty()) item { EmptyState("All clear", "Messages Pursio could not read with confidence show up here.") }
             items(rev, key = { it.id }) { r ->
                 var cat by remember { mutableStateOf<String?>(null) }
-                Card {
+                PCard {
                     Text(r.merchant, color = t.tx, style = MaterialTheme.typography.titleMedium)
                     Text(Money.format(r.amountMinor, cur) + " \u00B7 from a ${r.source}", color = t.mut, style = MaterialTheme.typography.bodyMedium)
                     Text("\u201C${r.rawText}\u201D", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 6.dp))
                     @OptIn(ExperimentalLayoutApi::class)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { cats.filter { it.kind == "expense" }.take(6).forEach { c -> FilterChip(cat == c.id, { cat = c.id }, { Text(c.name) }, Modifier.heightIn(min = 48.dp)) } }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { cats.filter { it.kind == "expense" }.take(6).forEach { c -> Chip(cat == c.id, { cat = c.id }, { Text(c.name) }, Modifier.heightIn(min = 48.dp)) } }
                     Row { TextAction("Ignore") { vm.dismissReview(r.id) }; Spacer(Modifier.weight(1f)); TextAction("Add expense") { vm.acceptReview(r, cat) } }
                 }
             }
@@ -197,11 +199,11 @@ fun DebtsScreen(vm: MainVm, onBack: () -> Unit) {
     val iOwe = debts.filter { !it.settled && it.direction == "borrowed" }.sumOf { it.amountMinor }
     ScreenScaffold("Debts and loans", onBack) {
         Column(Modifier.padding(horizontal = 20.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Card { Row { Column(Modifier.weight(1f)) { Text("Owed to you", color = t.mut, style = MaterialTheme.typography.labelLarge); Text(Money.format(owedToMe, cur), color = t.ok, style = MaterialTheme.typography.titleLarge) }
+            PCard { Row { Column(Modifier.weight(1f)) { Text("Owed to you", color = t.mut, style = MaterialTheme.typography.labelLarge); Text(Money.format(owedToMe, cur), color = t.ok, style = MaterialTheme.typography.titleLarge) }
                 Column(Modifier.weight(1f)) { Text("You owe", color = t.mut, style = MaterialTheme.typography.labelLarge); Text(Money.format(iOwe, cur), color = t.tx, style = MaterialTheme.typography.titleLarge) } } }
             if (debts.isEmpty()) EmptyState("Nothing here", "Track money you lent or borrowed so it is not forgotten.")
             debts.forEach { d ->
-                Card { Row(verticalAlignment = Alignment.CenterVertically) {
+                PCard { Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(d.person, color = t.tx, style = MaterialTheme.typography.titleMedium)
                         Text((if (d.direction == "lent") "You lent" else "You borrowed") + (d.dueDate?.let { " \u00B7 back by ${Dates.toDate(it)}" } ?: "") + if (d.settled) " \u00B7 settled" else "", color = t.mut, style = MaterialTheme.typography.bodySmall)
@@ -218,7 +220,7 @@ fun DebtsScreen(vm: MainVm, onBack: () -> Unit) {
         val v = Money.parse(amt, cur)
         AlertDialog(onDismissRequest = { add = false }, title = { Text("New entry") }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { FilterChip(dir == "lent", { dir = "lent" }, { Text("I lent") }); FilterChip(dir == "borrowed", { dir = "borrowed" }, { Text("I borrowed") }) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chip(dir == "lent", { dir = "lent" }, { Text("I lent") }); Chip(dir == "borrowed", { dir = "borrowed" }, { Text("I borrowed") }) }
                 Field(who, { who = it }, "Person"); Field(amt, { amt = it }, "Amount", keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), isError = amt.isNotEmpty() && v == null)
             }
         }, confirmButton = { TextButton({ vm.saveDebt(DebtE(person = who.trim(), direction = dir, amountMinor = v!!)); add = false }, enabled = who.isNotBlank() && v != null && v > 0) { Text("Save") } },
@@ -242,7 +244,7 @@ fun ReportsScreen(vm: MainVm, onBack: () -> Unit) {
                 Text("${ym.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${ym.year}", color = t.tx, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 IconButton({ vm.month.value = ym.plusMonths(1) }, Modifier.size(48.dp), enabled = ym < YearMonth.now()) { Icon(Icons.Rounded.ChevronRight, "Next month", tint = if (ym < YearMonth.now()) t.tx else t.line) }
             }
-            Card { Row {
+            PCard { Row {
                 Column(Modifier.weight(1f)) { Text("Spent", color = t.mut, style = MaterialTheme.typography.labelLarge); Text(Money.format(exp.sumOf { it.amountMinor }, cur), color = t.tx, style = MaterialTheme.typography.titleLarge) }
                 Column(Modifier.weight(1f)) { Text("Income", color = t.mut, style = MaterialTheme.typography.labelLarge); Text(Money.format(inc.sumOf { it.amountMinor }, cur), color = t.ok, style = MaterialTheme.typography.titleLarge) }
             } }
@@ -250,7 +252,7 @@ fun ReportsScreen(vm: MainVm, onBack: () -> Unit) {
             if (by.isEmpty()) EmptyState("No spending this month", "Nothing to chart yet.")
             by.forEach { (cid, v) ->
                 val c = cats.firstOrNull { it.id == cid }
-                Card { Row(verticalAlignment = Alignment.CenterVertically) { CatBubble(c, 36); Spacer(Modifier.width(10.dp)); Text(c?.name ?: "Uncategorised", color = t.tx, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); Text(Money.format(v, cur), color = t.tx, style = MaterialTheme.typography.titleMedium) }
+                PCard { Row(verticalAlignment = Alignment.CenterVertically) { CatBubble(c, 36); Spacer(Modifier.width(10.dp)); Text(c?.name ?: "Uncategorised", color = t.tx, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); Text(Money.format(v, cur), color = t.tx, style = MaterialTheme.typography.titleMedium) }
                     Spacer(Modifier.height(6.dp)); Meter(v, top) }
             }
         }

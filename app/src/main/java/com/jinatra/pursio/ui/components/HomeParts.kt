@@ -127,8 +127,8 @@ fun DayBars(daily: List<Long>, daysInMonth: Int, idealMinor: Long, currency: Str
         niceCeil(max(peak, 1L))
     }
     val desc = "Daily spending, one bar per day. Today you spent ${Money.format(daily.lastOrNull() ?: 0, currency)}. The dashed line is the ideal daily spend of ${Money.format(idealMinor, currency)}."
-    Canvas(modifier.fillMaxWidth().height(132.dp).semantics { contentDescription = desc }) {
-        val labelW = 44.dp.toPx(); val plotW = size.width - labelW; val h = size.height - 4.dp.toPx()
+    Canvas(modifier.fillMaxWidth().height(152.dp).semantics { contentDescription = desc }) {
+        val labelW = 44.dp.toPx(); val plotW = size.width - labelW; val h = size.height - 24.dp.toPx()
         val pitch = plotW / daysInMonth; val bw = pitch - 2.6f.dp.toPx()
         fun y(v: Long) = h - (v.toFloat() / scaleMax) * (h - 4.dp.toPx())
         val label = TextStyle(color = t.mut, fontSize = 11.sp)
@@ -150,6 +150,13 @@ fun DayBars(daily: List<Long>, daysInMonth: Int, idealMinor: Long, currency: Str
                 drawRoundRect(t.mut.copy(alpha = .3f), Offset(x, y(0) - 5.dp.toPx()), Size(bw, 5.dp.toPx()), CornerRadius(2.5f.dp.toPx()))
             }
         }
+        // x axis labels under the bars: first day, today (under today's bar), last day
+        val ay = y(0) + 6.dp.toPx()
+        val d1 = meas.measure("Day 1", label); drawText(d1, topLeft = Offset(0f, ay))
+        val dn = meas.measure("Day $daysInMonth", label); drawText(dn, topLeft = Offset(plotW - dn.size.width, ay))
+        val tl = meas.measure("Today", TextStyle(color = t.tx, fontSize = 11.sp, fontWeight = FontWeight.SemiBold))
+        val tx = ((today - 0.5f) * pitch - tl.size.width / 2f).coerceIn(d1.size.width + 8.dp.toPx(), plotW - dn.size.width - tl.size.width - 8.dp.toPx())
+        if (tx > d1.size.width) drawText(tl, topLeft = Offset(tx, ay))
         val yi = y(idealMinor)
         drawLine(t.tx, Offset(0f, yi), Offset(plotW, yi), 1.3f.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f)))
         val il = meas.measure("Ideal " + Money.format(idealMinor, currency), TextStyle(color = t.tx, fontSize = 11.sp, fontWeight = FontWeight.SemiBold))

@@ -51,7 +51,7 @@ fun SettingsScreen(vm: MainVm, onBack: () -> Unit, onPin: () -> Unit, onAi: () -
     }
     ScreenScaffold("Settings", onBack) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Card {
+            PCard {
                 Text("Theme", color = t.tx, style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -67,29 +67,29 @@ fun SettingsScreen(vm: MainVm, onBack: () -> Unit, onPin: () -> Unit, onAi: () -
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("system" to "System", "light" to "Light", "dark" to "Dark").forEach { (k, l) -> FilterChip(st.themeMode == k, { vm.edit { themeMode = k } }, { Text(l) }, Modifier.heightIn(min = 48.dp)) }
+                    listOf("system" to "System", "light" to "Light", "dark" to "Dark").forEach { (k, l) -> Chip(st.themeMode == k, { vm.edit { themeMode = k } }, { Text(l) }, Modifier.heightIn(min = 48.dp)) }
                 }
             }
-            Card {
+            PCard {
                 Text("Budget", color = t.tx, style = MaterialTheme.typography.titleMedium)
                 ToggleRow("Auto-adjust my daily limit", "Within 20% a day, after you approve your first plan", st.autoAdjust) { v -> vm.edit { autoAdjust = v } }
             }
-            Card {
+            PCard {
                 Text("Privacy and lock", color = t.tx, style = MaterialTheme.typography.titleMedium)
                 ToggleRow("App lock", if (st.lockEnabled) "PIN is set" else "Ask for a PIN when the app opens", st.lockEnabled) { v -> if (v) onPin() else vm.edit { clearPin() } }
                 if (st.lockEnabled) {
                     ToggleRow("Use fingerprint or face", null, st.biometric) { v -> vm.edit { biometric = v } }
                     Text("Lock after", color = t.mut, style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(0 to "At once", 30 to "30 s", 300 to "5 min").forEach { (s, l) -> FilterChip(st.lockAfterSec == s, { vm.edit { lockAfterSec = s } }, { Text(l) }, Modifier.heightIn(min = 48.dp)) }
+                        listOf(0 to "At once", 30 to "30 s", 300 to "5 min").forEach { (s, l) -> Chip(st.lockAfterSec == s, { vm.edit { lockAfterSec = s } }, { Text(l) }, Modifier.heightIn(min = 48.dp)) }
                     }
                 }
             }
-            Card {
+            PCard {
                 Text("AI", color = t.tx, style = MaterialTheme.typography.titleMedium)
                 NavRow(Icons.Rounded.AutoAwesome, "Pursio AI", when (st.aiMode) { "api" -> "Using your key: ${st.aiModel}"; "local" -> "Local model"; else -> "Not set up" }, onAi)
             }
-            Card {
+            PCard {
                 Text("Your data", color = t.tx, style = MaterialTheme.typography.titleMedium)
                 NavRow(Icons.Rounded.FileUpload, "Export CSV", "All transactions") { export.launch("pursio-export.csv") }
                 NavRow(Icons.Rounded.FileDownload, "Import CSV", "A file in the same format") { import.launch(arrayOf("text/*", "application/csv")) }
@@ -117,7 +117,7 @@ fun PrivacyScreen(onBack: () -> Unit) {
                 "Network is off unless you turn something on" to "The only features that go online are AI with your own key, model downloads and sync you set up. Each one is opt-in.",
                 "What AI sees" to "When you ask the AI, Pursio sends a short summary of your plan figures, never your transactions or message text.",
                 "You can leave" to "Export everything as CSV, or erase it all, any time from Settings.",
-            ).forEach { (h, b) -> Card { Text(h, color = t.tx, style = MaterialTheme.typography.titleMedium); Text(b, color = t.mut, style = MaterialTheme.typography.bodyMedium) } }
+            ).forEach { (h, b) -> PCard { Text(h, color = t.tx, style = MaterialTheme.typography.titleMedium); Text(b, color = t.mut, style = MaterialTheme.typography.bodyMedium) } }
         }
     }
 }
@@ -127,7 +127,7 @@ fun SupportScreen(onBack: () -> Unit) {
     val t = PT.c
     ScreenScaffold("Support Pursio", onBack) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Card {
+            PCard {
                 Text("Free, with no ads", color = t.tx, style = MaterialTheme.typography.titleMedium)
                 Text("Pursio is open source (GPLv3) and funded by donations. If it helps you, a donation keeps it going. Donation links will be added before the first public release.", color = t.mut, style = MaterialTheme.typography.bodyMedium)
             }

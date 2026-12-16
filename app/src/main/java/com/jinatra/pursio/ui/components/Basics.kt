@@ -65,7 +65,7 @@ fun ScreenScaffold(title: String, onBack: (() -> Unit)?, actions: @Composable Ro
 }
 
 @Composable
-fun Card(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+fun PCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val t = PT.c
     val m = modifier.fillMaxWidth().clip(CardShape).background(t.surf)
         .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
@@ -157,3 +157,13 @@ fun EmptyState(title: String, body: String, action: String? = null, onAction: ((
 
 @Composable
 fun Dot(color: Color, size: Int = 8) = Box(Modifier.size(size.dp).clip(CircleShape).background(color))
+
+/** Selection chip in the theme's colours (replaces Material's default lavender). */
+@Composable
+fun Chip(selected: Boolean, onClick: () -> Unit, label: @Composable () -> Unit, modifier: Modifier = Modifier) {
+    val t = PT.c
+    FilterChip(selected, onClick, label, modifier, shape = SmallShape,
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = t.surf, labelColor = t.tx, selectedContainerColor = t.pri.copy(alpha = .2f), selectedLabelColor = t.priText),
+        border = FilterChipDefaults.filterChipBorder(true, selected, borderColor = t.line, selectedBorderColor = t.pri))
+}

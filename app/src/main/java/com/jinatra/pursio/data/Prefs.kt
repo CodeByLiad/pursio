@@ -27,7 +27,7 @@ class Prefs(ctx: Context) {
     var biometric: Boolean get() = p.getBoolean("biometric", true); set(v) = p.edit().putBoolean("biometric", v).apply()
     var lockAfterSec: Int get() = p.getInt("lockAfterSec", 30); set(v) = p.edit().putInt("lockAfterSec", v).apply()
     var aiButtonSide: String get() = p.getString("aiSide", "right") ?: "right"; set(v) = p.edit().putString("aiSide", v).apply()
-    var aiButtonY: Float get() = p.getFloat("aiY", 0.62f); set(v) = p.edit().putFloat("aiY", v).apply()
+    var aiButtonY: Float get() = p.getFloat("aiY", 1f); set(v) = p.edit().putFloat("aiY", v).apply()
 
     fun setPin(pin: String) {
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }

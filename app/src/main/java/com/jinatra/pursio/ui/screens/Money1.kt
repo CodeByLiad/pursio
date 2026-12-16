@@ -54,7 +54,7 @@ fun AddTxnScreen(vm: MainVm, onDone: () -> Unit) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("expense" to "Expense", "income" to "Income").forEach { (k, l) ->
-                    FilterChip(kind == k, { kind = k; cat = null }, { Text(l) }, Modifier.heightIn(min = 48.dp))
+                    Chip(kind == k, { kind = k; cat = null }, { Text(l) }, Modifier.heightIn(min = 48.dp))
                 }
             }
             Field(amount, { amount = it }, "Amount ($cur)", keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -62,12 +62,12 @@ fun AddTxnScreen(vm: MainVm, onDone: () -> Unit) {
             Field(merchant, { merchant = it }, if (kind == "income") "From" else "Where")
             Text("Category", color = t.mut, style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                shown.forEach { c -> FilterChip(cat == c.id, { cat = c.id }, { Text(c.name) }, Modifier.heightIn(min = 48.dp)) }
+                shown.forEach { c -> Chip(cat == c.id, { cat = c.id }, { Text(c.name) }, Modifier.heightIn(min = 48.dp)) }
             }
             if (accts.size > 1) {
                 Text("Account", color = t.mut, style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    accts.forEach { a -> FilterChip((acct ?: accts.first().id) == a.id, { acct = a.id }, { Text(a.name) }, Modifier.heightIn(min = 48.dp)) }
+                    accts.forEach { a -> Chip((acct ?: accts.first().id) == a.id, { acct = a.id }, { Text(a.name) }, Modifier.heightIn(min = 48.dp)) }
                 }
             }
             Field(note, { note = it }, "Note (optional)")
@@ -130,19 +130,19 @@ fun PlanScreen(vm: MainVm, onGoal: (String?) -> Unit, onBudget: () -> Unit, onAi
     LazyColumn(Modifier.fillMaxSize().background(t.bg).statusBarsPadding(), contentPadding = PaddingValues(20.dp, 8.dp, 20.dp, 130.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Text("Plan", color = t.tx, style = MaterialTheme.typography.headlineMedium) }
         item {
-            Card(onClick = onBudget) {
+            PCard(onClick = onBudget) {
                 Text("This month", color = t.mut, style = MaterialTheme.typography.labelLarge)
                 val spent = spentBy.values.sum()
                 if (total == null) { Text("No budget yet", color = t.tx, style = MaterialTheme.typography.titleMedium); Text("Tap to set one.", color = t.mut) }
                 else {
                     Text("${Money.format(spent, cur)} of ${Money.format(total.limitMinor, cur)}", color = t.tx, style = MaterialTheme.typography.titleLarge)
-                    Spacer(Modifier.height(8.dp)); Meter(spent, total.limitMinor)
+                    Spacer(Modifier.height(8.dp)); Meter(spent, total.limitMinor); Spacer(Modifier.height(6.dp))
                     Text("${Money.format(total.limitMinor - spent, cur)} left", color = t.mut, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
         item {
-            Card {
+            PCard {
                 ToggleRow("Auto-adjust my daily limit", "Changes stay within 20% a day. Nothing changes until you approve your first plan.", st.autoAdjust) { v -> vm.edit { autoAdjust = v } }
                 if (!st.planApproved && total != null) { Spacer(Modifier.height(4.dp)); PrimaryButton("Approve this plan", { vm.approvePlan() }) }
                 if (st.planApproved) Text("Plan approved", color = t.ok, style = MaterialTheme.typography.labelLarge)
@@ -155,9 +155,9 @@ fun PlanScreen(vm: MainVm, onGoal: (String?) -> Unit, onBudget: () -> Unit, onAi
             CatBudgetRow(c, spent, lim, cur) { amt -> vm.setCategoryBudget(c.id, amt) }
         }
         item { SectionLabel("Savings goals") }
-        if (goals.isEmpty()) item { Card { EmptyState("No goals yet", "Save for a laptop, a trip, or a rainy day.", "Add a goal") { onGoal(null) } } }
+        if (goals.isEmpty()) item { PCard { EmptyState("No goals yet", "Save for a laptop, a trip, or a rainy day.", "Add a goal") { onGoal(null) } } }
         items(goals, key = { it.id }) { g ->
-            Card(onClick = { onGoal(g.id) }) {
+            PCard(onClick = { onGoal(g.id) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(g.name, color = t.tx, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                     Text("${Money.format(g.savedMinor, cur)} / ${Money.format(g.targetMinor, cur)}", color = t.mut, style = MaterialTheme.typography.bodyMedium)
@@ -189,7 +189,7 @@ fun Meter(value: Long, max: Long, good: Boolean = false) {
 private fun CatBudgetRow(c: CategoryE, spent: Long, limit: Long?, cur: String, onSet: (Long) -> Unit) {
     val t = PT.c
     var edit by remember { mutableStateOf(false) }
-    Card(onClick = { edit = true }) {
+    PCard(onClick = { edit = true }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             CatBubble(c, 40); Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
