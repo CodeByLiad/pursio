@@ -1,0 +1,203 @@
+package com.jinatra.pursio.data
+
+import android.content.Context
+import androidx.room.Room
+import com.jinatra.pursio.core.Dates
+import com.jinatra.pursio.engine.BudgetEngine
+import com.jinatra.pursio.engine.Plan
+import kotlinx.coroutines.flow.Flow
+import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
+import java.time.LocalDate
+import java.time.YearMonth
+import kotlin.random.Random
+
+class Repository(ctx: Context, val prefs: Prefs) {
+    val db: PursioDb
+    val dao: PursioDao
+
+    init {
+        System.loadLibrary("sqlcipher")
+        val factory = SupportOpenHelperFactory(Keys.databaseKey(ctx))
+        db = Room.databaseBuilder(ctx, PursioDb::class.java, "pursio.db").openHelperFactory(factory).build()
+        dao = db.dao()
+    }
+
+    val accounts get() = dao.accounts()
+    val categories get() = dao.categories()
+    val allTxns get() = dao.allTxns()
+    fun monthTxns(ym: YearMonth): Flow<List<TxnE>> = dao.txnsBetween(Dates.startOfMonth(ym), Dates.endOfMonth(ym))
+    val budgets get() = dao.budgets()
+    val goals get() = dao.goals()
+    val bills get() = dao.bills()
+    val debts get() = dao.debts()
+    val reviews get() = dao.reviews()
+    val lastSnapshot get() = dao.lastSnapshot()
+
+    // ---- writes
+    suspend fun addTxn(t: TxnE) = dao.put(t)
+    suspend fun deleteTxn(id: String) = dao.deleteTxn(id)
+    suspend fun saveAccount(a: AccountE) = dao.put(a)
+    suspend fun saveGoal(g: GoalE) = dao.put(g)
+    suspend fun deleteGoal(id: String) = dao.deleteGoal(id)
+    suspend fun saveBill(b: BillE) = dao.put(b)
+    suspend fun deleteBill(id: String) = dao.deleteBill(id)
+    suspend fun saveDebt(d: DebtE) = dao.put(d)
+    suspend fun deleteDebt(id: String) = dao.deleteDebt(id)
+    suspend fun saveCategory(c: CategoryE) = dao.put(c)
+
+    suspend fun setOverallBudget(limitMinor: Long, existing: List<BudgetE>) {
+        val id = existing.firstOrNull { it.categoryId == null }?.id ?: newId()
+        dao.put(BudgetE(id, null, limitMinor))
+    }
+    suspend fun setCategoryBudget(categoryId: String, limitMinor: Long, existing: List<BudgetE>) {
+        if (limitMinor <= 0) { dao.deleteBudgetFor(categoryId); return }
+        val id = existing.firstOrNull { it.categoryId == categoryId }?.id ?: newId()
+        dao.put(BudgetE(id, categoryId, limitMinor))
+    }
+
+    suspend fun contribute(g: GoalE, amountMinor: Long) = dao.put(g.copy(savedMinor = (g.savedMinor + amountMinor).coerceAtLeast(0)))
+
+    suspend fun payBill(b: BillE, accountId: String, now: LocalDate = Dates.today()) {
+        dao.put(TxnE(accountId = accountId, kind = "expense", amountMinor = b.amountMinor, categoryId = b.categoryId,
+            merchant = b.name, note = "Bill", occurredAt = System.currentTimeMillis(), source = "manual"))
+        dao.put(b.copy(lastPaidMonth = Dates.ymKey(now)))
+    }
+
+    suspend fun acceptReview(r: ReviewItemE, accountId: String, categoryId: String?) {
+        dao.put(TxnE(accountId = accountId, kind = "expense", amountMinor = r.amountMinor, categoryId = categoryId,
+            merchant = r.merchant, occurredAt = r.receivedAt, source = r.source))
+        dao.deleteReview(r.id)
+    }
+    suspend fun dismissReview(id: String) = dao.deleteReview(id)
+    suspend fun purgeOldReviews(days: Int = 7) = dao.purgeReviews(System.currentTimeMillis() - days * 86_400_000L)
+
+    /**
+     * Stores today's limit. After the first plan is approved and auto-adjust is on, the limit
+     * is kept within 20% of the previous day's limit (rules enforce, AI only proposes).
+     * Returns the previous day's limit for the "Limit lowered from" note, or null.
+     */
+    suspend fun ensureSnapshot(plan: Plan): Pair<Long, Long?> {
+        val key = Dates.ymKey(Dates.today()) * 100 + Dates.today().dayOfMonth
+        val prev = dao.snapshotBefore(key)
+        val raw = plan.dailyLimitMinor
+        val shown = if (prefs.autoAdjust && prefs.planApproved && prev != null) BudgetEngine.clampChange(prev.limitMinor, raw) else raw
+        val reason = if (plan.overPace)
+            "Spending is ahead of your pace, so the days left are lower."
+        else "You are on or under your pace."
+        dao.put(LimitSnapshotE("snap-$key", key, shown, reason))
+        return shown to prev?.limitMinor
+    }
+
+    // ---- first run
+    suspend fun seedDefaults() {
+        if (dao.categoryCount() == 0) {
+            listOf(
+                CategoryE("c-food", "Food", "expense", 20, "food"), CategoryE("c-groc", "Groceries", "expense", 140, "cart"),
+                CategoryE("c-trans", "Transport", "expense", 270, "bus"), CategoryE("c-bills", "Bills", "expense", 200, "bill"),
+                CategoryE("c-shop", "Shopping", "expense", 320, "bag"), CategoryE("c-health", "Health", "expense", 350, "health"),
+                CategoryE("c-fun", "Fun", "expense", 50, "fun"), CategoryE("c-edu", "Education", "expense", 230, "edu"),
+                CategoryE("c-other", "Other", "expense", 0, "other"),
+                CategoryE("c-salary", "Salary", "income", 150, "cash"), CategoryE("c-allow", "Allowance", "income", 170, "cash"),
+                CategoryE("c-oinc", "Other income", "income", 100, "cash"),
+            ).forEach { dao.put(it) }
+        }
+    }
+
+    suspend fun completeOnboarding(currency: String, accountName: String, openingMinor: Long, monthlyBudgetMinor: Long, demo: Boolean) {
+        prefs.currency = currency
+        seedDefaults()
+        if (dao.accountCount() == 0) dao.put(AccountE("a-main", accountName.ifBlank { "Cash" }, "cash", currency, openingMinor))
+        if (monthlyBudgetMinor > 0) dao.put(BudgetE("b-all", null, monthlyBudgetMinor))
+        if (demo) loadDemo(currency)
+        prefs.demoData = demo
+        prefs.onboarded = true
+    }
+
+    /** Deterministic sample month so the app can be explored. Removed by [wipeAll] or "Remove sample data". */
+    suspend fun loadDemo(currency: String) {
+        seedDefaults()
+        if (dao.accountCount() == 0) dao.put(AccountE("a-main", "Cash", "cash", currency, 50_000))
+        dao.put(AccountE("a-bank", "Bank", "bank", currency, 120_000))
+        dao.put(BudgetE("b-all", null, 55_500))
+        dao.put(BudgetE("b-food", "c-food", 12_000))
+        dao.put(BudgetE("b-groc", "c-groc", 15_000))
+        dao.put(BudgetE("b-trans", "c-trans", 8_000))
+        val today = Dates.today()
+        val rnd = Random(42)
+        val shops = listOf("Corner Cafe" to "c-food", "Metro" to "c-trans", "Market" to "c-groc", "Campus Canteen" to "c-food",
+            "Bookshop" to "c-edu", "Pharmacy" to "c-health", "Cinema" to "c-fun", "Bus pass" to "c-trans")
+        for (d in 1..today.dayOfMonth) {
+            val date = today.withDayOfMonth(d)
+            repeat(if (d % 3 == 0) 2 else 1) {
+                val (m, c) = shops[rnd.nextInt(shops.size)]
+                val amt = (300 + rnd.nextInt(2400)).toLong()
+                dao.put(TxnE(id = "demo-$d-$it", accountId = "a-bank", kind = "expense", amountMinor = amt, categoryId = c,
+                    merchant = m, occurredAt = Dates.startOfDay(date) + 43_200_000L + it * 3_600_000L, source = if (it == 0) "notification" else "manual"))
+            }
+        }
+        dao.put(TxnE("demo-salary", "a-bank", "income", 90_000, "c-allow", "Monthly allowance",
+            occurredAt = Dates.startOfDay(today.withDayOfMonth(1)) + 28_800_000L, source = "manual"))
+        dao.put(GoalE("g-laptop", "Laptop", 80_000, 22_500, Dates.startOfDay(today.plusMonths(6))))
+        dao.put(GoalE("g-trip", "Trip home", 30_000, 4_000, Dates.startOfDay(today.plusMonths(4))))
+        dao.put(BillE("bill-rent", "Room rent", 25_000, 5, "c-bills", 0))
+        dao.put(BillE("bill-net", "Internet", 1_800, 12, "c-bills", 0))
+        dao.put(BillE("bill-phone", "Phone plan", 900, 20, "c-bills", 0))
+        dao.put(DebtE("debt-1", "Sam", "lent", 2_000, Dates.startOfDay(today.plusDays(10))))
+        dao.put(ReviewItemE("rev-1", "Payment of 8.40 at Fresh Bakery", System.currentTimeMillis() - 3_600_000, 840, "Fresh Bakery", "notification"))
+        dao.put(ReviewItemE("rev-2", "Card spend 15.00 Metro Rail", System.currentTimeMillis() - 7_200_000, 1500, "Metro Rail", "notification"))
+        dao.put(ReviewItemE("rev-3", "Debit 4.25 Corner Cafe", System.currentTimeMillis() - 10_800_000, 425, "Corner Cafe", "sms"))
+    }
+
+    suspend fun wipeAll() {
+        dao.wipeTxns(); dao.wipeAccounts(); dao.wipeCategories(); dao.wipeBudgets(); dao.wipeGoals()
+        dao.wipeBills(); dao.wipeDebts(); dao.wipeReviews(); dao.wipeSnapshots()
+        prefs.onboarded = false; prefs.demoData = false; prefs.planApproved = false
+    }
+
+    // ---- CSV
+    suspend fun exportCsv(txns: List<TxnE>, cats: Map<String, CategoryE>, accts: Map<String, AccountE>): String {
+        val sb = StringBuilder("date,kind,amount,currency,account,category,merchant,note,source\n")
+        fun q(s: String) = "\"" + s.replace("\"", "\"\"") + "\""
+        for (t in txns) {
+            val a = accts[t.accountId]
+            sb.append(Dates.toDate(t.occurredAt)).append(',').append(t.kind).append(',')
+                .append(t.amountMinor).append(',').append(a?.currency ?: "").append(',').append(q(a?.name ?: "")).append(',')
+                .append(q(cats[t.categoryId]?.name ?: "")).append(',').append(q(t.merchant)).append(',').append(q(t.note)).append(',')
+                .append(t.source).append('\n')
+        }
+        return sb.toString()
+    }
+
+    /** Imports rows in the same shape as [exportCsv]. Returns how many were added. */
+    suspend fun importCsv(text: String, accountId: String, cats: List<CategoryE>): Int {
+        var n = 0
+        val byName = cats.associateBy { it.name.lowercase() }
+        for (line in text.lineSequence().drop(1)) {
+            if (line.isBlank()) continue
+            val f = splitCsv(line)
+            if (f.size < 7) continue
+            val date = runCatching { LocalDate.parse(f[0]) }.getOrNull() ?: continue
+            val amt = f[2].toLongOrNull() ?: continue
+            dao.put(TxnE(accountId = accountId, kind = f[1].ifBlank { "expense" }, amountMinor = amt,
+                categoryId = byName[f[5].lowercase()]?.id, merchant = f[6], note = f.getOrElse(7) { "" },
+                occurredAt = Dates.startOfDay(date) + 43_200_000L, source = "import"))
+            n++
+        }
+        return n
+    }
+
+    private fun splitCsv(line: String): List<String> {
+        val out = ArrayList<String>(); val sb = StringBuilder(); var inQ = false; var i = 0
+        while (i < line.length) {
+            val ch = line[i]
+            when {
+                inQ && ch == '"' && i + 1 < line.length && line[i + 1] == '"' -> { sb.append('"'); i++ }
+                ch == '"' -> inQ = !inQ
+                ch == ',' && !inQ -> { out.add(sb.toString()); sb.clear() }
+                else -> sb.append(ch)
+            }
+            i++
+        }
+        out.add(sb.toString()); return out
+    }
+}

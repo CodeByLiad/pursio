@@ -1,0 +1,118 @@
+package com.jinatra.pursio
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.jinatra.pursio.core.Dates
+import com.jinatra.pursio.core.Money
+import com.jinatra.pursio.data.*
+import com.jinatra.pursio.engine.BudgetEngine
+import com.jinatra.pursio.engine.Plan
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+import java.time.YearMonth
+
+data class Settings(
+    val onboarded: Boolean, val currency: String, val themeFamily: String, val themeMode: String,
+    val autoAdjust: Boolean, val planApproved: Boolean, val demoData: Boolean,
+    val aiMode: String, val aiBaseUrl: String, val aiModel: String, val hasApiKey: Boolean,
+    val lockEnabled: Boolean, val biometric: Boolean, val lockAfterSec: Int,
+)
+
+data class HomeState(
+    val plan: Plan?, val shownLimitMinor: Long, val canSpendMinor: Long, val previousLimitMinor: Long?,
+    val daily: List<Long>, val recent: List<TxnE>, val reviewCount: Int, val currency: String,
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MainVm(app: Application) : AndroidViewModel(app) {
+    private val pa = app as PursioApp
+    val repo get() = pa.repo
+    val prefs get() = pa.prefs
+    val secrets get() = pa.secrets
+
+    private val _settings = MutableStateFlow(read())
+    val settings: StateFlow<Settings> = _settings
+    private fun read() = Settings(
+        prefs.onboarded, prefs.currency, prefs.themeFamily, prefs.themeMode, prefs.autoAdjust, prefs.planApproved,
+        prefs.demoData, prefs.aiMode, prefs.aiBaseUrl, prefs.aiModel, secrets.hasApiKey(), prefs.lockEnabled, prefs.biometric, prefs.lockAfterSec,
+    )
+    fun refreshSettings() { _settings.value = read() }
+    fun edit(block: Prefs.() -> Unit) { prefs.block(); refreshSettings() }
+
+    private fun <T> Flow<T>.keep(init: T) = stateIn(viewModelScope, SharingStarted.Eagerly, init)
+
+    val accounts = repo.accounts.keep(emptyList())
+    val categories = repo.categories.keep(emptyList())
+    val allTxns = repo.allTxns.keep(emptyList())
+    val budgets = repo.budgets.keep(emptyList())
+    val goals = repo.goals.keep(emptyList())
+    val bills = repo.bills.keep(emptyList())
+    val debts = repo.debts.keep(emptyList())
+    val reviews = repo.reviews.keep(emptyList())
+    val month = MutableStateFlow(YearMonth.now())
+    val monthTxns = month.flatMapLatest { repo.monthTxns(it) }.keep(emptyList())
+
+    /** Balance per account: opening plus income and transfers in, minus expenses and transfers out. */
+    val balances = combine(accounts, allTxns) { a, t ->
+        a.associate { acc ->
+            acc.id to acc.openingMinor + t.filter { it.accountId == acc.id }.sumOf {
+                when (it.kind) { "income", "transfer_in" -> it.amountMinor; "expense", "transfer_out" -> -it.amountMinor; else -> 0L }
+            }
+        }
+    }.keep(emptyMap())
+
+    val home: StateFlow<HomeState> = combine(allTxns, budgets, settings, reviews) { txns, bs, st, rv ->
+        val today = Dates.today(); val ym = YearMonth.from(today)
+        val inMonth = txns.filter { it.kind == "expense" && Dates.toDate(it.occurredAt).let { d -> YearMonth.from(d) == ym } }
+        val spent = inMonth.sumOf { it.amountMinor }
+        val spentToday = inMonth.filter { Dates.toDate(it.occurredAt) == today }.sumOf { it.amountMinor }
+        val budget = bs.firstOrNull { it.categoryId == null }?.limitMinor
+        val plan = budget?.let { BudgetEngine.plan(it, spent, spentToday, today.dayOfMonth, ym.lengthOfMonth()) }
+        val daily = (1..today.dayOfMonth).map { d -> inMonth.filter { Dates.toDate(it.occurredAt).dayOfMonth == d }.sumOf { it.amountMinor } }
+        HomeState(plan, plan?.dailyLimitMinor ?: 0, plan?.canSpendTodayMinor ?: 0, null, daily,
+            txns.filter { it.kind != "transfer_in" }.take(5), rv.size, st.currency)
+    }.keep(HomeState(null, 0, 0, null, emptyList(), emptyList(), 0, "USD"))
+
+    /** Applies the 20% rule and stores the snapshot, producing what the headline shows. */
+    val homeShown: StateFlow<HomeState> = home.map { h ->
+        val p = h.plan ?: return@map h
+        val (shown, prev) = repo.ensureSnapshot(p)
+        val spentToday = p.spentTodayMinor
+        h.copy(shownLimitMinor = shown, canSpendMinor = (shown - spentToday).coerceAtLeast(0), previousLimitMinor = prev)
+    }.keep(home.value)
+
+    fun catName(id: String?) = categories.value.firstOrNull { it.id == id }?.name ?: "Uncategorised"
+
+    // ---- actions
+    fun addExpense(accountId: String, minor: Long, merchant: String, categoryId: String?, note: String, kind: String = "expense", at: Long = System.currentTimeMillis()) =
+        viewModelScope.launch { repo.addTxn(TxnE(accountId = accountId, kind = kind, amountMinor = minor, categoryId = categoryId, merchant = merchant, note = note, occurredAt = at)) }
+    fun deleteTxn(id: String) = viewModelScope.launch { repo.deleteTxn(id) }
+    fun undoDelete(t: TxnE) = viewModelScope.launch { repo.addTxn(t) }
+    fun setBudget(minor: Long) = viewModelScope.launch { repo.setOverallBudget(minor, budgets.value) }
+    fun setCategoryBudget(cat: String, minor: Long) = viewModelScope.launch { repo.setCategoryBudget(cat, minor, budgets.value) }
+    fun approvePlan() { edit { planApproved = true } }
+    fun saveGoal(g: GoalE) = viewModelScope.launch { repo.saveGoal(g) }
+    fun deleteGoal(id: String) = viewModelScope.launch { repo.deleteGoal(id) }
+    fun contribute(g: GoalE, minor: Long) = viewModelScope.launch { repo.contribute(g, minor) }
+    fun saveBill(b: BillE) = viewModelScope.launch { repo.saveBill(b) }
+    fun deleteBill(id: String) = viewModelScope.launch { repo.deleteBill(id) }
+    fun payBill(b: BillE) = viewModelScope.launch { accounts.value.firstOrNull()?.let { repo.payBill(b, it.id) } }
+    fun saveDebt(d: DebtE) = viewModelScope.launch { repo.saveDebt(d) }
+    fun deleteDebt(id: String) = viewModelScope.launch { repo.deleteDebt(id) }
+    fun saveAccount(a: AccountE) = viewModelScope.launch { repo.saveAccount(a) }
+    fun acceptReview(r: ReviewItemE, cat: String?) = viewModelScope.launch { accounts.value.firstOrNull()?.let { repo.acceptReview(r, it.id, cat) } }
+    fun dismissReview(id: String) = viewModelScope.launch { repo.dismissReview(id) }
+    fun finishOnboarding(cur: String, acct: String, opening: Long, budget: Long, demo: Boolean) =
+        viewModelScope.launch { repo.completeOnboarding(cur, acct, opening, budget, demo); refreshSettings() }
+    fun wipe() = viewModelScope.launch { repo.wipeAll(); refreshSettings() }
+    fun removeDemo() = viewModelScope.launch { repo.wipeAll(); repo.completeOnboarding(prefs.currency, "Cash", 0, 0, false); prefs.onboarded = true; refreshSettings() }
+    fun loadDemo() = viewModelScope.launch { repo.loadDemo(prefs.currency); prefs.demoData = true; refreshSettings() }
+    suspend fun csv(): String = repo.exportCsv(allTxns.value, categories.value.associateBy { it.id }, accounts.value.associateBy { it.id })
+    suspend fun importCsv(text: String): Int = accounts.value.firstOrNull()?.let { repo.importCsv(text, it.id, categories.value) } ?: 0
+
+    init { viewModelScope.launch { repo.seedDefaults(); repo.purgeOldReviews() } }
+
+    fun fmt(minor: Long, signed: Boolean = false) = Money.format(minor, settings.value.currency, signed)
+}

@@ -28,3 +28,10 @@ Thumbs.db
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Build output
+app/build/
+.gradle/
+build.log
+.kotlin/
+.taste-skill/

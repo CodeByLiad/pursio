@@ -1,0 +1,57 @@
+package com.jinatra.pursio.data
+
+import androidx.room.*
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface PursioDao {
+    @Query("SELECT * FROM AccountE WHERE archived = 0 ORDER BY name") fun accounts(): Flow<List<AccountE>>
+    @Query("SELECT * FROM CategoryE ORDER BY name") fun categories(): Flow<List<CategoryE>>
+    @Query("SELECT * FROM TxnE ORDER BY occurredAt DESC") fun allTxns(): Flow<List<TxnE>>
+    @Query("SELECT * FROM TxnE WHERE occurredAt >= :from AND occurredAt < :to ORDER BY occurredAt DESC")
+    fun txnsBetween(from: Long, to: Long): Flow<List<TxnE>>
+    @Query("SELECT * FROM BudgetE") fun budgets(): Flow<List<BudgetE>>
+    @Query("SELECT * FROM GoalE ORDER BY name") fun goals(): Flow<List<GoalE>>
+    @Query("SELECT * FROM BillE ORDER BY dueDay") fun bills(): Flow<List<BillE>>
+    @Query("SELECT * FROM DebtE ORDER BY settled, person") fun debts(): Flow<List<DebtE>>
+    @Query("SELECT * FROM ReviewItemE ORDER BY receivedAt DESC") fun reviews(): Flow<List<ReviewItemE>>
+    @Query("SELECT * FROM LimitSnapshotE ORDER BY dateKey DESC LIMIT 1") fun lastSnapshot(): Flow<LimitSnapshotE?>
+    @Query("SELECT * FROM LimitSnapshotE WHERE dateKey < :key ORDER BY dateKey DESC LIMIT 1") suspend fun snapshotBefore(key: Int): LimitSnapshotE?
+    @Query("SELECT COUNT(*) FROM AccountE") suspend fun accountCount(): Int
+    @Query("SELECT COUNT(*) FROM CategoryE") suspend fun categoryCount(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun put(a: AccountE)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun put(c: CategoryE)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun put(t: TxnE)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun put(b: BudgetE)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun put(g: GoalE)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun put(b: BillE)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun put(d: DebtE)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun put(r: ReviewItemE)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun put(s: LimitSnapshotE)
+
+    @Query("DELETE FROM TxnE WHERE id = :id") suspend fun deleteTxn(id: String)
+    @Query("DELETE FROM GoalE WHERE id = :id") suspend fun deleteGoal(id: String)
+    @Query("DELETE FROM BillE WHERE id = :id") suspend fun deleteBill(id: String)
+    @Query("DELETE FROM DebtE WHERE id = :id") suspend fun deleteDebt(id: String)
+    @Query("DELETE FROM ReviewItemE WHERE id = :id") suspend fun deleteReview(id: String)
+    @Query("DELETE FROM ReviewItemE WHERE receivedAt < :before") suspend fun purgeReviews(before: Long)
+    @Query("DELETE FROM BudgetE WHERE categoryId = :cat") suspend fun deleteBudgetFor(cat: String)
+
+    @Query("DELETE FROM TxnE") suspend fun wipeTxns()
+    @Query("DELETE FROM AccountE") suspend fun wipeAccounts()
+    @Query("DELETE FROM CategoryE") suspend fun wipeCategories()
+    @Query("DELETE FROM BudgetE") suspend fun wipeBudgets()
+    @Query("DELETE FROM GoalE") suspend fun wipeGoals()
+    @Query("DELETE FROM BillE") suspend fun wipeBills()
+    @Query("DELETE FROM DebtE") suspend fun wipeDebts()
+    @Query("DELETE FROM ReviewItemE") suspend fun wipeReviews()
+    @Query("DELETE FROM LimitSnapshotE") suspend fun wipeSnapshots()
+}
+
+@Database(
+    entities = [AccountE::class, CategoryE::class, TxnE::class, BudgetE::class, GoalE::class,
+        BillE::class, LimitSnapshotE::class, ReviewItemE::class, DebtE::class],
+    version = 1, exportSchema = true,
+)
+abstract class PursioDb : RoomDatabase() { abstract fun dao(): PursioDao }

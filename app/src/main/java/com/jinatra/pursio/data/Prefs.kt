@@ -1,0 +1,60 @@
+package com.jinatra.pursio.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import java.security.MessageDigest
+import java.security.SecureRandom
+import android.util.Base64
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
+
+/** Non-secret settings plus the app-lock PIN hash. The API key is kept encrypted, see [Secrets]. */
+class Prefs(ctx: Context) {
+    private val p: SharedPreferences = ctx.getSharedPreferences("pursio_prefs", Context.MODE_PRIVATE)
+
+    var onboarded: Boolean get() = p.getBoolean("onboarded", false); set(v) = p.edit().putBoolean("onboarded", v).apply()
+    var currency: String get() = p.getString("currency", "USD") ?: "USD"; set(v) = p.edit().putString("currency", v).apply()
+    var themeFamily: String get() = p.getString("themeFamily", "porcelain") ?: "porcelain"; set(v) = p.edit().putString("themeFamily", v).apply()
+    /** system | light | dark */
+    var themeMode: String get() = p.getString("themeMode", "system") ?: "system"; set(v) = p.edit().putString("themeMode", v).apply()
+    var autoAdjust: Boolean get() = p.getBoolean("autoAdjust", true); set(v) = p.edit().putBoolean("autoAdjust", v).apply()
+    var planApproved: Boolean get() = p.getBoolean("planApproved", false); set(v) = p.edit().putBoolean("planApproved", v).apply()
+    var demoData: Boolean get() = p.getBoolean("demoData", false); set(v) = p.edit().putBoolean("demoData", v).apply()
+    var aiMode: String get() = p.getString("aiMode", "none") ?: "none"; set(v) = p.edit().putString("aiMode", v).apply()
+    var aiBaseUrl: String get() = p.getString("aiBaseUrl", "https://api.openai.com/v1") ?: ""; set(v) = p.edit().putString("aiBaseUrl", v).apply()
+    var aiModel: String get() = p.getString("aiModel", "gpt-4o-mini") ?: ""; set(v) = p.edit().putString("aiModel", v).apply()
+    var lockEnabled: Boolean get() = p.getBoolean("lockEnabled", false); set(v) = p.edit().putBoolean("lockEnabled", v).apply()
+    var biometric: Boolean get() = p.getBoolean("biometric", true); set(v) = p.edit().putBoolean("biometric", v).apply()
+    var lockAfterSec: Int get() = p.getInt("lockAfterSec", 30); set(v) = p.edit().putInt("lockAfterSec", v).apply()
+    var aiButtonSide: String get() = p.getString("aiSide", "right") ?: "right"; set(v) = p.edit().putString("aiSide", v).apply()
+    var aiButtonY: Float get() = p.getFloat("aiY", 0.62f); set(v) = p.edit().putFloat("aiY", v).apply()
+
+    fun setPin(pin: String) {
+        val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+        p.edit().putString("pinSalt", Base64.encodeToString(salt, Base64.NO_WRAP))
+            .putString("pinHash", hash(pin, salt)).putBoolean("lockEnabled", true).apply()
+    }
+    fun checkPin(pin: String): Boolean {
+        val salt = Base64.decode(p.getString("pinSalt", "") ?: return false, Base64.NO_WRAP)
+        val want = p.getString("pinHash", null) ?: return false
+        return MessageDigest.isEqual(hash(pin, salt).toByteArray(), want.toByteArray())
+    }
+    fun clearPin() { p.edit().remove("pinSalt").remove("pinHash").putBoolean("lockEnabled", false).apply() }
+    fun hasPin(): Boolean = p.getString("pinHash", null) != null
+
+    private fun hash(pin: String, salt: ByteArray): String {
+        val spec = PBEKeySpec(pin.toCharArray(), salt, 120_000, 256)
+        return Base64.encodeToString(SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded, Base64.NO_WRAP)
+    }
+}
+
+/** API keys are encrypted with the same Keystore-wrapped scheme as the database key and never logged. */
+class Secrets(private val ctx: Context) {
+    private val p = ctx.getSharedPreferences("pursio_secrets", Context.MODE_PRIVATE)
+    fun putApiKey(v: String) {
+        if (v.isBlank()) { p.edit().remove("api").apply(); return }
+        p.edit().putString("api", SecretBox.seal(v.toByteArray())).apply()
+    }
+    fun apiKey(): String? = p.getString("api", null)?.let { String(SecretBox.open(it)) }
+    fun hasApiKey(): Boolean = p.contains("api")
+}

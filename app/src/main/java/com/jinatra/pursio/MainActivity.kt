@@ -1,0 +1,113 @@
+package com.jinatra.pursio
+
+import android.os.Bundle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.biometric.BiometricPrompt
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.jinatra.pursio.ui.components.AiButton
+import com.jinatra.pursio.ui.components.BentoNav
+import com.jinatra.pursio.ui.components.Tab
+import com.jinatra.pursio.ui.screens.*
+import com.jinatra.pursio.ui.theme.PT
+import com.jinatra.pursio.ui.theme.PursioTheme
+import androidx.biometric.BiometricManager
+
+class MainActivity : FragmentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            val vm: MainVm = viewModel()
+            val st by vm.settings.collectAsState()
+            PursioTheme(st.themeFamily, st.themeMode) {
+                Box(Modifier.fillMaxSize().background(PT.c.bg)) {
+                    if (!st.onboarded) OnboardingScreen(vm) else Locked(vm) { AppRoot(vm) }
+                }
+            }
+        }
+    }
+
+    /** Shows the lock screen when the app opens and after the chosen time in the background. */
+    @Composable
+    private fun Locked(vm: MainVm, content: @Composable () -> Unit) {
+        val st by vm.settings.collectAsState()
+        var locked by remember { mutableStateOf(st.lockEnabled) }
+        var leftAt by remember { mutableLongStateOf(0L) }
+        val owner = LocalLifecycleOwner.current
+        DisposableEffect(owner, st.lockEnabled, st.lockAfterSec) {
+            val obs = LifecycleEventObserver { _, e ->
+                if (e == Lifecycle.Event.ON_STOP) leftAt = System.currentTimeMillis()
+                if (e == Lifecycle.Event.ON_START && st.lockEnabled && leftAt > 0 && System.currentTimeMillis() - leftAt >= st.lockAfterSec * 1000L) locked = true
+            }
+            owner.lifecycle.addObserver(obs); onDispose { owner.lifecycle.removeObserver(obs) }
+        }
+        if (st.lockEnabled && locked) {
+            val canBio = st.biometric && BiometricManager.from(this).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
+            val bio = { prompt { locked = false } }
+            LockScreen(vm, { locked = false }, if (canBio) bio else null)
+            LaunchedEffect(Unit) { if (canBio) bio() }
+        } else content()
+    }
+
+    private fun prompt(onOk: () -> Unit) {
+        val p = BiometricPrompt(this, ContextCompat.getMainExecutor(this), object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = onOk()
+        })
+        p.authenticate(BiometricPrompt.PromptInfo.Builder().setTitle("Unlock Pursio").setNegativeButtonText("Use PIN")
+            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG).build())
+    }
+}
+
+@Composable
+private fun AppRoot(vm: MainVm) {
+    val nav = rememberNavController()
+    val entry by nav.currentBackStackEntryAsState()
+    val route = entry?.destination?.route ?: "home"
+    val tabs = mapOf("home" to Tab.Home, "plan" to Tab.Plan, "bills" to Tab.Bills, "more" to Tab.More)
+    val tab = tabs[route]
+    val st by vm.settings.collectAsState()
+    fun go(r: String) = nav.navigate(r) { launchSingleTop = true }
+    fun goTab(r: String) = nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+    fun back() { nav.popBackStack() }
+    Box(Modifier.fillMaxSize()) {
+        NavHost(nav, startDestination = "home") {
+            composable("home") { HomeScreen(vm, onReview = { go("review") }, onTxns = { go("txns") }, onSettings = { go("settings") }, onNotifications = { go("review") }, onBudget = { go("budget") }) }
+            composable("plan") { PlanScreen(vm, onGoal = { go("goal/${it ?: "new"}") }, onBudget = { go("budget") }, onAi = { go("ai") }) }
+            composable("bills") { BillsScreen(vm) { go("bill/${it ?: "new"}") } }
+            composable("more") { MoreScreen(vm) { go(it) } }
+            composable("add") { AddTxnScreen(vm) { back() } }
+            composable("txns") { TxnsScreen(vm) { back() } }
+            composable("budget") { BudgetEditScreen(vm) { back() } }
+            composable("goal/{id}") { GoalEditScreen(vm, it.arguments?.getString("id")?.takeIf { s -> s != "new" }) { back() } }
+            composable("bill/{id}") { BillEditScreen(vm, it.arguments?.getString("id")?.takeIf { s -> s != "new" }) { back() } }
+            composable("accounts") { AccountsScreen(vm) { back() } }
+            composable("review") { ReviewScreen(vm) { back() } }
+            composable("debts") { DebtsScreen(vm) { back() } }
+            composable("reports") { ReportsScreen(vm) { back() } }
+            composable("settings") { SettingsScreen(vm, { back() }, { go("pin") }, { go("ai") }) }
+            composable("pin") { PinSetupScreen(vm) { back() } }
+            composable("ai") { AiScreen(vm) { back() } }
+            composable("privacy") { PrivacyScreen { back() } }
+            composable("support") { SupportScreen { back() } }
+        }
+        if (tab != null) {
+            BentoNav(tab, { goTab(it.name.lowercase()) }, { go("add") }, Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
+            AiButton({ go("ai") }, st.let { vm.prefs.aiButtonSide }, vm.prefs.aiButtonY, { side, y -> vm.prefs.aiButtonSide = side; vm.prefs.aiButtonY = y }, Modifier.fillMaxSize())
+        }
+    }
+}

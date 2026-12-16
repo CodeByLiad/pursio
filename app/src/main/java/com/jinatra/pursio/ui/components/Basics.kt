@@ -1,0 +1,159 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+
+package com.jinatra.pursio.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.jinatra.pursio.data.CategoryE
+import com.jinatra.pursio.ui.theme.CardShape
+import com.jinatra.pursio.ui.theme.PT
+import com.jinatra.pursio.ui.theme.SmallShape
+
+fun categoryIcon(key: String): ImageVector = when (key) {
+    "food" -> Icons.Rounded.Restaurant; "cart" -> Icons.Rounded.ShoppingCart; "bus" -> Icons.Rounded.DirectionsBus
+    "bill" -> Icons.Rounded.Receipt; "bag" -> Icons.Rounded.ShoppingBag; "health" -> Icons.Rounded.MedicalServices
+    "fun" -> Icons.Rounded.Movie; "edu" -> Icons.Rounded.School; "cash" -> Icons.Rounded.Payments
+    else -> Icons.Rounded.Category
+}
+
+/** Category colour from a hue: pale tint on light, deeper tint on dark. Identity colour, not data. */
+fun hueColor(hue: Int, dark: Boolean): Color = Color.hsv(hue.toFloat(), if (dark) .45f else .35f, if (dark) .85f else .75f)
+
+@Composable
+fun CatBubble(cat: CategoryE?, size: Int = 44) {
+    val t = PT.c
+    val base = hueColor(cat?.hue ?: 0, t.dark)
+    Box(Modifier.size(size.dp).clip12().background(base.copy(alpha = if (t.dark) .22f else .18f)), contentAlignment = Alignment.Center) {
+        Icon(categoryIcon(cat?.icon ?: "other"), null, tint = if (t.dark) base else base.copy(alpha = 1f).darken(), modifier = Modifier.size((size * .5f).dp))
+    }
+}
+private fun Color.darken() = Color(red * .55f, green * .55f, blue * .55f, alpha)
+private fun Modifier.clip12() = this.clip(SmallShape)
+
+@Composable
+fun ScreenScaffold(title: String, onBack: (() -> Unit)?, actions: @Composable RowScope.() -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
+    val t = PT.c
+    Column(Modifier.fillMaxSize().background(t.bg).statusBarsPadding()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (onBack != null) IconButton(onClick = onBack, Modifier.size(48.dp)) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = t.tx) }
+            else Spacer(Modifier.width(12.dp))
+            Text(title, color = t.tx, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).semantics { contentDescription = title })
+            actions()
+        }
+        content()
+    }
+}
+
+@Composable
+fun Card(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    val t = PT.c
+    val m = modifier.fillMaxWidth().clip(CardShape).background(t.surf)
+        .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+    Column(m.padding(16.dp), content = content)
+}
+
+@Composable
+fun SectionLabel(text: String) {
+    Text(text, color = PT.c.mut, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp))
+}
+
+@Composable
+fun Tag(text: String, icon: ImageVector? = null) {
+    val t = PT.c
+    Row(Modifier.clip(RoundedCornerShape(6.dp)).background(t.bg).padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) { Icon(icon, null, tint = t.mut, modifier = Modifier.size(12.dp)); Spacer(Modifier.width(3.dp)) }
+        Text(text, color = t.mut, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
+fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val t = PT.c
+    Button(onClick, modifier.heightIn(min = 52.dp).fillMaxWidth(), enabled = enabled, shape = SmallShape,
+        colors = ButtonDefaults.buttonColors(containerColor = t.pri, contentColor = t.onPri, disabledContainerColor = t.line, disabledContentColor = t.mut)) {
+        Text(text, style = MaterialTheme.typography.labelLarge, fontSize = 16.sp)
+    }
+}
+
+@Composable
+fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val t = PT.c
+    OutlinedButton(onClick, modifier.heightIn(min = 48.dp), shape = SmallShape, border = BorderStroke(1.dp, t.line),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = t.tx)) { Text(text, style = MaterialTheme.typography.labelLarge) }
+}
+
+@Composable
+fun TextAction(text: String, onClick: () -> Unit) {
+    Text(text, color = PT.c.priText, style = MaterialTheme.typography.labelLarge,
+        modifier = Modifier.clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 8.dp))
+}
+
+@Composable
+fun Field(value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier, keyboard: androidx.compose.foundation.text.KeyboardOptions = androidx.compose.foundation.text.KeyboardOptions.Default, singleLine: Boolean = true, supporting: String? = null, isError: Boolean = false) {
+    val t = PT.c
+    OutlinedTextField(value, onChange, modifier.fillMaxWidth(), label = { Text(label) }, singleLine = singleLine, shape = SmallShape,
+        keyboardOptions = keyboard, isError = isError,
+        supportingText = supporting?.let { { Text(it) } },
+        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = t.pri, unfocusedBorderColor = t.line, focusedLabelColor = t.priText,
+            unfocusedLabelColor = t.mut, focusedTextColor = t.tx, unfocusedTextColor = t.tx, cursorColor = t.pri, focusedContainerColor = t.surf, unfocusedContainerColor = t.surf))
+}
+
+@Composable
+fun ToggleRow(title: String, sub: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val t = PT.c
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Switch) { onChange(!checked) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = t.tx, style = MaterialTheme.typography.bodyLarge)
+            if (sub != null) Text(sub, color = t.mut, style = MaterialTheme.typography.bodySmall)
+        }
+        Switch(checked, null, colors = SwitchDefaults.colors(checkedTrackColor = t.pri, checkedThumbColor = t.onPri, uncheckedTrackColor = t.line, uncheckedThumbColor = t.mut, uncheckedBorderColor = t.line))
+    }
+}
+
+@Composable
+fun NavRow(icon: ImageVector, title: String, sub: String? = null, onClick: () -> Unit) {
+    val t = PT.c
+    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(role = Role.Button, onClick = onClick).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(40.dp).clip(SmallShape).background(t.bg), contentAlignment = Alignment.Center) { Icon(icon, null, tint = t.priText, modifier = Modifier.size(22.dp)) }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = t.tx, style = MaterialTheme.typography.bodyLarge)
+            if (sub != null) Text(sub, color = t.mut, style = MaterialTheme.typography.bodySmall)
+        }
+        Icon(Icons.Rounded.ChevronRight, null, tint = t.mut)
+    }
+}
+
+@Composable
+fun EmptyState(title: String, body: String, action: String? = null, onAction: (() -> Unit)? = null) {
+    val t = PT.c
+    Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(title, color = t.tx, style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(4.dp))
+        Text(body, color = t.mut, style = MaterialTheme.typography.bodyMedium)
+        if (action != null && onAction != null) { Spacer(Modifier.height(8.dp)); TextAction(action, onAction) }
+    }
+}
+
+@Composable
+fun Dot(color: Color, size: Int = 8) = Box(Modifier.size(size.dp).clip(CircleShape).background(color))
