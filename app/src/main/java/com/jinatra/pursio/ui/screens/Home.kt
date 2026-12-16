@@ -164,7 +164,7 @@ fun TxnRow(tx: TxnE, vm: MainVm, cats: List<com.jinatra.pursio.data.CategoryE>, 
         Column(horizontalAlignment = Alignment.End) {
             Text(Money.format(if (income) tx.amountMinor else -tx.amountMinor, cur, signed = income), color = if (income) t.ok else t.tx, style = MaterialTheme.typography.titleMedium)
             val src = when (tx.source) { "notification" -> "Notif" to Icons.Rounded.Notifications; "sms" -> "SMS" to Icons.Rounded.Sms; "ai" -> "AI" to Icons.Rounded.AutoAwesome
-                "email" -> "Email" to Icons.Rounded.Mail; "recurring" -> "Repeat" to Icons.Rounded.Repeat; "import" -> "Import" to Icons.Rounded.FileDownload; else -> "Manual" to null }
+                "email" -> "Email" to Icons.Rounded.Mail; "recurring" -> "Repeat" to Icons.Rounded.Repeat; "split" -> "Split" to Icons.Rounded.Group; "import" -> "Import" to Icons.Rounded.FileDownload; else -> "Manual" to null }
             Tag(src.first, src.second)
         }
     }

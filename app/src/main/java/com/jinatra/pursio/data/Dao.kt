@@ -31,6 +31,29 @@ interface PursioDao {
     @Query("SELECT * FROM BillE") suspend fun billsNow(): List<BillE>
     @Query("SELECT COUNT(*) FROM TxnE WHERE id = :id") suspend fun txnExists(id: String): Int
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun put(r: RecurringE)
+    @Query("SELECT * FROM GroupE ORDER BY name") fun groups(): Flow<List<GroupE>>
+    @Query("SELECT * FROM MemberE") fun members(): Flow<List<MemberE>>
+    @Query("SELECT * FROM SplitExpenseE ORDER BY occurredAt DESC") fun splitExpenses(): Flow<List<SplitExpenseE>>
+    @Query("SELECT * FROM SplitShareE") fun splitShares(): Flow<List<SplitShareE>>
+    @Query("SELECT * FROM SettlementE ORDER BY occurredAt DESC") fun settlements(): Flow<List<SettlementE>>
+    @Query("SELECT * FROM SplitExpenseE WHERE groupId = :g") suspend fun expensesOf(g: String): List<SplitExpenseE>
+    @Query("SELECT * FROM SettlementE WHERE groupId = :g") suspend fun settlementsOf(g: String): List<SettlementE>
+    @Query("DELETE FROM SplitShareE WHERE expenseId = :e") suspend fun deleteSharesOf(e: String)
+    @Query("DELETE FROM SplitExpenseE WHERE id = :e") suspend fun deleteSplitExpense(e: String)
+    @Query("DELETE FROM SettlementE WHERE id = :s") suspend fun deleteSettlement(s: String)
+    @Query("DELETE FROM MemberE WHERE groupId = :g") suspend fun deleteMembersOf(g: String)
+    @Query("DELETE FROM SettlementE WHERE groupId = :g") suspend fun deleteSettlementsOf(g: String)
+    @Query("DELETE FROM GroupE WHERE id = :g") suspend fun deleteGroup(g: String)
+    @Query("DELETE FROM GroupE") suspend fun wipeGroups()
+    @Query("DELETE FROM MemberE") suspend fun wipeMembers()
+    @Query("DELETE FROM SplitExpenseE") suspend fun wipeSplitExpenses()
+    @Query("DELETE FROM SplitShareE") suspend fun wipeSplitShares()
+    @Query("DELETE FROM SettlementE") suspend fun wipeSettlements()
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun put(g: GroupE)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun put(m: MemberE)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun put(e: SplitExpenseE)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun put(s: SplitShareE)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun put(s: SettlementE)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun put(a: AccountE)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun put(c: CategoryE)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun put(t: TxnE)
@@ -62,7 +85,8 @@ interface PursioDao {
 
 @Database(
     entities = [AccountE::class, CategoryE::class, TxnE::class, BudgetE::class, GoalE::class,
-        BillE::class, LimitSnapshotE::class, ReviewItemE::class, DebtE::class, RecurringE::class],
-    version = 2, exportSchema = true,
+        BillE::class, LimitSnapshotE::class, ReviewItemE::class, DebtE::class, RecurringE::class,
+        GroupE::class, MemberE::class, SplitExpenseE::class, SplitShareE::class, SettlementE::class],
+    version = 3, exportSchema = true,
 )
 abstract class PursioDb : RoomDatabase() { abstract fun dao(): PursioDao }

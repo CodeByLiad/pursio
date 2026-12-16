@@ -98,6 +98,9 @@ private fun AppRoot(vm: MainVm) {
             composable("bill/{id}") { BillEditScreen(vm, it.arguments?.getString("id")?.takeIf { s -> s != "new" }) { back() } }
             composable("accounts") { AccountsScreen(vm) { back() } }
             composable("review") { ReviewScreen(vm) { back() } }
+            composable("split") { SplitGroupsScreen(vm, { back() }) { go("group/$it") } }
+            composable("group/{id}") { GroupScreen(vm, it.arguments?.getString("id") ?: "", { back() }) { g -> go("splitadd/$g") } }
+            composable("splitadd/{id}") { SplitAddScreen(vm, it.arguments?.getString("id") ?: "") { back() } }
             composable("repeating") { RepeatingScreen(vm) { back() } }
             composable("debts") { DebtsScreen(vm) { back() } }
             composable("reports") { ReportsScreen(vm) { back() } }

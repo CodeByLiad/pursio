@@ -44,6 +44,20 @@ class MainVm(app: Application) : AndroidViewModel(app) {
 
     private fun <T> Flow<T>.keep(init: T) = stateIn(viewModelScope, SharingStarted.Eagerly, init)
 
+    val groups = repo.groups.keep(emptyList())
+    val members = repo.members.keep(emptyList())
+    val splitExpenses = repo.splitExpenses.keep(emptyList())
+    val splitShares = repo.splitShares.keep(emptyList())
+    val settlements = repo.settlements.keep(emptyList())
+    fun addGroup(name: String, others: List<String>, done: (String) -> Unit = {}) = viewModelScope.launch { done(repo.addGroup(name, others)) }
+    fun addMember(g: String, n: String) = viewModelScope.launch { repo.addMember(g, n) }
+    fun addSplitExpense(g: String, title: String, total: Long, paidBy: String, shares: Map<String, Long>, cat: String?, acct: String?, at: Long, me: String?) =
+        viewModelScope.launch { repo.addSplitExpense(g, title, total, paidBy, shares, cat, acct, at, me) }
+    fun deleteSplitExpense(id: String) = viewModelScope.launch { repo.deleteSplitExpense(id) }
+    fun settle(g: String, from: String, to: String, amount: Long, acct: String?, me: String?) =
+        viewModelScope.launch { repo.settle(g, from, to, amount, acct, me, System.currentTimeMillis()) }
+    fun deleteSettlement(id: String) = viewModelScope.launch { repo.deleteSettlement(id) }
+    fun deleteGroup(id: String) = viewModelScope.launch { repo.deleteGroup(id) }
     val recurring = repo.recurring.keep(emptyList())
     fun deleteRecurring(id: String) = viewModelScope.launch { repo.deleteRecurring(id) }
     fun addRecurring(r: com.jinatra.pursio.data.RecurringE) = viewModelScope.launch { repo.saveRecurring(r) }

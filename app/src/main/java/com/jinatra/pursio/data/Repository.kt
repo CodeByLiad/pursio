@@ -17,6 +17,16 @@ private val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
     }
 }
 
+private val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
+    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `GroupE` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, PRIMARY KEY(`id`))")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `MemberE` (`id` TEXT NOT NULL, `groupId` TEXT NOT NULL, `name` TEXT NOT NULL, `isMe` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `SplitExpenseE` (`id` TEXT NOT NULL, `groupId` TEXT NOT NULL, `title` TEXT NOT NULL, `totalMinor` INTEGER NOT NULL, `paidBy` TEXT NOT NULL, `occurredAt` INTEGER NOT NULL, `categoryId` TEXT, PRIMARY KEY(`id`))")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `SplitShareE` (`id` TEXT NOT NULL, `expenseId` TEXT NOT NULL, `memberId` TEXT NOT NULL, `shareMinor` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `SettlementE` (`id` TEXT NOT NULL, `groupId` TEXT NOT NULL, `fromId` TEXT NOT NULL, `toId` TEXT NOT NULL, `amountMinor` INTEGER NOT NULL, `occurredAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+    }
+}
+
 class Repository(ctx: Context, val prefs: Prefs) {
     val db: PursioDb
     val dao: PursioDao
@@ -24,7 +34,7 @@ class Repository(ctx: Context, val prefs: Prefs) {
     init {
         System.loadLibrary("sqlcipher")
         val factory = SupportOpenHelperFactory(Keys.databaseKey(ctx))
-        db = Room.databaseBuilder(ctx, PursioDb::class.java, "pursio.db").openHelperFactory(factory).addMigrations(MIGRATION_1_2).build()
+        db = Room.databaseBuilder(ctx, PursioDb::class.java, "pursio.db").openHelperFactory(factory).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
         dao = db.dao()
     }
 
@@ -85,6 +95,54 @@ class Repository(ctx: Context, val prefs: Prefs) {
     suspend fun billsNeedingReminder(today: LocalDate = Dates.today(), ahead: Int = 2): List<BillE> {
         val key = Dates.ymKey(today)
         return dao.billsNow().filter { it.lastPaidMonth != key && it.dueDay - today.dayOfMonth <= ahead }
+    }
+
+    val groups get() = dao.groups()
+    val members get() = dao.members()
+    val splitExpenses get() = dao.splitExpenses()
+    val splitShares get() = dao.splitShares()
+    val settlements get() = dao.settlements()
+
+    suspend fun addGroup(name: String, others: List<String>): String {
+        val g = GroupE(name = name.trim())
+        dao.put(g)
+        dao.put(MemberE(groupId = g.id, name = "Me", isMe = true))
+        others.map { it.trim() }.filter { it.isNotEmpty() }.distinct().forEach { dao.put(MemberE(groupId = g.id, name = it)) }
+        return g.id
+    }
+    suspend fun addMember(groupId: String, name: String) = dao.put(MemberE(groupId = groupId, name = name.trim()))
+
+    /**
+     * Only your own share counts as your spending. If you paid, the part you covered for others is moved out
+     * as a non-spending "paid for others" entry; it comes back as a transfer when they pay you.
+     */
+    suspend fun addSplitExpense(groupId: String, title: String, total: Long, paidBy: String, shares: Map<String, Long>,
+                                categoryId: String?, accountId: String?, at: Long, meId: String?) {
+        val e = SplitExpenseE(groupId = groupId, title = title, totalMinor = total, paidBy = paidBy, occurredAt = at, categoryId = categoryId)
+        dao.put(e)
+        shares.forEach { (m, amt) -> dao.put(SplitShareE(expenseId = e.id, memberId = m, shareMinor = amt)) }
+        if (accountId == null || meId == null) return
+        val mine = shares[meId] ?: 0L
+        if (mine > 0) dao.put(TxnE(id = "sp-" + e.id, accountId = accountId, kind = "expense", amountMinor = mine, categoryId = categoryId,
+            merchant = title, note = "Your share of a split", occurredAt = at, source = "split"))
+        if (paidBy == meId && total - mine > 0) dao.put(TxnE(id = "sp-" + e.id + "-o", accountId = accountId, kind = "transfer_out", amountMinor = total - mine,
+            categoryId = null, merchant = "Paid for others: $title", occurredAt = at, source = "split"))
+    }
+    suspend fun deleteSplitExpense(id: String) {
+        dao.deleteSharesOf(id); dao.deleteSplitExpense(id); dao.deleteTxn("sp-$id"); dao.deleteTxn("sp-$id-o")
+    }
+    suspend fun settle(groupId: String, from: String, to: String, amount: Long, accountId: String?, meId: String?, at: Long) {
+        val s = SettlementE(groupId = groupId, fromId = from, toId = to, amountMinor = amount, occurredAt = at)
+        dao.put(s)
+        // Money arriving to you is real cash. Money you pay out was already counted when the expense was added.
+        if (to == meId && accountId != null) dao.put(TxnE(id = "st-" + s.id, accountId = accountId, kind = "transfer_in", amountMinor = amount,
+            categoryId = null, merchant = "Settle up", occurredAt = at, source = "split"))
+    }
+    suspend fun deleteSettlement(id: String) { dao.deleteSettlement(id); dao.deleteTxn("st-$id") }
+    suspend fun deleteGroup(id: String) {
+        dao.expensesOf(id).forEach { deleteSplitExpense(it.id) }
+        dao.settlementsOf(id).forEach { deleteSettlement(it.id) }
+        dao.deleteMembersOf(id); dao.deleteGroup(id)
     }
 
     suspend fun saveAccount(a: AccountE) = dao.put(a)
@@ -227,7 +285,7 @@ class Repository(ctx: Context, val prefs: Prefs) {
     }
 
     suspend fun wipeAll() {
-        dao.wipeRecurring()
+        dao.wipeRecurring(); dao.wipeGroups(); dao.wipeMembers(); dao.wipeSplitExpenses(); dao.wipeSplitShares(); dao.wipeSettlements()
         dao.wipeTxns(); dao.wipeAccounts(); dao.wipeCategories(); dao.wipeBudgets(); dao.wipeGoals()
         dao.wipeBills(); dao.wipeDebts(); dao.wipeReviews(); dao.wipeSnapshots()
         prefs.onboarded = false; prefs.demoData = false; prefs.planApproved = false

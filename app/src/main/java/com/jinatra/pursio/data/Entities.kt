@@ -68,3 +68,16 @@ data class TxnE(
     val accountId: String, val kind: String, val amountMinor: Long, val categoryId: String?,
     val merchant: String, val dayOfMonth: Int, val lastRunKey: Int = 0,
 )
+
+// ---- Shared expenses. Everything lives on this phone; members do not need the app.
+@Entity data class GroupE(@PrimaryKey val id: String = newId(), val name: String)
+@Entity data class MemberE(@PrimaryKey val id: String = newId(), val groupId: String, val name: String, val isMe: Boolean = false)
+@Entity data class SplitExpenseE(
+    @PrimaryKey val id: String = newId(), val groupId: String, val title: String, val totalMinor: Long,
+    val paidBy: String, val occurredAt: Long, val categoryId: String? = null,
+)
+@Entity data class SplitShareE(@PrimaryKey val id: String = newId(), val expenseId: String, val memberId: String, val shareMinor: Long)
+@Entity data class SettlementE(
+    @PrimaryKey val id: String = newId(), val groupId: String, val fromId: String, val toId: String,
+    val amountMinor: Long, val occurredAt: Long,
+)

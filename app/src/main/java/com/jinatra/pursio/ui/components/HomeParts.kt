@@ -160,7 +160,9 @@ fun DayBars(daily: List<Long>, daysInMonth: Int, idealMinor: Long, currency: Str
         val yi = y(idealMinor)
         drawLine(t.tx, Offset(0f, yi), Offset(plotW, yi), 1.3f.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f)))
         val il = meas.measure("Ideal " + Money.format(idealMinor, currency), TextStyle(color = t.tx, fontSize = 11.sp, fontWeight = FontWeight.SemiBold))
-        drawText(il, topLeft = Offset(plotW - il.size.width, yi + 3.dp.toPx()))
+        // Below the line when there is room under it, otherwise above, so it never lands on the day labels.
+        val below = yi + 3.dp.toPx(); val room = y(0) - below - il.size.height
+        drawText(il, topLeft = Offset(plotW - il.size.width, if (room >= 2.dp.toPx()) below else yi - 3.dp.toPx() - il.size.height))
     }
 }
 

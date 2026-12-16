@@ -113,6 +113,7 @@ fun MoreScreen(vm: MainVm, go: (String) -> Unit) {
             NavRow(Icons.Rounded.MarkEmailUnread, "Needs review", if (rev.isEmpty()) "Nothing waiting" else "${rev.size} waiting") { go("review") }
             NavRow(Icons.Rounded.BarChart, "Reports", "Where your money went") { go("reports") }
             NavRow(Icons.Rounded.Repeat, "Repeating", "Salary, rent and other monthly items") { go("repeating") }
+            NavRow(Icons.Rounded.Group, "Split expenses", "Groups, shares and settling up") { go("split") }
             NavRow(Icons.Rounded.Handshake, "Debts and loans", "Lent and borrowed") { go("debts") }
         }
         Spacer(Modifier.height(12.dp))
