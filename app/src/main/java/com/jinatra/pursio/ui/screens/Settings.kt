@@ -85,6 +85,7 @@ fun SettingsScreen(vm: MainVm, onBack: () -> Unit, onPin: () -> Unit, onAi: () -
                     }
                 }
             }
+            CapturePanel(vm, st)
             PCard {
                 Text("AI", color = t.tx, style = MaterialTheme.typography.titleMedium)
                 NavRow(Icons.Rounded.AutoAwesome, "Pursio AI", when (st.aiMode) { "api" -> "Using your key: ${st.aiModel}"; "local" -> "Local model"; else -> "Not set up" }, onAi)
@@ -116,6 +117,7 @@ fun PrivacyScreen(onBack: () -> Unit) {
                 "No trackers" to "No analytics, ads, Firebase or Google Play Services.",
                 "Network is off unless you turn something on" to "The only features that go online are AI with your own key, model downloads and sync you set up. Each one is opt-in.",
                 "What AI sees" to "When you ask the AI, Pursio sends a short summary of your plan figures, never your transactions or message text.",
+                "Auto-capture" to "Off until you turn it on. Payment alerts are read on this phone only. Alerts Pursio cannot read with confidence are kept for 7 days in Needs review, then deleted.",
                 "You can leave" to "Export everything as CSV, or erase it all, any time from Settings.",
             ).forEach { (h, b) -> PCard { Text(h, color = t.tx, style = MaterialTheme.typography.titleMedium); Text(b, color = t.mut, style = MaterialTheme.typography.bodyMedium) } }
         }
@@ -165,5 +167,34 @@ fun LockScreen(vm: MainVm, onUnlock: () -> Unit, onBiometric: (() -> Unit)?) {
         Spacer(Modifier.height(12.dp))
         PrimaryButton("Unlock", { if (vm.prefs.checkPin(pin)) onUnlock() else { bad = true; pin = "" } }, enabled = pin.length >= 4)
         if (onBiometric != null) TextAction("Use fingerprint or face", onBiometric)
+    }
+}
+
+@Composable
+private fun CapturePanel(vm: MainVm, st: com.jinatra.pursio.Settings) {
+    val t = PT.c
+    val ctx = LocalContext.current
+    val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    fun listenerOn() = androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
+    var listener by remember { mutableStateOf(listenerOn()) }
+    var smsGranted by remember { mutableStateOf(androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.RECEIVE_SMS) == android.content.pm.PackageManager.PERMISSION_GRANTED) }
+    DisposableEffect(owner) {
+        val ob = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+            listener = listenerOn()
+            smsGranted = androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.RECEIVE_SMS) == android.content.pm.PackageManager.PERMISSION_GRANTED } }
+        owner.lifecycle.addObserver(ob); onDispose { owner.lifecycle.removeObserver(ob) }
+    }
+    val smsAsk = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> smsGranted = ok; vm.edit { captureSms = ok } }
+    PCard {
+        Text("Auto-capture", color = t.tx, style = MaterialTheme.typography.titleMedium)
+        Text("Add spending from payment alerts. Everything is read on this phone and nothing is sent anywhere.", color = t.mut, style = MaterialTheme.typography.bodyMedium)
+        ToggleRow("Payment notifications", if (listener) "Allowed in Android settings" else "Needs access in Android settings", st.captureNotif && listener) { v ->
+            if (v && !listener) ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            vm.edit { captureNotif = v }
+        }
+        ToggleRow("Text messages (SMS)", if (smsGranted) "Permission granted" else "Asks for the SMS permission", st.captureSms && smsGranted) { v ->
+            if (v && !smsGranted) smsAsk.launch(android.Manifest.permission.RECEIVE_SMS) else vm.edit { captureSms = v }
+        }
+        ToggleRow("Add confident matches for me", "Others wait in Needs review. Every captured item can be undone.", st.autoAdd) { v -> vm.edit { autoAdd = v } }
     }
 }

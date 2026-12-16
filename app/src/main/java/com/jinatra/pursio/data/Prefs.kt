@@ -26,6 +26,10 @@ class Prefs(ctx: Context) {
     var lockEnabled: Boolean get() = p.getBoolean("lockEnabled", false); set(v) = p.edit().putBoolean("lockEnabled", v).apply()
     var biometric: Boolean get() = p.getBoolean("biometric", true); set(v) = p.edit().putBoolean("biometric", v).apply()
     var lockAfterSec: Int get() = p.getInt("lockAfterSec", 30); set(v) = p.edit().putInt("lockAfterSec", v).apply()
+    var captureNotif: Boolean get() = p.getBoolean("capNotif", false); set(v) = p.edit().putBoolean("capNotif", v).apply()
+    var captureSms: Boolean get() = p.getBoolean("capSms", false); set(v) = p.edit().putBoolean("capSms", v).apply()
+    /** Add confident matches straight to the list (with Undo) instead of asking first. */
+    var autoAdd: Boolean get() = p.getBoolean("autoAdd", true); set(v) = p.edit().putBoolean("autoAdd", v).apply()
     var aiButtonSide: String get() = p.getString("aiSide", "right") ?: "right"; set(v) = p.edit().putString("aiSide", v).apply()
     var aiButtonY: Float get() = p.getFloat("aiY", 1f); set(v) = p.edit().putFloat("aiY", v).apply()
 

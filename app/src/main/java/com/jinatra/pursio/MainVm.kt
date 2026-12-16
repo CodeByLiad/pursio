@@ -18,6 +18,7 @@ data class Settings(
     val autoAdjust: Boolean, val planApproved: Boolean, val demoData: Boolean,
     val aiMode: String, val aiBaseUrl: String, val aiModel: String, val hasApiKey: Boolean,
     val lockEnabled: Boolean, val biometric: Boolean, val lockAfterSec: Int,
+    val captureNotif: Boolean = false, val captureSms: Boolean = false, val autoAdd: Boolean = true,
 )
 
 data class HomeState(
@@ -36,7 +37,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     val settings: StateFlow<Settings> = _settings
     private fun read() = Settings(
         prefs.onboarded, prefs.currency, prefs.themeFamily, prefs.themeMode, prefs.autoAdjust, prefs.planApproved,
-        prefs.demoData, prefs.aiMode, prefs.aiBaseUrl, prefs.aiModel, secrets.hasApiKey(), prefs.lockEnabled, prefs.biometric, prefs.lockAfterSec,
+        prefs.demoData, prefs.aiMode, prefs.aiBaseUrl, prefs.aiModel, secrets.hasApiKey(), prefs.lockEnabled, prefs.biometric, prefs.lockAfterSec, prefs.captureNotif, prefs.captureSms, prefs.autoAdd,
     )
     fun refreshSettings() { _settings.value = read() }
     fun edit(block: Prefs.() -> Unit) { prefs.block(); refreshSettings() }

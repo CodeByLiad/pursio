@@ -17,6 +17,10 @@ interface PursioDao {
     @Query("SELECT * FROM ReviewItemE ORDER BY receivedAt DESC") fun reviews(): Flow<List<ReviewItemE>>
     @Query("SELECT * FROM LimitSnapshotE ORDER BY dateKey DESC LIMIT 1") fun lastSnapshot(): Flow<LimitSnapshotE?>
     @Query("SELECT * FROM LimitSnapshotE WHERE dateKey < :key ORDER BY dateKey DESC LIMIT 1") suspend fun snapshotBefore(key: Int): LimitSnapshotE?
+    @Query("SELECT * FROM TxnE WHERE occurredAt >= :from") suspend fun txnsSince(from: Long): List<TxnE>
+    @Query("SELECT * FROM ReviewItemE WHERE receivedAt >= :from") suspend fun reviewsSince(from: Long): List<ReviewItemE>
+    @Query("SELECT categoryId FROM TxnE WHERE merchant = :m COLLATE NOCASE AND categoryId IS NOT NULL ORDER BY occurredAt DESC LIMIT 1") suspend fun lastCategoryFor(m: String): String?
+    @Query("SELECT * FROM AccountE WHERE archived = 0 ORDER BY name") suspend fun accountsNow(): List<AccountE>
     @Query("SELECT COUNT(*) FROM AccountE") suspend fun accountCount(): Int
     @Query("SELECT COUNT(*) FROM CategoryE") suspend fun categoryCount(): Int
 

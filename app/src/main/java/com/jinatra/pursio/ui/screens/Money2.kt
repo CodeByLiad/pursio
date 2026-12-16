@@ -178,11 +178,11 @@ fun ReviewScreen(vm: MainVm, onBack: () -> Unit) {
                 var cat by remember { mutableStateOf<String?>(null) }
                 PCard {
                     Text(r.merchant, color = t.tx, style = MaterialTheme.typography.titleMedium)
-                    Text(Money.format(r.amountMinor, cur) + " \u00B7 from a ${r.source}", color = t.mut, style = MaterialTheme.typography.bodyMedium)
+                    Text((if (r.amountMinor < 0) "+" else "") + Money.format(kotlin.math.abs(r.amountMinor), cur) + " \u00B7 from a ${r.source}", color = t.mut, style = MaterialTheme.typography.bodyMedium)
                     Text("\u201C${r.rawText}\u201D", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 6.dp))
                     @OptIn(ExperimentalLayoutApi::class)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { cats.filter { it.kind == "expense" }.take(6).forEach { c -> Chip(cat == c.id, { cat = c.id }, { Text(c.name) }, Modifier.heightIn(min = 48.dp)) } }
-                    Row { TextAction("Ignore") { vm.dismissReview(r.id) }; Spacer(Modifier.weight(1f)); TextAction("Add expense") { vm.acceptReview(r, cat) } }
+                    Row { TextAction("Ignore") { vm.dismissReview(r.id) }; Spacer(Modifier.weight(1f)); TextAction(if (r.amountMinor < 0) "Add income" else "Add expense") { vm.acceptReview(r, cat) } }
                 }
             }
         }

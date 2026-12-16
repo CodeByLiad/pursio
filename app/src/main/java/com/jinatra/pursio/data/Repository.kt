@@ -64,9 +64,36 @@ class Repository(ctx: Context, val prefs: Prefs) {
     }
 
     suspend fun acceptReview(r: ReviewItemE, accountId: String, categoryId: String?) {
-        dao.put(TxnE(accountId = accountId, kind = "expense", amountMinor = r.amountMinor, categoryId = categoryId,
-            merchant = r.merchant, occurredAt = r.receivedAt, source = r.source))
+        // A negative review amount is money coming in.
+        val income = r.amountMinor < 0
+        dao.put(TxnE(accountId = accountId, kind = if (income) "income" else "expense", amountMinor = kotlin.math.abs(r.amountMinor),
+            categoryId = categoryId ?: if (income) "c-oinc" else null, merchant = r.merchant, occurredAt = r.receivedAt, source = r.source))
         dao.deleteReview(r.id)
+    }
+    enum class Captured { ADDED, REVIEW, DUPLICATE, IGNORED }
+
+    /**
+     * Turns a payment alert into a transaction or a review item. Nothing is guessed silently:
+     * only a confident match in the app's own currency is added directly, and only if the user allows it.
+     */
+    suspend fun capture(text: String, source: String, now: Long = System.currentTimeMillis()): Captured {
+        val p = com.jinatra.pursio.engine.MessageParser.parse(text) ?: return Captured.IGNORED
+        if (!prefs.onboarded) return Captured.IGNORED
+        val signed = if (p.credit) -p.amountMinor else p.amountMinor
+        val window = now - 10 * 60_000L
+        val merchant = p.merchant.ifBlank { "Unknown" }
+        if (dao.txnsSince(window).any { it.amountMinor == p.amountMinor && it.merchant.equals(merchant, true) && it.source != "manual" } ||
+            dao.reviewsSince(window).any { it.amountMinor == signed && it.merchant.equals(merchant, true) }) return Captured.DUPLICATE
+        val account = dao.accountsNow().let { l -> l.firstOrNull { it.currency == (p.currency ?: prefs.currency) } ?: l.firstOrNull() }
+        val sameCurrency = p.currency == null || p.currency == prefs.currency
+        if (prefs.autoAdd && account != null && sameCurrency && p.confidence >= com.jinatra.pursio.engine.MessageParser.CONFIDENT) {
+            val cat = if (p.credit) "c-oinc" else dao.lastCategoryFor(merchant) ?: com.jinatra.pursio.engine.MessageParser.guessCategory(merchant)
+            dao.put(TxnE(accountId = account.id, kind = if (p.credit) "income" else "expense", amountMinor = p.amountMinor,
+                categoryId = cat, merchant = merchant, occurredAt = now, source = source))
+            return Captured.ADDED
+        }
+        dao.put(ReviewItemE(rawText = text.take(400), receivedAt = now, amountMinor = signed, merchant = p.merchant, source = source))
+        return Captured.REVIEW
     }
     suspend fun dismissReview(id: String) = dao.deleteReview(id)
     suspend fun purgeOldReviews(days: Int = 7) = dao.purgeReviews(System.currentTimeMillis() - days * 86_400_000L)
