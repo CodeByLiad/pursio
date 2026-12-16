@@ -37,9 +37,16 @@
 ## Repository layout
 
 ```
-docs/        Product decisions, PRD, research and design documents
-LICENSE      GNU GPL v3
-README.md    This file
+docs/
+  PRD.md            Product requirements
+  DECISIONS.md      Decisions from the discovery interview
+  RESEARCH.md       UI research (Mobbin)
+  ARCHITECTURE.md   Technical design
+  DESIGN-BRIEF.md   Screen inventory for the wireframes
+  PRIVACY.md        Privacy statement (draft)
+CONTRIBUTING.md     Ground rules for contributors
+LICENSE             GNU GPL v3
+README.md           This file
 ```
 
 More folders (`app/`, `design/`) will be added as the project grows.
