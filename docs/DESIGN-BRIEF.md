@@ -12,17 +12,17 @@ Input for the wireframe step. Status: draft 0.1, 2026-12-16. Wireframes are low-
 
 ## Navigation
 
-Bottom navigation with 5 destinations, plus a persistent add action:
+Material 3 navigation bar with 4 destinations, plus one floating action button for adding. (The earlier draft had a centred "+" tab. Material allows one FAB and treats a centre tab as an iOS pattern, so it was replaced.) On wide screens the bar becomes a navigation rail.
 
 | Tab | Purpose |
 |---|---|
 | Home | Safe-to-spend, pace chart, recent items, setup checklist |
-| Budget | Category budgets, daily and monthly limits, goals |
-| (+) Add | Quick-add sheet |
+| Plan | Category budgets, daily and monthly limits, goals (segmented control) |
 | Bills | Recurring items, upcoming, calendar |
-| More | Splits, debts, reports, accounts, review inbox, assistant, settings |
+| More | Transactions, review inbox, accounts, groups, debts, reports, net worth, assistant, import and export, settings |
+| FAB: Add | Quick-add bottom sheet (also from a Quick Settings tile, widget and shortcut) |
 
-Open question for wireframe review: Goals and Reports may deserve their own tab, replacing Bills inside More.
+Open questions for wireframe review are listed at the end of `design/wireframes/index.html`.
 
 ## Screen inventory
 

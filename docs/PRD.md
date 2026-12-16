@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Product | Pursio by Jinatra |
-| Version | 0.1 draft |
+| Version | 0.2 (self-reviewed, see section 15) |
 | Date | 2026-12-16 |
 | Owner | Liad (Jinatra) |
 | Status | Draft for review. Wireframes and implementation have not started. |
@@ -78,7 +78,7 @@ The product ships as one release. The work is staged internally (section 13).
 - F-ACC-1. Account types: cash, bank, e-wallet, credit card, savings, loan.
 - F-ACC-2. Per-account balance, with a manual "adjust balance" entry that records a reconciliation transaction.
 - F-ACC-3. Transfers between accounts (not counted as income or expense).
-- F-ACC-4. Multi-currency: each account has one currency. Totals convert using a user-entered rate or an optional manually imported rate table. There is no online rate lookup unless the user enables it.
+- F-ACC-4. Multi-currency: each account has one currency. Totals in the user's home currency convert using a **user-entered rate per currency pair**, each stamped with the date it was set. There is no online rate lookup at launch, which keeps the "no network" promise simple. The UI shows when a rate is old.
 
 ### 6.3 Transactions (F-TXN)
 - F-TXN-1. Quick-add sheet: number pad, expense/income/transfer control, category chips, optional note, date defaulting to today.
@@ -86,14 +86,16 @@ The product ships as one release. The work is staged internally (section 13).
 - F-TXN-3. Search and filter by text, date, category, account, amount, tag, source (manual, SMS, notification, email, import, AI-parsed).
 - F-TXN-4. Default categories localised per language, fully customisable (name, icon, colour, parent).
 - F-TXN-5. Tags and a notes field. Optional receipt photo stored locally and encrypted.
+- F-TXN-6. **Fast entry surfaces** outside the app: a Quick Settings tile and a home-screen widget that open the quick-add sheet directly, plus an Android app shortcut. These support the under-5-second goal.
 
 ### 6.4 Budgets and limits (F-BUD)
 - F-BUD-1. Monthly budget per category and overall, with progress, remaining and status.
-- F-BUD-2. **Safe-to-spend today**: (income expected, plus balance available) minus committed bills, goal contributions and already-spent amounts, divided over the remaining days of the period.
+- F-BUD-2. **Safe-to-spend today** is the app's single headline number. Definition: *spendable pool* ÷ *days left in the period (including today)*, plus or minus today's carry-over. The pool is the balance of the accounts the user marks as "spending accounts", plus **confirmed** income expected before the period ends (income the user has scheduled or marked as certain; irregular or unconfirmed income is never counted), minus unpaid committed bills due in the period, minus goal contributions due in the period, minus an optional safety buffer. Safe-to-spend is the overall daily limit. Category daily limits are optional and sit underneath it.
 - F-BUD-3. **Daily and monthly spend limits**, set by the rules engine (section 7) and optionally edited by the user.
-- F-BUD-4. **Auto-adjustment**: when the user overspends or underspends, later daily limits are recalculated within the same period. Every adjustment writes a one-line explanation the user can open.
+- F-BUD-4. **Auto-adjustment**: when the user overspends or underspends, the difference is spread across the remaining days of the period, so later daily limits go down or up. A single day's limit never moves by more than a cap (default 20%) per recalculation. Any remainder carries to the next day, and if the pool would go negative the app says so plainly instead of hiding it. Every adjustment writes a one-line explanation the user can open.
 - F-BUD-5. Alerts at configurable thresholds (default 80% and 100%), plus an end-of-month risk warning ("at this pace you will run out on the 24th").
 - F-BUD-6. Budget status never relies on colour alone. It uses an icon and a text label as well.
+- F-BUD-7. **Budget period start day.** The user chooses the day the period starts (default the 1st), so students paid on an allowance day or workers paid on the 25th get periods that match their money. All period maths uses this setting.
 
 ### 6.5 Savings goals (F-GOAL)
 - F-GOAL-1. Multiple goals, each with a name, icon, target amount, optional deadline, priority, and linked account (optional).
@@ -116,6 +118,8 @@ The product ships as one release. The work is staged internally (section 13).
 - F-SPLIT-5. **Primary model:** the group ledger lives on one phone, and the user shares a balance summary as text or an image.
 - F-SPLIT-6. **Peer-to-peer model:** members who have Pursio can merge a group ledger in person by QR code (Bluetooth and Wi-Fi Direct are stretch options, see Open questions). Merging is conflict-safe and deterministic (section 10).
 
+- F-SPLIT-7. **Only your share counts as your spending.** If you pay a shared bill, your own expense is your share, and the rest is recorded as money others owe you (a receivable), not as spending. Settlements move that receivable, not your category totals.
+
 ### 6.8 Debts and loans (F-DEBT)
 - F-DEBT-1. Money lent and borrowed, with person, amount, date, optional due date and interest note.
 - F-DEBT-2. Part-payments, a settled state, and reminders.
@@ -137,6 +141,8 @@ The product ships as one release. The work is staged internally (section 13).
 - F-CAP-7. Duplicate detection across SMS, notification and email for the same event (same amount, account hint and a short time window).
 - F-CAP-8. OTPs, balances-only alerts and promotional messages are filtered out before any parsing and never stored.
 - F-CAP-9. Raw message text is kept only in a configurable short-lived buffer (default 7 days) for review and undo, then deleted.
+- F-CAP-10. **Redaction before any cloud call.** Before a message is sent to a cloud AI provider, the app masks account and card numbers, phone numbers, personal names it can detect, and running balances. It sends only what the parser needs (amount, direction, merchant text, date). A local model receives the same redacted text. The user can preview exactly what would be sent.
+- F-CAP-11. **Guided permission setup.** Recent Android versions restrict notification-listener and SMS access for apps installed outside the Play Store (a "restricted settings" step that the user must allow manually). The app detects this and walks the user through it with screenshots-free, plain-language steps, and falls back to manual entry if the user declines. Because the notification listener can also read the notification from the SMS and email apps, the SMS permission is optional and shown as a secondary choice.
 
 ### 6.11 AI features (F-AI)
 Covered in section 7.
@@ -190,15 +196,17 @@ AI jobs:
 Contract:
 - The AI returns **structured output** that matches a strict schema (a plan, a list of limits, a list of allocations, a reason string).
 - The rules engine **validates** the output: limits must fit within income minus commitments, no goal below its minimum, no negative values, totals reconcile. Invalid output is rejected, and the rules-engine plan is used.
-- Budget plans from the AI are shown as a **proposal** that the user accepts, edits or rejects. Accepted AI plans can be maintained automatically afterwards, and the user can switch that off.
+- Budget plans from the AI are shown as a **proposal** that the user accepts, edits or rejects. **Decided:** the user approves the first plan. After that, the rules engine adjusts daily limits automatically within the caps in F-BUD-4, and any larger change (new category budgets, goal re-allocation, a change of more than the cap) is shown as a new proposal that needs approval. The user can switch automatic maintenance off at any time.
 - Every AI-originated value is labelled in the UI, and every automatic change has an explanation line.
-- Only the minimum needed data is sent to a cloud API (aggregated figures for planning, a single message for parsing), and the Privacy ledger records each send. A local model sends nothing.
+- Only the minimum needed data is sent to a cloud API (aggregated figures for planning, a single **redacted** message for parsing, see F-CAP-10), and the Privacy ledger records each send with the exact payload. A local model sends nothing.
 
 ### 7.3 Local model constraints
 - Offered as an optional download inside the app, from a source the user can inspect, with a checksum.
 - The app shows the size, the RAM it needs, and a device check before download.
 - It runs through llama.cpp, with a small quantised instruct model by default.
 - Devices below the minimum spec are told the local model is not recommended, and can still use the rules engine or their own API key.
+- Local inference needs a 64-bit ARM device (arm64-v8a). Other devices see the option as unavailable.
+- Only models with a licence that allows redistribution and use are offered, and the licence is shown before download. Some popular small models carry custom terms, so each candidate's licence must be checked before it is listed. This also affects how F-Droid classifies the app.
 
 ## 8. Non-functional requirements
 
@@ -234,6 +242,7 @@ Detail is in [ARCHITECTURE](ARCHITECTURE.md). Principles:
 - Every record has a stable UUID, a created/updated timestamp (hybrid logical clock) and a soft-delete flag.
 - Sync and group merge use an **append-only operation log** merged deterministically, so two devices that see the same operations always reach the same state. Conflicting edits to the same field resolve by latest logical timestamp, and deletes win over edits.
 - Split-group merges never silently change another member's entries. Conflicts surface for review.
+- **Derived data is never synced.** Safe-to-spend, daily limits, adjustment history and goal projections are recomputed on each device from the synced inputs (transactions, budgets, goals, bills, settings), so two devices cannot disagree about a derived number. Accepted AI plans are synced as their resulting budget and goal settings, not as the AI output.
 
 ## 11. Success measures
 
@@ -258,6 +267,9 @@ Pursio has no telemetry, so success is measured by what can be observed without 
 | Sync and group-merge bugs corrupt data | Trust loss | An append-only log, deterministic merge, property tests and automatic pre-migration backups |
 | Name or trademark conflict | Rebrand cost | Pre-release checks on F-Droid, Google Play and trademark registers |
 | IMAP credentials handling | Security exposure | Keystore storage, app passwords only, optional, no OAuth |
+| Android "restricted settings" blocks listener and SMS access for sideloaded and F-Droid installs | Auto-capture looks broken on first use | Guided setup (F-CAP-11), graceful fallback to manual entry, and verification on real devices early in M3 |
+| Local model licences or F-Droid anti-feature classification | Store rejection or a surprise label | Offer only models with clear redistribution terms, check F-Droid policy before M4 |
+| Reminders on Android 13 and above need the notification permission and, for exact times, an alarm permission | Missed bill reminders | Ask at the moment of first use, use inexact alarms where possible, and explain the trade-off |
 
 ## 13. Delivery plan
 
@@ -277,11 +289,32 @@ One public release. Internal milestones:
 
 ## 14. Open questions
 
+0. **Seed parser packs at launch.** A pack needs real, anonymised sample messages to be trustworthy. Options: generic parser only, or generic plus one pack for a region where the maintainer can supply samples. Undecided. Does not block design.
+
 1. Launch languages and who contributes translations.
 2. Minimum spec and model family for the local model, and the download source.
 3. Peer-to-peer transport for split groups: QR only, or also Bluetooth and Wi-Fi Direct.
-4. Whether the optional exchange-rate fetch ships at launch.
+4. ~~Optional exchange-rate fetch~~ Resolved in review: no online rates at launch (F-ACC-4).
 5. Donation platforms (Liberapay, Open Collective, GitHub Sponsors).
 6. Visual identity: palette, type, and the icon concept.
 7. Fallback behaviour when an API key is invalid or the network drops during AI planning (proposal: use the last valid plan and say so).
 8. The default notification-listener allow-list per country.
+
+## 15. Review log
+
+Self-review on 2026-12-16 (v0.1 to v0.2). Changes:
+
+| Finding | Change |
+|---|---|
+| Safe-to-spend was ambiguous and could count income that never arrives | Precise definition, confirmed income only (F-BUD-2) |
+| Auto-adjustment cap and carry-over were unclear | Spread over remaining days, cap, remainder carries, honest negative state (F-BUD-4) |
+| Students paid mid-month get wrong periods | Budget period start day (F-BUD-7) |
+| Multi-currency conversion was vague and implied a rates source | User-entered rate per pair, no online lookup (F-ACC-4) |
+| The 5-second logging goal had no mechanism outside the app | Tile, widget and shortcut (F-TXN-6) |
+| Splitting a bill would overstate the payer's own spending | Only your share counts as spending (F-SPLIT-7) |
+| Cloud AI parsing could leak account numbers and names | Mandatory redaction with payload preview (F-CAP-10) |
+| Android restricted settings can block listener and SMS access outside the Play Store | Guided setup and fallback (F-CAP-11), new risk row |
+| Derived numbers could diverge between synced devices | Derived data is never synced (section 10) |
+| Local model needs arm64 and clear licences | Added to section 7.3 and the risk table |
+| AI autonomy was unspecified | Decided: approve the first plan, then bounded auto-maintenance |
+| Reminders on newer Android need permissions | New risk row |

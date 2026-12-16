@@ -2,7 +2,7 @@
 
 **Pursio by Jinatra**: a free, open-source personal finance manager for Android. Built for students and everyday people. Private by default, works fully offline, and uses AI only if you choose to turn it on.
 
-> **Status:** Planning. No app code yet. The product requirements, research and UI wireframes come first, and implementation starts only after the wireframes are approved.
+> **Status:** Planning. No app code yet. The PRD (v0.2) and low-fidelity wireframes are written and awaiting review. Implementation starts only after the wireframes are approved.
 
 ## What Pursio is
 
@@ -44,6 +44,8 @@ docs/
   ARCHITECTURE.md   Technical design
   DESIGN-BRIEF.md   Screen inventory for the wireframes
   PRIVACY.md        Privacy statement (draft)
+design/wireframes/  Low-fidelity wireframes (open index.html in a browser)
+PRODUCT.md          Product context for design tooling
 CONTRIBUTING.md     Ground rules for contributors
 LICENSE             GNU GPL v3
 README.md           This file

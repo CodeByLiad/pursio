@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pursio wireframes</title>
+<style>
+:root{
+  --paper:#e8e8e6; --ink:#1c1c1c; --ink2:#5a5a5a; --line:#b9b9b6; --fill:#e4e4e2; --fill2:#f2f2f0;
+  --dark:#2b2b2b; --white:#fff; --note:#fff8c8; --noteink:#4a4300;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:inherit}
+:focus-visible{outline:3px solid #000;outline-offset:2px}
+::selection{background:#1c1c1c;color:#fff}
+
+/* page chrome */
+.top{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--line);padding:10px 24px;display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.top strong{font-size:17px;margin-right:6px}
+.top nav{display:flex;gap:4px;flex-wrap:wrap;flex:1}
+.top nav a{text-decoration:none;padding:5px 10px;border-radius:99px;font-size:13px;color:var(--ink2)}
+.top nav a:hover{background:var(--fill);color:var(--ink)}
+.top label{font-size:13px;display:flex;gap:6px;align-items:center;cursor:pointer}
+.wrap{max-width:1500px;margin:0 auto;padding:0 24px 80px}
+header.intro{padding:40px 0 8px;max-width:78ch}
+header.intro h1{font-size:34px;line-height:1.15;margin:0 0 12px;letter-spacing:-.01em;text-wrap:balance}
+header.intro p{margin:0 0 10px;color:var(--ink2)}
+.legend{display:flex;flex-wrap:wrap;gap:18px;margin:18px 0 6px;font-size:13px;color:var(--ink2);align-items:center}
+.legend span{display:inline-flex;gap:8px;align-items:center}
+section.flow{padding-top:44px}
+section.flow>h2{font-size:24px;margin:0 0 6px;text-wrap:balance}
+section.flow>p{margin:0 0 22px;color:var(--ink2);max-width:80ch}
+.row{display:flex;flex-wrap:wrap;gap:36px 30px;align-items:flex-start}
+figure.fr{margin:0;width:372px}
+figure.fr figcaption{padding:14px 4px 0}
+figcaption h4{margin:0 0 4px;font-size:15px}
+.ids{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 8px}
+.ids code{font:11px/1 ui-monospace,Consolas,monospace;background:#fff;border:1px solid var(--line);border-radius:4px;padding:3px 5px;color:var(--ink2)}
+ol.notes{margin:0;padding:0;list-style:none;display:grid;gap:6px}
+ol.notes li{display:grid;grid-template-columns:22px 1fr;gap:8px;font-size:13px;color:#333}
+.hide-notes ol.notes,.hide-notes .pin{display:none}
+.hide-notes .ids{display:none}
+.pin{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--ink);color:#fff;font:700 11px/1 system-ui;font-style:normal;flex:none}
+.pin.s,.pin.l{width:18px;height:18px;font-size:10px;margin-left:6px;vertical-align:middle;box-shadow:0 0 0 2px #fff}
+.col>.pin,.ct>.pin{align-self:flex-end;margin:-26px 0 0 0;position:relative;z-index:2}
+.ct>.pin{align-self:flex-start;margin:-36px 0 18px 0}
+.li>.pin{margin:0}
+.sheet>.pin{position:absolute;right:14px;bottom:196px;margin:0}
+.rel{position:relative}
+
+/* phone */
+.phone{width:372px;height:760px;border-radius:38px;background:#161616;padding:6px;box-shadow:0 14px 28px -10px rgba(0,0,0,.35),0 2px 4px rgba(0,0,0,.2)}
+.scr{position:relative;height:100%;background:#fff;border-radius:32px;overflow:hidden;display:flex;flex-direction:column;font-size:14px;line-height:1.35}
+.sb{height:28px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:0 22px;font-size:12px;font-weight:600}
+.sbr{display:flex;gap:6px}
+.sbr .ic{width:14px;height:14px}
+.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ic.s{width:18px;height:18px}
+.ct{flex:1;overflow:hidden;display:flex;flex-direction:column;position:relative}
+.pad{padding:0 16px}
+.gap{height:12px;flex:none}
+.ab{display:flex;align-items:center;gap:6px;height:56px;padding:0 8px 0 4px;flex:none}
+.ab h3{margin:0;font-size:20px;font-weight:600;flex:1;padding-left:8px}
+.ab .ib+h3{padding-left:0}
+.ib{width:40px;height:40px;display:grid;place-items:center;border-radius:50%}
+.acts{display:flex;gap:0}
+.skip{font-size:14px;font-weight:600;padding:10px 12px;border-radius:99px;color:var(--ink)}
+.nb{display:flex;justify-content:space-around;border-top:1px solid var(--line);background:var(--fill2);height:68px;padding:8px 6px 0;flex:none}
+.nb span{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;width:80px;color:var(--ink2)}
+.nb .pill{width:56px;height:30px;border-radius:99px;display:grid;place-items:center}
+.nb .on{color:var(--ink);font-weight:700}
+.nb .on .pill{background:#cfcfcc}
+.fab{position:absolute;right:16px;bottom:84px;height:56px;padding:0 20px 0 16px;border-radius:16px;background:var(--dark);color:#fff;display:flex;align-items:center;gap:10px;font-weight:600;box-shadow:0 4px 10px rgba(0,0,0,.28);z-index:2}
+.fab em{font-style:normal}
+
+/* wire primitives */
+.card{border:1px solid var(--line);border-radius:14px;padding:12px;background:#fff}
+.card.f{background:var(--fill2)}
+.ph{background:repeating-linear-gradient(135deg,#ececea 0 8px,#e2e2df 8px 16px);border:1px solid var(--line);border-radius:10px;display:grid;place-items:center;color:var(--ink2);font-size:12px;text-align:center;padding:6px}
+.t-xl{font-size:44px;line-height:1.05;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.t-l{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.t-m{font-size:16px;font-weight:600}
+.t-s{font-size:12px;color:var(--ink2)}
+.mut{color:var(--ink2)}
+.num{font-variant-numeric:tabular-nums}
+.r{text-align:right}
+.flex{display:flex;align-items:center;gap:10px}
+.sp{justify-content:space-between}
+.col{display:flex;flex-direction:column;gap:8px}
+.g12{gap:12px}.g4{gap:4px}
+.chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:1px solid var(--line);border-radius:8px;font-size:13px;white-space:nowrap;background:#fff}
+.chip.on{background:#d4d4d1;border-color:#8c8c88;font-weight:600}
+.chip .ic{width:16px;height:16px}
+.chips{display:flex;gap:8px;overflow:hidden;flex:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 22px;border-radius:99px;font-weight:600;font-size:14px;border:1px solid transparent}
+.btn.f{background:var(--dark);color:#fff}
+.btn.t{background:#d4d4d1}
+.btn.o{border-color:#777;background:#fff}
+.btn.x{background:none;color:var(--ink)}
+.btn.w{width:100%}
+.btn.sm{height:34px;padding:0 14px;font-size:13px}
+.field{border:1px solid #888;border-radius:6px;padding:8px 12px;min-height:52px;display:flex;flex-direction:column;justify-content:center;background:#fff}
+.field small{font-size:11px;color:var(--ink2)}
+.field b{font-weight:500}
+.seg{display:flex;border:1px solid #888;border-radius:99px;overflow:hidden;height:40px;flex:none}
+.seg span{flex:1;display:grid;place-items:center;font-size:13px;border-left:1px solid #888}
+.seg span:first-child{border-left:0}
+.seg .on{background:#d4d4d1;font-weight:700}
+.bar{height:8px;background:var(--fill);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:#555;border-radius:99px}
+.bar.warn i{background:#555;background-image:repeating-linear-gradient(90deg,#555 0 6px,#888 6px 8px)}
+.li{display:flex;gap:12px;align-items:center;padding:10px 16px;min-height:56px}
+.li+.li{border-top:1px solid #e6e6e3}
+.li .grow{flex:1;min-width:0}
+.li .grow b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li .grow small{display:block;color:var(--ink2);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.av{width:40px;height:40px;border-radius:50%;background:var(--fill);display:grid;place-items:center;flex:none;border:1px solid var(--line)}
+.av.sq{border-radius:10px}
+.tag{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;border:1px solid #777;border-radius:5px;padding:1px 6px;color:#333;background:#fff;white-space:nowrap}
+.tag .ic{width:12px;height:12px}
+.tag.ai{background:#1c1c1c;color:#fff;border-color:#1c1c1c}
+.sw{display:inline-block;vertical-align:middle;width:46px;height:26px;border-radius:99px;border:2px solid #777;background:#fff;position:relative;flex:none}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#777}
+.sw.on{background:var(--dark);border-color:var(--dark)}
+.sw.on::after{left:23px;background:#fff}
+.rad{width:20px;height:20px;border-radius:50%;border:2px solid #777;flex:none;display:grid;place-items:center}
+.rad.on::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--dark)}
+.cb{width:20px;height:20px;border-radius:4px;border:2px solid #777;flex:none;display:grid;place-items:center}
+.cb.on{background:var(--dark);border-color:var(--dark);color:#fff}
+.cb .ic{width:14px;height:14px;stroke-width:3}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:28px 28px 0 0;border-top:1px solid var(--line);box-shadow:0 -8px 20px rgba(0,0,0,.18);display:flex;flex-direction:column;z-index:4}
+.grab{width:32px;height:4px;border-radius:9px;background:#999;margin:10px auto}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.4);z-index:3}
+.banner{display:flex;gap:10px;align-items:center;background:var(--fill);border-radius:12px;padding:10px 12px;font-size:13px}
+.snack{position:absolute;left:12px;right:12px;bottom:82px;background:#2b2b2b;color:#fff;border-radius:6px;padding:12px 16px;display:flex;justify-content:space-between;font-size:13px;z-index:5}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px 12px 14px}
+.keys span{height:46px;border-radius:10px;background:var(--fill);display:grid;place-items:center;font-size:19px;font-weight:600}
+.keys .a{background:#d4d4d1}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center;font-size:12px}
+.cal span{height:38px;display:grid;place-items:center;border-radius:99px;position:relative}
+.cal .d::after{content:"";position:absolute;bottom:4px;width:5px;height:5px;border-radius:50%;background:#555}
+.cal .sel{background:var(--dark);color:#fff}
+.cal .sel::after{background:#fff}
+.cal .h{color:var(--ink2);font-size:11px}
+.dots{display:flex;gap:6px;justify-content:center}
+.dots i{width:8px;height:8px;border-radius:50%;background:#bbb}
+.dots i.on{background:#333}
+hr.s{border:0;border-top:1px solid #e6e6e3;margin:0}
+.lbl{font-size:12px;font-weight:700;color:var(--ink2);padding:10px 16px 4px;letter-spacing:.02em}
+.ring{width:64px;height:64px;border-radius:50%;border:8px solid #cfcfcc;border-top-color:#444;border-right-color:#444;display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}
+.pin-wrap{position:relative}
+.lock{background:#2b2b2b;color:#fff}
+.dim{opacity:.55}
+
+/* diagram */
+.map{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;max-width:880px}
+.map .n{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;font-size:13px}
+.map .n h5{margin:0 0 6px;font-size:15px}
+.map .n ul{margin:0;padding-left:16px;color:#333}
+.map .fabn{grid-column:1/-1;background:var(--dark);color:#fff;border-radius:12px;padding:12px 16px;font-size:13px}
+.q{max-width:80ch;background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px 20px 14px}
+.q ol{padding-left:20px}
+.q li{margin:10px 0}
+@media(max-width:480px){figure.fr,.phone{width:100%}.phone{height:auto;min-height:720px}.map{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></symbol>
+<symbol id="i-plan" viewBox="0 0 24 24"><path d="M4 20v-8M10 20V5M16 20v-5M2 21h20"/></symbol>
+<symbol id="i-bills" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 17v-6a6 6 0 0 1 12 0v6l2 2H4zM10 21h4"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+<symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+<symbol id="i-wifi" viewBox="0 0 24 24"><path d="M3 9a14 14 0 0 1 18 0M6 12.5a9 9 0 0 1 12 0M9.5 16a4 4 0 0 1 5 0"/></symbol>
+<symbol id="i-batt" viewBox="0 0 24 24"><rect x="3" y="8" width="16" height="9" rx="2"/><path d="M21 11v3"/></symbol>
+<symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></symbol>
+<symbol id="i-cam" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 7l1.5-3h5L16 7"/></symbol>
+<symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3l10 18H2zM12 10v5M12 18h.01"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></symbol>
+<symbol id="i-sms" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+<symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 7 9-7"/></symbol>
+<symbol id="i-bank" viewBox="0 0 24 24"><path d="M3 10l9-6 9 6M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18"/></symbol>
+<symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M16 13h3"/></symbol>
+<symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></symbol>
+<symbol id="i-cash" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="1"/><circle cx="12" cy="12" r="2.5"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20a7 7 0 0 1 14 0M16 5a3.5 3.5 0 0 1 0 7M18 20a6 6 0 0 0-3-5"/></symbol>
+<symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M5 13v7h14v-7"/></symbol>
+<symbol id="i-qr" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><path d="M14 14h3v3M20 14v6h-4"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/></symbol>
+<symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 6L4 11l5 5M4 11h10a5 5 0 0 1 0 10h-3"/></symbol>
+<symbol id="i-off" viewBox="0 0 24 24"><path d="M3 3l18 18M7 18a5 5 0 0 1-1-9.9A6 6 0 0 1 12 5c1 0 2 .2 3 .7M18 18h-8"/></symbol>
+<symbol id="i-drag" viewBox="0 0 24 24"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/></symbol>
+<symbol id="i-food" viewBox="0 0 24 24"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M16 3c-2 2-2 8 0 9v9"/></symbol>
+<symbol id="i-cart" viewBox="0 0 24 24"><path d="M3 4h3l2 11h10l2-8H7"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></symbol>
+<symbol id="i-bus" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="14" rx="2"/><path d="M5 11h14M8 20v-3M16 20v-3"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/></symbol>
+<symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12l9-9h8v8l-9 9z"/></symbol>
+<symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h13l-3 4 3 4H5"/></symbol>
+<symbol id="i-repeat" viewBox="0 0 24 24"><path d="M4 9a6 6 0 0 1 6-5h8M18 4l-3-3M18 4l-3 3M20 15a6 6 0 0 1-6 5H6M6 20l3-3M6 20l3 3"/></symbol>
+<symbol id="i-cog" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18M7 15l4-5 3 3 5-7"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4"/></symbol>
+<symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a5 5 0 0 1-1-9.9A6 6 0 0 1 18 9a4.5 4.5 0 0 1 0 9z"/></symbol>
+<symbol id="i-fp" viewBox="0 0 24 24"><path d="M6 11a6 6 0 0 1 12 0v3M9 20c0-3 1-4 1-7a2 2 0 0 1 4 0c0 4-1 6-1 8M6 15c0 2 0 4-1 5M18 17c0 1 0 2-1 3"/></symbol>
+</defs>
+</svg>
+
+<div class="top">
+  <strong>Pursio wireframes</strong>
+  <nav aria-label="Flows">
+    <a href="#nav">Navigation</a><a href="#onb">Onboarding</a><a href="#home">Home</a><a href="#add">Quick-add</a><a href="#txn">Transactions</a><a href="#plan">Plan</a><a href="#bills">Bills</a><a href="#split">Splits</a><a href="#more">More</a><a href="#set">Settings</a><a href="#states">States</a><a href="#review">Review items</a>
+  </nav>
+  <label><input type="checkbox" id="tg" checked> Show notes and PRD IDs</label>
+</div>
+
+<div class="wrap" id="app">
+<header class="intro">
+  <h1>Pursio: low-fidelity wireframes</h1>
+  <p>Structure only. Grayscale, placeholder charts, no brand identity. Colour, type, icon and motion come after you approve the structure. Layouts follow Material 3 on Android: a navigation bar with four destinations, one FAB for adding, bottom sheets for quick actions, and system Back everywhere.</p>
+  <p>Sample figures use dollars. The app uses the user’s own currency, number format and language. Every frame lists the PRD requirement IDs it covers, and numbered pins tie to notes underneath.</p>
+  <div class="legend">
+    <span><i class="pin">1</i> Note pin</span>
+    <span><code style="font:12px ui-monospace,Consolas,monospace;background:#fff;border:1px solid #b9b9b6;border-radius:4px;padding:3px 5px">F-BUD-2</code> PRD requirement</span>
+    <span><span class="tag ai">AI</span> AI-originated value</span>
+    <span><span class="tag">SMS</span> Capture source</span>
+    <span><span class="ph" style="padding:2px 14px;border-radius:6px">chart</span> Placeholder</span>
+  </div>
+</header>
+<div id="out"></div>
+</div>
+
+<script>
+const ic=(n,c='')=>`<svg class="ic ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const P=(n,c='s')=>`<i class="pin ${c}" aria-hidden="true">${n}</i>`;
+const sb=(x='')=>`<div class="sb"><span>9:41</span><span class="sbr">${x}${ic('wifi')}${ic('batt')}</span></div>`;
+const ab=(t,o={})=>`<div class="ab">${o.back===false?'':`<span class="ib">${ic('back')}</span>`}<h3>${t}</h3><span class="acts">${o.act||''}</span></div>`;
+const ib=n=>`<span class="ib">${ic(n)}</span>`;
+const nav=a=>`<nav class="nb" aria-label="Bottom navigation">${[['home','Home'],['plan','Plan'],['bills','Bills'],['more','More']].map(([i,l])=>`<span class="${a===i?'on':''}"><b class="pill">${ic(i)}</b>${l}</span>`).join('')}</nav>`;
+const fab=(l='Add')=>`<span class="fab">${ic('plus')}<em>${l}</em></span>`;
+const ph=(h,l,x='')=>`<div class="ph" style="height:${h}px;${x}">${l}</div>`;
+const chip=(l,on,i)=>`<span class="chip ${on?'on':''}">${i?ic(i):''}${l}</span>`;
+const chips=a=>`<div class="chips pad">${a}</div>`;
+const btn=(l,k='f',x='')=>`<span class="btn ${k} ${x}">${l}</span>`;
+const fld=(l,v)=>`<div class="field"><small>${l}</small><b>${v}</b></div>`;
+const seg=(a,i)=>`<div class="seg">${a.map((x,j)=>`<span class="${j===i?'on':''}">${x}</span>`).join('')}</div>`;
+const li=(i,t,s,r,x='')=>`<div class="li ${x}"><span class="av">${ic(i)}</span><span class="grow"><b>${t}</b><small>${s}</small></span>${r?`<span class="r num">${r}</span>`:''}</div>`;
+const sw=o=>`<span class="sw ${o?'on':''}"></span>`;
+const rad=o=>`<span class="rad ${o?'on':''}"></span>`;
+const cb=o=>`<span class="cb ${o?'on':''}">${o?ic('check'):''}</span>`;
+const bar=p=>`<div class="bar"><i style="width:${p}%"></i></div>`;
+const tg=(t,i)=>`<span class="tag ${t==='AI'?'ai':''}">${i?ic(i):''}${t}</span>`;
+const trow=(t,s,r)=>`<div class="li"><span class="grow"><b>${t}</b><small>${s}</small></span>${r}</div>`;
+const lab=t=>`<div class="lbl">${t.toUpperCase()}</div>`;
+const key=()=>`<div class="keys"><span>1</span><span>2</span><span>3</span><span class="a">${ic('undo','s')}</span><span>4</span><span>5</span><span>6</span><span class="a">+ −</span><span>7</span><span>8</span><span>9</span><span class="a">${ic('bills')}</span><span>.</span><span>0</span><span>000</span><span class="a">${ic('check')}</span></div>`;
+const scr=(body,o={})=>`<div class="phone"><div class="scr ${o.cls||''}">${sb(o.sbx||'')}<div class="ct">${body}</div>${o.nav?nav(o.nav):''}${o.fab?fab(o.fab===true?'Add':o.fab):''}${o.over||''}</div></div>`;
+
+const FR=(f)=>`<figure class="fr" aria-label="${f.t}"><div class="rel">${scr(f.b,f.o||{})}</div><figcaption><h4>${f.t}</h4><div class="ids">${(f.ids||[]).map(x=>`<code>${x}</code>`).join('')}</div><ol class="notes">${(f.n||[]).map((x,i)=>`<li><i class="pin">${i+1}</i><span>${x}</span></li>`).join('')}</ol></figcaption></figure>`;
+const SEC=(id,t,intro,fr)=>`<section class="flow" id="${id}"><h2>${t}</h2><p>${intro}</p><div class="row">${fr.map(FR).join('')}</div></section>`;
+
+const S=[];
+
+/* NAV MAP */
+S.push(`<section class="flow" id="nav"><h2>Navigation map</h2><p>Four destinations in the navigation bar, one FAB for adding, and everything else one level down in More. On tablets the bar becomes a rail. System Back and predictive Back work everywhere, and nothing traps the user.</p>
+<div class="map">
+<div class="n"><h5>Home</h5><ul><li>Safe to spend today</li><li>Month pace</li><li>Recent activity</li><li>Needs-review banner</li><li>Setup checklist</li></ul></div>
+<div class="n"><h5>Plan</h5><ul><li>Budgets and limits</li><li>Goals</li><li>AI proposal</li><li>Daily limit history</li></ul></div>
+<div class="n"><h5>Bills</h5><ul><li>Upcoming, by cadence</li><li>Calendar</li><li>Recurring income</li></ul></div>
+<div class="n"><h5>More</h5><ul><li>Transactions, Review inbox</li><li>Accounts, Groups, Debts</li><li>Reports, Net worth</li><li>Assistant</li><li>Import and export</li><li>Settings</li></ul></div>
+<div class="fabn"><b>FAB: Add.</b> Opens the quick-add bottom sheet from Home, Plan and Bills. It is also reachable from a Quick Settings tile, a home-screen widget and an app shortcut (F-TXN-6). It hides on More and in forms.</div>
+</div></section>`);
+
+/* ONBOARDING */
+const skip=`<span class="skip">Skip</span>`;
+S.push(SEC('onb','Onboarding','Seven steps, and Skip is on every one. Skipping lands on Home with sensible defaults, and each skipped step becomes a checklist item. Nothing is required and no account exists.',[
+{t:'Welcome',ids:['F-ONB-1'],n:['Skip is on every step, top right (not buried). It always leads to Home.','No account, no sign-in. The promise is stated up front.'],
+ b:`<div class="ab">${'<span style="flex:1"></span>'}${skip}${P(1,'s')}</div><div class="pad col" style="flex:1;justify-content:center;gap:14px">${ph(170,'Logo / illustration','border-radius:24px')}<h2 style="font-size:30px;margin:6px 0 0;line-height:1.1;text-wrap:balance">Know what you can spend today.</h2><p class="mut" style="margin:0">Private. Works offline. No account. Free and open source.${P(2,'l')}</p></div><div class="pad col" style="padding-bottom:22px">${btn('Get started','f','w')}${btn('Skip setup','x','w')}</div>`},
+{t:'Country, language and currency',ids:['F-ONB-2','F-ONB-4'],n:['Country sets currency, number and date formats and the matching parser pack.','Currency and language stay editable. A user in one country can hold a foreign-currency account later.'],
+ b:`${ab('Where are you?',{act:skip})}<div class="pad col"><div class="field" style="flex-direction:row;gap:10px;align-items:center">${ic('search','s')}<b class="mut">Search country</b></div></div>${lab('Suggested')}<div>${li('flag','Country A','Currency A · Language A',rad(1))}${li('flag','Country B','Currency B · Language B',rad(0))}${li('flag','Country C','Currency C · Language C',rad(0))}${li('flag','Country D','Currency D · Language D',rad(0))}</div><div class="pad col" style="margin-top:8px">${fld('Currency','Auto: Currency A')}${fld('Language','Auto: Language A')}${P(1,'s')}${P(2,'l')}</div><div style="flex:1"></div><div class="pad" style="padding-bottom:20px">${btn('Continue','f','w')}</div>`},
+{t:'Income and period',ids:['F-ONB-2','F-BUD-2','F-BUD-7'],n:['Only income the user confirms counts toward safe-to-spend.','The period start day fits allowance or payday cycles.'],
+ b:`${ab('How does money come in?',{act:skip})}<div class="pad col g12">${seg(['Fixed','Irregular','None'],0)}${fld('Typical amount per period','$ 600')}${fld('How often','Monthly')}${fld('Period starts on','Day 1 of the month')}${P(2,'s')}<div class="banner">${ic('info','s')}<span>We only count income you confirm. Irregular money is never assumed.${P(1,'l')}</span></div></div><div style="flex:1"></div><div class="pad" style="padding-bottom:20px">${btn('Continue','f','w')}</div>`},
+{t:'First account',ids:['F-ONB-2','F-ACC-1'],n:['Marking an account as a spending account includes it in the safe-to-spend pool.'],
+ b:`${ab('Add your first account',{act:skip})}<div class="pad col g12">${chips(chip('Cash',1,'cash')+chip('Bank',0,'bank')+chip('Wallet',0,'wallet')).replace('class="chips pad"','class="chips"')}${fld('Name','Pocket cash')}${fld('Current balance','$ 140.00')}<div class="flex sp"><span class="grow"><b>Spending account</b><br><small class="t-s">Counts toward safe-to-spend</small></span>${sw(1)}${P(1,'s')}</div></div><div style="flex:1"></div><div class="pad col" style="padding-bottom:20px">${btn('Add account','f','w')}${btn('Add later','x','w')}</div>`},
+{t:'Auto-capture',ids:['F-CAP-1','F-CAP-2','F-CAP-11'],n:['Notification access is the recommended default. SMS and email are optional and secondary.','On a sideloaded or F-Droid install, Android may block the permission. A guide appears here (see Permission blocked in States).','The plain-language privacy line says where the messages go: nowhere.'],
+ b:`${ab('Log transactions automatically',{act:skip})}<div class="pad col g12"><p class="mut" style="margin:0">Pursio can read bank alerts so you don’t type them. Only apps you pick are read.</p><div class="card flex">${ic('bell')}<span class="grow"><b>Notifications</b> <span class="tag">Recommended</span><br><small class="t-s">Reads alerts from apps you choose</small></span>${sw(1)}${P(1,'s')}</div><div class="card flex">${ic('sms')}<span class="grow"><b>SMS</b> <span class="tag">Optional</span><br><small class="t-s">Only from senders you approve</small></span>${sw(0)}</div><div class="card flex">${ic('mail')}<span class="grow"><b>Email (IMAP)</b> <span class="tag">Optional</span><br><small class="t-s">Needs a mail app password</small></span>${sw(0)}</div><div class="banner">${ic('lock','s')}<span>Messages stay on this phone. OTPs are ignored.${P(3,'l')}</span></div></div><div style="flex:1"></div><div class="pad col" style="padding-bottom:20px">${btn('Allow notification access','f','w')}${P(2,'l')}${btn('Not now','x','w')}</div>`},
+{t:'AI (optional)',ids:['F-AI','F-ONB-2'],n:['"Rules only" is preselected and fully functional.','The local model shows size, RAM need and a device check before any download.'],
+ b:`${ab('Smarter budgets?',{act:skip})}<div class="pad col g12"><p class="mut" style="margin:0">Pursio works fully without AI. AI only proposes plans, and you approve them.</p><div class="card flex">${rad(1)}<span class="grow"><b>Rules only</b><br><small class="t-s">Works on any phone. No network.</small></span>${P(1,'s')}</div><div class="card flex">${rad(0)}<span class="grow"><b>My own API key</b><br><small class="t-s">Redacted data goes to the provider you choose.</small></span></div><div class="card flex">${rad(0)}<span class="grow"><b>On-device model</b><br><small class="t-s">~1.2 GB download · needs 4 GB RAM · fully private</small></span>${P(2,'s')}</div></div><div style="flex:1"></div><div class="pad" style="padding-bottom:20px">${btn('Continue','f','w')}</div>`},
+{t:'App lock',ids:['F-SEC-1','F-ONB-2'],n:['Skipping is allowed. The checklist reminds the user once, then stops.'],
+ b:`${ab('Protect your data',{act:skip})}<div class="pad col g12" style="align-items:center"><p class="mut" style="margin:0;align-self:flex-start">Your data is encrypted on this phone. Add a PIN so only you can open it.</p><div class="dots" style="margin:18px 0 6px"><i class="on"></i><i class="on"></i><i></i><i></i></div>${P(1,'s')}</div><div class="keys" style="grid-template-columns:repeat(3,1fr);margin-top:auto"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span class="a">${ic('fp')}</span><span>0</span><span class="a">${ic('back')}</span></div><div class="pad flex sp" style="padding-bottom:14px"><span>Use fingerprint too</span>${sw(1)}</div>`}
+]));
+
+/* HOME */
+const rec=(i,t,s,a,tag)=>`<div class="li"><span class="av">${ic(i)}</span><span class="grow"><b>${t}</b><small>${s}</small></span><span class="r"><b class="num">${a}</b><br>${tag||''}</span></div>`;
+S.push(SEC('home','Home','Leads with one answer: what can I spend today. Everything else supports it. Four states: normal, over pace, first run, and a locked cold start in States.',[
+{t:'Home: on track',ids:['F-BUD-2','F-BUD-5','F-CAP-5','F-TXN-1'],n:['The headline is a sentence plus a number, not a decorative metric. It is the overall daily limit.','Status uses an icon and the words "On track", never colour alone.','The pace chart shows spent versus the ideal line. A table view toggle is required for accessibility.','Needs-review banner appears only when the inbox has items.'],
+ o:{nav:'home',fab:true},
+ b:`${ab('Pursio',{back:false,act:ib('bell')+ib('user')})}<div class="pad col g12"><div><span class="t-s">You can spend today</span><div class="t-xl">$18.40</div><div class="flex g4"><span class="tag">${ic('check')}On track</span><span class="t-s">Day 12 of 30 · $312 left this month</span>${P(1,'s')}</div></div><div class="rel">${ph(110,'Pace chart: spent vs ideal line')}<div class="t-s" style="margin-top:4px">${P(3,'')} View as table</div></div><div class="banner">${ic('warn','s')}<span class="grow">3 messages need review</span>${ic('chev','s')}${P(4,'l')}</div></div>${lab('Recent')}${rec('food','Corner Cafe','Food · Today','−$6.20',tg('Notif','bell'))}${rec('bus','Metro','Transport · Today','−$2.50',tg('AI','spark'))}${rec('cart','Market','Groceries · Yesterday','−$24.10',tg('Manual'))}`},
+{t:'Home: over pace',ids:['F-BUD-4','F-BUD-5'],n:['The state is honest and calm: no alarm wall, just a status, the reason and a way to see why.','"Why?" opens the daily limit detail with the change history.'],
+ o:{nav:'home',fab:true},
+ b:`${ab('Pursio',{back:false,act:ib('bell')+ib('user')})}<div class="pad col g12"><div><span class="t-s">You can spend today</span><div class="t-xl">$12.10</div><div class="flex g4"><span class="tag">${ic('warn')}Over pace</span><span class="t-s">$68 left · 9 days to go</span></div></div>${ph(110,'Pace chart: line above ideal')}<div class="card f col g4">${P(1,'s')}<b>Limit lowered from $14.00</b><span class="t-s">Dining ran $20 over this week, so the next 9 days are $1.90 lower each.</span><span class="t-m" style="font-size:14px">Why? ${ic('chev','s')}</span>${P(2,'s')}</div><div class="flex sp"><span class="t-s">Auto-adjust is on</span>${sw(1)}</div></div>`},
+{t:'Home: first run, no data',ids:['F-ONB-3','F-BUD-2'],n:['An empty Home tells the user what to do next instead of showing zeros.','The checklist collects every skipped onboarding step. It is dismissible.'],
+ o:{nav:'home',fab:true},
+ b:`${ab('Pursio',{back:false,act:ib('bell')})}<div class="pad col g12"><div class="card f col g4"><b>Add income to see what you can spend today</b><span class="t-s">Safe-to-spend needs your confirmed income and bills.</span>${btn('Add income','t','sm')}${P(1,'s')}</div><div class="card col"><div class="flex sp"><b>Finish setup</b><span class="t-s">2 of 5</span></div>${bar(40)}${trow('Income','Done',ic('check','s'))}${trow('First account','Done',ic('check','s'))}${trow('Allow notification access','Auto-log transactions',ic('chev','s'))}${trow('Add a bill or two','So we can plan around them',ic('chev','s'))}${trow('Set a savings goal','Optional',ic('chev','s'))}${P(2,'s')}</div><div class="t-s r">Dismiss checklist</div></div>`}
+]));
+
+/* QUICK ADD */
+const catc=(i,l,on)=>`<span class="chip ${on?'on':''}">${ic(i)}${l}</span>`;
+const dimHome=`<div class="scrim"></div>`;
+S.push(SEC('add','Quick-add','The core loop. The target is under 5 seconds: amount, category, done. It opens as a bottom sheet from the FAB, tile or widget, and defaults to today and the last-used account.',[
+{t:'Quick-add: expense',ids:['F-TXN-1','F-TXN-4','F-TXN-6'],n:['Type is a segmented control: Expense, Income, Transfer. Expense is the default.','Category chips show the most-used first. "More" opens the full list.','The calculator keys (+ and −) let the user total a receipt.','Account and date are chips, not form fields. Defaults are today and the last-used account.'],
+ o:{nav:'home',over:`${dimHome}<div class="sheet" style="height:610px"><div class="grab"></div><div class="pad col g12">${seg(['Expense','Income','Transfer'],0)}${P(1,'s')}<div class="r t-xl" style="font-size:52px">$0</div>${chips(catc('food','Food')+catc('bus','Transport')+catc('cart','Groceries')+catc('book','Study')+chip('More',0))}${P(2,'s')}<div class="flex"><span class="chip">${ic('wallet')}Pocket cash</span><span class="chip">Today</span><span class="chip">${ic('edit')}Note</span>${P(4,'s')}</div></div><div style="flex:1"></div>${key()}${P(3,'l')}</div>`},b:`${ab('Pursio',{back:false})}<div class="pad dim">${ph(300,'Home behind sheet')}</div>`},
+{t:'Quick-add: filled',ids:['F-TXN-1','F-BUD-2'],n:['A live preview shows the effect on today\'s limit before saving. It makes the cost visible without nagging.','Save returns to the previous screen with a snackbar and Undo.'],
+ o:{nav:'home',over:`${dimHome}<div class="sheet" style="height:610px"><div class="grab"></div><div class="pad col g12">${seg(['Expense','Income','Transfer'],0)}<div class="r t-xl" style="font-size:52px">$12.50</div>${chips(catc('food','Food',1)+catc('bus','Transport')+catc('cart','Groceries')+catc('book','Study')+chip('More',0))}<div class="flex"><span class="chip">${ic('wallet')}Pocket cash</span><span class="chip">Today</span><span class="chip on">Lunch</span></div><div class="banner">${ic('info','s')}<span>After this: <b>$5.90</b> left to spend today${P(1,'l')}</span></div></div><div style="flex:1"></div>${key()}</div>`},b:`${ab('Pursio',{back:false})}<div class="pad dim">${ph(300,'Home behind sheet')}</div>`},
+{t:'Quick-add: transfer',ids:['F-ACC-3','F-TXN-1'],n:['Transfers move money between accounts and are never counted as spending or income.'],
+ o:{nav:'home',over:`${dimHome}<div class="sheet" style="height:560px"><div class="grab"></div><div class="pad col g12">${seg(['Expense','Income','Transfer'],2)}<div class="r t-xl" style="font-size:52px">$50</div><div class="flex">${fld('From','Bank').replace('class="field"','class="field" style="flex:1"')}${ic('chev')}${fld('To','Pocket cash').replace('class="field"','class="field" style="flex:1"')}</div><div class="banner">${ic('info','s')}<span>Transfers aren’t spending. They don’t change your limit.${P(1,'l')}</span></div></div><div style="flex:1"></div>${key()}</div>`},b:`${ab('Pursio',{back:false})}<div class="pad dim">${ph(300,'Home behind sheet')}</div>`}
+]));
+
+/* TRANSACTIONS */
+S.push(SEC('txn','Transactions and review inbox','Everything logged, wherever it came from. Auto-captured items are always labelled with their source and can be edited or undone. Items the parser can’t read wait in the review inbox.',[
+{t:'Transactions',ids:['F-TXN-3','F-CAP-5'],n:['Search and filter chips cover text, date, category, account, amount and source.','Source tags: Manual, Notif, SMS, Email, Import, AI. AI-parsed rows carry the dark AI tag.','Swipe or long-press gives Delete with Undo (soft delete).'],
+ o:{nav:'more'},
+ b:`${ab('Transactions',{act:ib('search')+ib('filter')})}${chips(chip('This month',1)+chip('All accounts')+chip('Category')+chip('Source'))}${P(1,'s')}${lab('Today')}${rec('food','Corner Cafe','Food · Pocket cash','−$6.20',tg('Notif','bell'))}${rec('bus','Metro','Transport · Pocket cash','−$2.50',tg('AI','spark'))}${P(2,'s')}${lab('Yesterday')}${rec('cart','Market','Groceries · Bank','−$24.10',tg('Manual'))}${rec('cash','Allowance','Income · Bank','+$150.00',tg('SMS','sms'))}${lab('Mon, 14 Dec')}${rec('book','Bookshop','Study · Bank','−$31.00',tg('Email','mail'))}`},
+{t:'Transaction detail',ids:['F-TXN-2','F-CAP-5','F-CAP-9'],n:['The source line says how it got here and how sure the app was.','Edit and Undo are always one tap away on AI-parsed items. Undo removes the item and returns the message to the review inbox.','The original message is kept briefly (default 7 days), then deleted. The label shows the time remaining.'],
+ b:`${ab('Metro',{act:ib('edit')+ib('trash')})}<div class="pad col g12"><div class="t-xl">−$2.50</div><div class="card f col g4"><div class="flex">${tg('AI','spark')}<b>Parsed by AI</b></div><span class="t-s">From a notification · 2 min ago · confidence 92%</span><div class="flex">${btn('Edit','t','sm')}${btn('Undo','o','sm')}</div>${P(1,'s')}${P(2,'s')}</div>${fld('Category','Transport')}${fld('Account','Pocket cash')}${fld('Date','Today, 8:12')}<div class="card"><div class="t-s">Original message · deleted in 6 days</div><div style="margin-top:4px">"Card ending •• debited 2.50 at METRO TRANSIT"</div>${P(3,'s')}</div></div>`},
+{t:'Review inbox',ids:['F-CAP-6','F-CAP-4'],n:['Appears only when AI is off, or when AI confidence was low.','Each item shows the app\'s best guess so a correct one is a single tap to confirm.','Learned rules are shown as a count and are manageable in settings.'],
+ o:{nav:'more'},
+ b:`${ab('Needs review',{act:ib('filter')})}<div class="pad t-s">3 messages · rules learned so far: 4${P(3,'s')}</div><div class="pad col g12" style="margin-top:8px"><div class="card col g4"><div class="flex sp"><b>BANKA</b><span class="t-s">8:12</span></div><span class="t-s">"…debited 14.00 at ZETA MART bal …"</span><div class="flex sp"><span class="chip">−$14.00 · Zeta Mart · Groceries</span></div><div class="flex">${btn('Confirm','f','sm')}${btn('Edit','o','sm')}${btn('Ignore','x','sm')}${P(1,'s')}${P(2,'s')}</div></div><div class="card col g4"><div class="flex sp"><b>WALLETX</b><span class="t-s">Yesterday</span></div><span class="t-s">"You paid 40 to R. Khan…"</span><div class="flex"><span class="chip">−$40.00 · R. Khan · ?</span></div><div class="flex">${btn('Confirm','f','sm')}${btn('Edit','o','sm')}${btn('Ignore','x','sm')}</div></div><div class="card f dim">Third item</div></div>`},
+{t:'Review item',ids:['F-CAP-6','F-CAP-8'],n:['Confirming with "Remember this format" saves a local rule for that sender. It is never uploaded.','The original text is shown so the user can verify the parse.'],
+ b:`${ab('Review message',{})}<div class="pad col g12"><div class="card f"><div class="t-s">BANKA · yesterday 8:12</div><div style="margin-top:6px">"…debited 14.00 at ZETA MART bal …"</div></div>${fld('Amount','$ 14.00')}${fld('Direction','Expense')}${fld('Merchant','Zeta Mart')}${fld('Category','Groceries')}${fld('Account','Bank')}<div class="flex">${cb(1)}<span class="grow">Remember this format for BANKA${P(1,'s')}</span></div></div><div style="flex:1"></div><div class="pad col" style="padding-bottom:20px">${btn('Confirm and log','f','w')}${btn('Not a transaction','x','w')}${P(2,'l')}</div>`}
+]));
+
+/* PLAN */
+const cat=(i,t,s,p,st,c)=>`<div class="li"><span class="av">${ic(i)}</span><span class="grow"><b>${t}</b>${bar(p)}</span><span class="r num"><b>${s}</b><br><span class="t-s">${st}</span></span></div>`;
+S.push(SEC('plan','Plan: budgets, limits, goals','The rules engine always produces a plan. AI, when set up, proposes a better one that the user approves first. After that, small daily changes happen automatically and every one explains itself.',[
+{t:'Budgets overview',ids:['F-BUD-1','F-BUD-3','F-BUD-6','F-AI'],n:['Each row shows spent of limit and a status that uses an icon and words ("Near limit", "Over"), never colour alone.','The "Auto-adjusted" badge marks any limit the engine changed. Tapping it shows why.','"Plan with AI" appears only when AI is configured. Otherwise "Improve plan" runs the rules engine.','The segmented control switches between Budgets and Goals.'],
+ o:{nav:'plan',fab:true},
+ b:`${ab('Plan',{back:false,act:ib('cog')})}<div class="pad col g12">${seg(['Budgets','Goals'],0)}${P(4,'s')}<div class="flex sp"><span><span class="t-s">Daily limit</span><div class="t-l">$18.40</div></span><span class="r"><span class="t-s">Month left</span><div class="t-l">$312 of $600</div></span></div></div><div class="pad" style="margin-top:8px"><span class="btn t sm">${ic('spark','s')} Plan with AI ${P(3,'')}</span></div>${cat('food','Food','$118 / $160',74,'Near limit')}${cat('cart','Groceries','$140 / $200',70,'On track')}${cat('bus','Transport','$30 / $60',50,'On track')}${cat('book','Study'+P(1,'s'),'$62 / $60',100,'Over')}<div class="pad flex" style="margin-top:2px"><span class="tag">${ic('repeat')}Auto-adjusted</span><span class="t-s">Food limit changed on 12 Dec</span>${P(2,'s')}</div>`},
+{t:'Daily limit detail',ids:['F-BUD-3','F-BUD-4'],n:['A short history of every automatic change, each with a one-line reason.','The user controls the cap and can switch auto-adjust off.','Changes above the cap don\'t apply silently. They create a proposal.'],
+ b:`${ab('Daily limit')}<div class="pad col g12"><div><span class="t-s">Today’s limit</span><div class="t-xl">$18.40</div></div>${ph(90,'Next 7 days: limit per day')}<div class="flex sp"><span class="grow"><b>Auto-adjust</b><br><small class="t-s">Spread overspend across remaining days</small></span>${sw(1)}</div><div class="flex sp"><span class="grow"><b>Max daily change</b></span><span class="chip">20%</span>${P(2,'s')}</div></div>${lab('Why it changed')}${trow('Tue 15 Dec','Limit $14.00 → $12.10. Dining ran $20 over this week.',ic('chev','s'))}${trow('Fri 11 Dec','Limit $15.20 → $14.00. Bookshop $31 above plan.',ic('chev','s'))}${trow('Mon 7 Dec','Limit $15.20. New month plan accepted.',ic('chev','s'))}${P(1,'s')}`},
+{t:'AI budget proposal',ids:['F-AI','F-BUD-4','F-CAP-10'],n:['The proposal is clearly labelled as AI-made. Nothing applies until the user accepts.','The check line shows the rules engine validated the plan (fits income, goal minimums met, totals add up). A failed check hides Accept and shows the rules plan instead.','Every figure is editable before accepting.','Accepting this first plan enables bounded auto-maintenance. Larger changes always return here.'],
+ b:`${ab('Proposed plan',{act:tg('AI','spark')})}<div class="pad col g12"><div class="card f flex sp"><span><span class="t-s">Income</span><div class="t-m">$600</div></span><span><span class="t-s">Bills</span><div class="t-m">$180</div></span><span><span class="t-s">Goals</span><div class="t-m">$70</div></span><span><span class="t-s">To spend</span><div class="t-m">$350</div></span></div><div class="banner">${ic('check','s')}<span>Checked by Pursio: fits income · goals funded · totals match${P(2,'l')}</span></div></div>${lab('Category limits')}${trow('Food','Was $160',`<span class="chip">$150 −</span>`)}${trow('Groceries','Was $200',`<span class="chip">$140 −</span>`)}${trow('Transport','Was $60',`<span class="chip">$40 −</span>`)}${P(3,'s')}<div class="pad t-s" style="margin-top:6px">AI-generated. Review before accepting.${P(1,'s')}</div><div style="flex:1"></div><div class="pad col" style="padding-bottom:18px">${btn('Accept plan','f','w')}<div class="flex">${btn('Edit','o','w')}${btn('Reject','x','w')}${P(4,'l')}</div></div>`},
+{t:'Goals',ids:['F-GOAL-1','F-GOAL-3'],n:['Multiple goals are first class. Each card shows saved vs target, the deadline and an on-track label.','An empty Goals screen offers a clear first goal (see States).'],
+ o:{nav:'plan',fab:'Goal'},
+ b:`${ab('Plan',{back:false,act:ib('cog')})}<div class="pad">${seg(['Budgets','Goals'],1)}</div><div class="pad col g12" style="margin-top:12px"><div class="card flex"><span class="ring">45%</span><span class="grow"><b>Laptop</b><br><span class="t-s">$270 of $600 · by 30 Jun</span><br><span class="tag">${ic('check')}On track</span></span>${P(1,'s')}</div><div class="card flex"><span class="ring">20%</span><span class="grow"><b>Trip with friends</b><br><span class="t-s">$80 of $400 · by 1 Sep</span><br><span class="tag">${ic('warn')}Behind by $25</span></span></div><div class="card flex"><span class="ring">80%</span><span class="grow"><b>Emergency fund</b><br><span class="t-s">$160 of $200 · no deadline</span></span></div></div>`},
+{t:'Goal detail',ids:['F-GOAL-2','F-GOAL-3','F-GOAL-4'],n:['The monthly allocation reduces safe-to-spend, so saving is planned, not leftover.','The projected date updates as contributions change.'],
+ b:`${ab('Laptop',{act:ib('edit')})}<div class="pad col g12" style="align-items:center"><div class="ring" style="width:120px;height:120px;border-width:12px;font-size:20px">45%</div><div class="t-l">$270 <span class="t-s">of $600</span></div></div><div class="pad col g12" style="margin-top:12px"><div class="card flex sp"><span><span class="t-s">Monthly</span><div class="t-m">$55</div></span><span><span class="t-s">Projected</span><div class="t-m">22 Jun</div></span><span><span class="t-s">Deadline</span><div class="t-m">30 Jun</div></span></div><div class="banner">${ic('info','s')}<span>$55 a month is set aside, so your daily limit is $1.80 lower.${P(1,'l')}</span></div>${btn('Add money','t','w')}</div>${lab('Contributions')}${trow('1 Dec','Auto allocation','+$55')}${trow('15 Nov','Manual','+$40')}`},
+{t:'Goal plan (multiple goals)',ids:['F-GOAL-5','F-AI'],n:['One view for splitting monthly savings across goals by priority and deadline.','"Suggest" uses AI when set up, else the rules engine. Both show the effect on safe-to-spend.'],
+ b:`${ab('Savings plan',{act:tg('AI','spark')})}<div class="pad col g12"><div class="card f"><div class="t-s">Monthly savings</div><div class="t-l">$130</div>${ph(26,'Stacked bar: Laptop 55 · Trip 45 · Emergency 30','margin-top:8px')}</div></div>${lab('Priority')}${li('drag','Laptop','Due 30 Jun','$55')}${li('drag','Trip with friends','Due 1 Sep','$45')}${li('drag','Emergency fund','No deadline','$30')}${P(1,'s')}<div class="pad col g12" style="margin-top:10px"><div class="banner">${ic('info','s')}<span>Daily limit becomes <b>$14.10</b> (from $18.40).${P(2,'l')}</span></div></div><div style="flex:1"></div><div class="pad col" style="padding-bottom:18px">${btn('Suggest allocation','t','w')}${btn('Save plan','f','w')}</div>`}
+]));
+
+/* BILLS */
+S.push(SEC('bills','Bills and recurring','Everything that repeats, so it can be planned around. Bills reduce safe-to-spend before they are due, not after.',[
+{t:'Bills list',ids:['F-BILL-1','F-BILL-2','F-BILL-3'],n:['Grouped by cadence, with a clear "due in N days" label. Inactive items are muted at the bottom.','"Due this month" is the amount already held back from safe-to-spend.','Mark paid creates the transaction in one tap.'],
+ o:{nav:'bills',fab:'Bill'},
+ b:`${ab('Bills',{back:false,act:ib('bell')})}<div class="pad col g12">${seg(['List','Calendar'],0)}<div class="card f flex sp"><span><span class="t-s">Due this month</span><div class="t-l">$184</div></span><span class="tag">${ic('lock')}Held back</span>${P(2,'s')}</div></div>${lab('Monthly')}${li('home','Rent','Due in 3 days','$120')}${P(1,'s')}${li('wallet','Phone plan','Due in 11 days','$14')}${li('repeat','Streaming','Due in 20 days','$10')}${lab('Weekly')}${li('bus','Transit pass','Due Mon','$12')}${lab('Inactive')}${li('repeat','Old gym','Cancelled','$20','dim')}`},
+{t:'Bills calendar',ids:['F-BILL-2'],n:['Dots mark days with something due. Selecting a day lists what is due.'],
+ o:{nav:'bills',fab:'Bill'},
+ b:`${ab('Bills',{back:false,act:ib('bell')})}<div class="pad col g12">${seg(['List','Calendar'],1)}<div class="flex sp"><b>December</b><span class="flex">${ic('back','s')}${ic('chev','s')}</span></div><div class="cal"><span class="h">M</span><span class="h">T</span><span class="h">W</span><span class="h">T</span><span class="h">F</span><span class="h">S</span><span class="h">S</span><span>7</span><span>8</span><span class="d">9</span><span>10</span><span>11</span><span>12</span><span>13</span><span>14</span><span class="d">15</span><span class="sel d">16</span><span>17</span><span>18</span><span>19</span><span>20</span><span>21</span><span>22</span><span>23</span><span class="d">24</span><span>25</span><span>26</span><span>27</span></div></div>${lab('Wed 16 Dec')}${li('home','Rent','Monthly','$120')}`},
+{t:'Add recurring item',ids:['F-BILL-1','F-BILL-3'],n:['Handles recurring income too (allowance, pay).','The app suggests recurring patterns it spots in history, but never creates them silently.'],
+ b:`${ab('New bill')}<div class="pad col g12">${seg(['Expense','Income'],0)}${fld('Name','Rent')}${fld('Amount','$ 120')}${fld('Category','Housing')}${fld('Repeats','Every month')}${fld('Next due','1 Jan')}${fld('Remind me','2 days before')}${P(1,'s')}</div><div style="flex:1"></div><div class="pad" style="padding-bottom:20px">${btn('Save','f','w')}</div>`}
+]));
+
+/* SPLITS */
+S.push(SEC('split','Split expenses and groups','The group ledger lives on one phone and the summary is shared. Members don’t need the app. Members who do have it can merge ledgers in person with a QR code. Only your own share counts as your spending.',[
+{t:'Groups',ids:['F-SPLIT-1','F-SPLIT-3'],n:['The balance line summarises what you owe or are owed across a group.'],
+ o:{nav:'more',fab:'Group'},
+ b:`${ab('Groups',{act:ib('search')})}${li('users','Flat 4B','4 members · updated today','<b>You are owed $42</b>')}${li('users','Weekend trip','5 members','<b>You owe $18</b>')}${li('users','Study group','3 members','Settled')}`},
+{t:'Group detail',ids:['F-SPLIT-3','F-SPLIT-4','F-SPLIT-7'],n:['"Simplify debts" reduces the number of payments to settle.','Settle up records a payment between members and moves the balance. It doesn\'t touch category totals.'],
+ b:`${ab('Flat 4B',{act:ib('share')+ib('more')})}<div class="pad col g12"><div class="card f col g4"><div class="t-s">Balances</div>${trow('Sam','owes you','<b>$28</b>')}${trow('Priya','owes you','<b>$14</b>')}${trow('Lee','is settled','—')}<div class="flex sp" style="padding-top:6px"><span>Simplify debts</span>${sw(1)}${P(1,'s')}</div></div><div class="flex">${btn('Add expense','f','w')}${btn('Settle up','o','w')}${P(2,'s')}</div></div>${lab('Activity')}${li('cart','Groceries · you paid','Today','$60')}${li('bank','Sam paid you','Yesterday','+$20')}`},
+{t:'Add split expense',ids:['F-SPLIT-2','F-SPLIT-7'],n:['Equal, Exact, Percent and Shares. Itemised splits open a second screen.','The line below shows what counts as your own spending. The rest is recorded as money owed to you.'],
+ b:`${ab('Split expense')}<div class="pad col g12"><div class="t-xl" style="font-size:40px">$60.00</div>${fld('Paid by','You')}${seg(['Equal','Exact','Percent','Shares'],0)}${P(1,'s')}</div>${li('user','You','',`<b>$15.00</b>`)}${li('user','Sam','',`<b>$15.00</b>`)}${li('user','Priya','',`<b>$15.00</b>`)}${li('user','Lee','',`<b>$15.00</b>`)}<div class="pad" style="margin-top:8px"><div class="banner">${ic('info','s')}<span>Your spending: <b>$15.00</b>. Owed to you: <b>$45.00</b>.${P(2,'l')}</span></div></div><div style="flex:1"></div><div class="pad" style="padding-bottom:18px">${btn('Save','f','w')}</div>`},
+{t:'Share and merge',ids:['F-SPLIT-5','F-SPLIT-6'],n:['Share a summary as text or an image. No account needed to read it.','QR merge is for members who have Pursio: scan to exchange ledger changes in person.','Conflicts are never overwritten silently: they are listed for review after the merge.'],
+ b:`${ab('Share Flat 4B')}<div class="pad col g12"><div class="flex">${btn('Text summary','t','w')}${btn('Image','t','w')}</div>${P(1,'s')}<div class="card f"><b>Merge ledgers</b>${seg(['Show my QR','Scan theirs'],0)}${ph(150,'QR code','margin-top:10px')}<div class="t-s" style="margin-top:8px">Both phones scan each other. Everything stays on the two devices.</div>${P(2,'s')}</div><div class="banner">${ic('warn','s')}<span>1 conflict after last merge: "Groceries" edited by two people. Review.${P(3,'l')}</span></div></div>`}
+]));
+
+/* MORE */
+S.push(SEC('more','More: accounts, debts, reports, assistant','The long tail, one level down. Each is a full screen reached from the More list.',[
+{t:'More menu',ids:['F-REP-1','F-IO-1','F-SYNC-1'],n:['The Review inbox row shows a count badge when items wait.','Settings is last so daily features stay near the top.'],
+ o:{nav:'more'},
+ b:`${ab('More',{back:false})}${li('file','Transactions','Search and filter all','')}${li('mail','Review inbox','3 waiting',tg('3'))}${P(1,'s')}${li('wallet','Accounts','4 accounts','')}${li('users','Groups','3 groups','')}${li('user','Debts and loans','You owe $0 · owed $90','')}${li('chart','Reports','Spending, trends','')}${li('chart','Net worth','Over time','')}${li('spark','Assistant','Ask about your spending','')}${li('file','Import and export','CSV','')}${li('cog','Settings','','')}${P(2,'s')}`},
+{t:'Accounts',ids:['F-ACC-1','F-ACC-2','F-ACC-4','F-BUD-2'],n:['The star marks spending accounts, which form the safe-to-spend pool.','Foreign-currency accounts show the user-entered rate and its age.'],
+ o:{nav:'more',fab:'Account'},
+ b:`${ab('Accounts')}<div class="pad"><div class="card f"><div class="t-s">Total in USD</div><div class="t-l">$1,240.00</div></div></div>${li('cash','Pocket cash','Cash',`<b>$140</b> ${ic('check','s')}`)}${P(1,'s')}${li('bank','Bank','Checking',`<b>$900</b> ${ic('check','s')}`)}${li('wallet','Wallet app','E-wallet','<b>$40</b>')}${li('bank','Savings','Not in spending pool','<b>$160</b>')}${li('card','Euro card','EUR · rate set 2 Dec','<b>€50</b>')}${P(2,'s')}`},
+{t:'Debts and loans',ids:['F-DEBT-1','F-DEBT-2','F-DEBT-3'],n:['Money lent and borrowed, separate from group balances.','Part payments are tracked, and a settled state closes the item.'],
+ o:{nav:'more',fab:'Debt'},
+ b:`${ab('Debts and loans')}<div class="pad">${seg(['Owed to me','I owe'],0)}</div>${li('user','Alex','Lent 5 Nov · due 5 Jan','<b>$60</b>')}${li('user','Sam','Lent 20 Nov · part paid','<b>$30</b><br><span class="t-s">of $50</span>')}${P(1,'s')}`},
+{t:'Reports',ids:['F-REP-1','F-REP-3','F-REP-4'],n:['Every chart has a table view and a one-line text summary (an accessibility requirement).','Export a report as PDF or image.'],
+ o:{nav:'more'},
+ b:`${ab('Reports',{act:ib('share')})}${chips(chip('Month',1)+chip('3 months')+chip('Year')+chip('Custom'))}<div class="pad col g12" style="margin-top:10px"><div class="seg" style="width:60%">${['Chart','Table'].map((x,i)=>`<span class="${i?'':'on'}">${x}</span>`).join('')}</div>${P(1,'s')}${ph(130,'Donut: spending by category')}<p class="t-s" style="margin:0">Food is the biggest category at 31%. Total spent $288.</p></div>${trow('Food','31%','<b>$89</b>')}${trow('Groceries','28%','<b>$81</b>')}${trow('Transport','12%','<b>$35</b>')}`},
+{t:'Net worth',ids:['F-REP-2'],n:['Accounts and debts roll up here, and group balances do not.'],
+ o:{nav:'more'},
+ b:`${ab('Net worth')}<div class="pad col g12"><div><div class="t-xl" style="font-size:36px">$1,330</div><div class="t-s">Up $120 since last month</div></div>${ph(130,'Line chart over time')}</div>${lab('Breakdown')}${trow('Accounts','4 accounts','<b>$1,240</b>')}${trow('Owed to me','2 people','<b>$90</b>')}${trow('I owe','None','<b>$0</b>')}`},
+{t:'Assistant',ids:['F-AI'],n:['Shown only when AI is set up. Suggested prompts keep it useful without typing.','Every answer is labelled AI and uses only data on this device (or the redacted figures sent to the user\'s provider, as the ledger shows).','The footer states the AI can be wrong.'],
+ o:{nav:'more'},
+ b:`${ab('Assistant',{act:tg('AI','spark')})}<div class="pad col g12" style="flex:1;justify-content:flex-end"><div class="card f" style="align-self:flex-end;max-width:80%">Why was last week so expensive?</div><div class="card col g4" style="max-width:88%">Dining was $62 over your usual, mostly on Friday and Saturday. Cutting two meals out would cover next week’s Laptop goal. ${tg('AI','spark')}${P(2,'s')}</div><div class="chips" style="flex-wrap:wrap">${chip('Am I on track?')}${chip('Cut spending after weekends')}${chip('Move money to goals?')}${P(1,'s')}</div><div class="field flex" style="flex-direction:row;justify-content:space-between"><b class="mut">Ask about your money</b>${ic('chev','s')}</div><div class="t-s">AI can make mistakes. Check important numbers.${P(3,'s')}</div></div>`}
+]));
+
+/* SETTINGS */
+const set=(i,t,s,r='')=>li(i,t,s,r||ic('chev','s'));
+S.push(SEC('set','Settings and privacy','Every network-touching feature lives behind an explicit toggle here, and the Privacy ledger shows exactly what has left the device.',[
+{t:'Settings',ids:['F-SEC-1','F-SYNC-1','F-SEC-6'],n:['Grouped by what the user is trying to control.','Privacy ledger is a first-level item, not buried.'],
+ o:{nav:'more'},
+ b:`${ab('Settings')}${set('lock','Security','Lock, encryption')}${set('bell','Auto-capture','Apps, senders, parser pack')}${set('spark','AI','Provider, local model')}${set('cloud','Sync and backup','Folder or WebDAV')}${set('eye','Privacy ledger','Nothing has left this device')}${P(1,'s')}${set('tag','Categories and tags','')}${set('cog','Preferences','Theme, currency, period')}${set('info','About','GPLv3 · Donate')}`},
+{t:'Security',ids:['F-SEC-1','F-SEC-2','F-SEC-3'],n:['Auto-lock timeout and screenshot blocking are the two knobs most people want.','Encryption is always on and not a setting. The screen explains it plainly.'],
+ b:`${ab('Security')}${li('lock','App lock','PIN',sw(1))}${li('fp','Biometrics','Fingerprint',sw(1))}${li('lock','Auto-lock after','1 minute',ic('chev','s'))}${li('eye','Block screenshots','On sensitive screens',sw(1))}${li('lock','Change PIN','',ic('chev','s'))}<div class="pad" style="margin-top:12px"><div class="banner">${ic('lock','s')}<span>Your data is always encrypted on this phone.${P(1,'l')}</span></div></div>`},
+{t:'Auto-capture settings',ids:['F-CAP-1','F-CAP-2','F-CAP-3','F-CAP-9'],n:['Allow-lists make the scope explicit: only ticked apps and approved senders are read.','The parser pack follows the chosen country. Learned rules are listed and deletable.','Retention controls how long original messages are kept.'],
+ b:`${ab('Auto-capture')}${li('bell','Notifications','Listening to 3 apps',sw(1))}${li('sms','SMS','Off',sw(0))}${li('mail','Email (IMAP)','Off',sw(0))}${lab('Allowed apps')}${li('bank','BankA app','',cb(1))}${P(1,'s')}${li('wallet','WalletX','',cb(1))}${li('mail','Mail app','',cb(0))}${lab('Rules and packs')}${li('file','Parser pack','Country A, v1.2',ic('chev','s'))}${li('repeat','Learned rules','4 rules',ic('chev','s'))}${P(2,'s')}${li('trash','Keep original messages','7 days',ic('chev','s'))}${P(3,'s')}`},
+{t:'AI settings',ids:['F-AI','F-CAP-10'],n:['The key is stored in the encrypted keystore and masked.','"Preview what is sent" shows the exact redacted payload before any cloud call.','The local model shows size, RAM, ABI and licence, and a device check, before download.'],
+ b:`${ab('AI')}<div class="pad col g12">${seg(['Off','My API key','On device'],1)}${fld('Provider URL','https://api.example.com/v1')}${fld('API key','••••••••••••')}<span class="btn o sm">${ic('eye','s')} Preview what is sent</span>${P(2,'s')}</div>${lab('Local model')}<div class="pad"><div class="card col g4"><b>Small instruct model</b><span class="t-s">1.2 GB · needs 4 GB RAM · arm64 · licence shown</span><div class="flex"><span class="tag">${ic('check')}Device OK</span></div>${btn('Download','t','sm')}${P(3,'s')}</div></div><div class="pad" style="margin-top:10px"><div class="flex sp"><span class="grow"><b>Parse unreadable alerts with AI</b></span>${sw(1)}${P(1,'s')}</div></div>`},
+{t:'Sync and backup',ids:['F-SYNC-1','F-SYNC-2','F-SYNC-3'],n:['No Pursio server: the user picks the folder or WebDAV target.','A passphrase encrypts everything. The screen warns that a lost passphrase can\'t be recovered.'],
+ b:`${ab('Sync and backup')}<div class="pad col g12"><div class="card f col g4"><b>Back up now</b><span class="t-s">Last backup: never</span>${btn('Create encrypted backup','t','sm')}</div>${P(1,'s')}</div>${lab('Sync (optional)')}${li('cloud','Sync target','Not set up',ic('chev','s'))}${li('lock','Passphrase','Required for sync and backup',ic('chev','s'))}<div class="pad" style="margin-top:12px"><div class="banner">${ic('warn','s')}<span>If you forget the passphrase, nobody can recover your data.${P(2,'l')}</span></div></div>`},
+{t:'Privacy ledger',ids:['F-SEC-5','F-SEC-6'],n:['The default state is a plain "nothing has left your device".','Each entry shows what, when, where and the exact payload (tap to expand).'],
+ b:`${ab('Privacy ledger')}<div class="pad col g12"><div class="card f flex">${ic('check')}<span><b>Nothing has left this device</b><br><span class="t-s">since you installed Pursio</span></span>${P(1,'s')}</div></div>${lab('When you turn features on, entries appear here')}${trow('Today 8:12','AI parse · api.example.com',ic('chev','s'))}${trow('Yesterday','Sync · WebDAV folder',ic('chev','s'))}<div class="pad t-s" style="margin-top:8px">Examples shown after features are enabled.${P(2,'s')}</div>`}
+]));
+
+/* STATES */
+S.push(SEC('states','States and fallbacks','The moments between happy paths: nothing yet, no network, locked, permission blocked, AI unavailable. These are part of the product.',[
+{t:'Empty transactions',ids:['F-TXN-1'],n:['An empty screen carries the next action.'],
+ o:{nav:'more'},
+ b:`${ab('Transactions',{act:ib('search')})}<div class="pad col" style="flex:1;justify-content:center;align-items:center;text-align:center;gap:12px">${ph(110,'Illustration','width:150px;border-radius:50%')}<b class="t-m">Nothing logged yet</b><span class="mut">Add one by hand or turn on auto-capture.</span>${btn('Add a transaction','f')}${btn('Set up auto-capture','x')}${P(1,'s')}</div>`},
+{t:'Offline',ids:['F-SEC-5'],n:['Almost nothing changes offline. The only visible effect is on features that need the network (own-key AI, sync).','No scary banner on the core screens.'],
+ o:{nav:'plan',fab:true},
+ b:`${ab('Plan',{back:false,act:ib('cog')})}<div class="pad col g12"><div class="banner">${ic('off','s')}<span class="grow">Offline. Sync and AI will resume when you’re back.${P(1,'l')}</span></div>${seg(['Budgets','Goals'],0)}</div>${cat('food','Food','$118 / $160',74,'Near limit')}${cat('cart','Groceries','$140 / $200',70,'On track')}`},
+{t:'Locked',ids:['F-SEC-1','F-SEC-3'],n:['Nothing sensitive shows while locked, not even the safe-to-spend figure.','Cold start with a lock goes straight here.'],
+ o:{cls:'lock'},
+ b:`<div class="pad col" style="flex:1;justify-content:center;align-items:center;gap:16px"><div class="av" style="background:#444;border-color:#666;width:64px;height:64px;color:#fff">${ic('lock')}</div><b class="t-m">Pursio is locked</b><div class="dots"><i></i><i></i><i></i><i></i></div></div><div class="keys" style="grid-template-columns:repeat(3,1fr)"><span style="background:#444">1</span><span style="background:#444">2</span><span style="background:#444">3</span><span style="background:#444">4</span><span style="background:#444">5</span><span style="background:#444">6</span><span style="background:#444">7</span><span style="background:#444">8</span><span style="background:#444">9</span><span style="background:#444">${ic('fp')}</span><span style="background:#444">0</span><span style="background:#444">${ic('back')}</span></div>${P(1,'s')}`},
+{t:'Permission blocked',ids:['F-CAP-11'],n:['Android can block listener or SMS access for apps installed outside the Play Store.','Plain steps, no jargon. If declined, manual entry stays fully working.'],
+ b:`${ab('Allow notification access')}<div class="pad col g12"><div class="banner">${ic('info','s')}<span>Android needs one extra step for apps not from the Play Store.${P(1,'l')}</span></div><div class="card col g4">${trow('1','Open App info for Pursio',ic('chev','s'))}${trow('2','Tap ⋮ → Allow restricted settings',ic('chev','s'))}${trow('3','Return and allow notification access',ic('chev','s'))}</div>${btn('Open App info','f','w')}${btn('Not now, I\'ll add manually','x','w')}${P(2,'s')}</div>`},
+{t:'AI unavailable (fallback)',ids:['F-AI','F-BUD-4'],n:['If the key fails or the network drops, the rules-engine plan is used and the screen says so.','Nothing breaks: the budget still works.'],
+ o:{nav:'plan',fab:true},
+ b:`${ab('Plan',{back:false,act:ib('cog')})}<div class="pad col g12"><div class="banner">${ic('warn','s')}<span class="grow">AI couldn’t be reached. Using Pursio’s built-in plan.${P(1,'l')}</span></div><div class="flex">${btn('Try again','o','sm')}${btn('AI settings','x','sm')}</div>${seg(['Budgets','Goals'],0)}</div>${cat('food','Food','$118 / $160',74,'Near limit')}${cat('cart','Groceries','$140 / $200',70,'On track')}`},
+{t:'Saved with undo',ids:['F-TXN-2'],n:['Transient feedback is a snackbar with a real Undo, not a toast.'],
+ o:{nav:'home',fab:true,over:`<div class="snack"><span>Expense saved: $12.50, Food</span><b>Undo</b></div>`},
+ b:`${ab('Pursio',{back:false,act:ib('bell')})}<div class="pad col g12"><div><span class="t-s">You can spend today</span><div class="t-xl">$5.90</div></div>${ph(110,'Pace chart')}${P(1,'s')}</div>`}
+]));
+
+/* REVIEW ITEMS */
+S.push(`<section class="flow" id="review"><h2>For your review</h2><p>These are the structural choices I made or couldn’t settle. Tell me what to change before I build the visual design.</p><div class="q"><ol>
+<li><b>Navigation.</b> Home, Plan, Bills, More plus a FAB. Material allows only one FAB, so the centred "+" from the earlier brief is gone. Should <b>Groups</b> or <b>Reports</b> get a tab instead of Bills?</li>
+<li><b>Home headline.</b> "You can spend today" as the single answer. Is that the right hero for your students, or should it be "left this month"?</li>
+<li><b>Quick-add as a sheet</b> rather than a full screen, to hit the 5-second goal. OK?</li>
+<li><b>Review inbox location.</b> It sits in More with a banner on Home. Should it be more prominent?</li>
+<li><b>Goals inside Plan</b> (a segmented control) rather than their own tab. OK?</li>
+<li><b>Assistant</b> only appears when AI is configured. Alternative: always visible with a setup prompt.</li>
+<li><b>Skip behaviour.</b> Skipping onboarding lands on Home with a checklist. Fine, or should skipped steps be re-offered later?</li>
+<li><b>Anything missing</b> that you expected to see on a screen?</li>
+</ol></div></section>`);
+
+document.getElementById('out').innerHTML=S.join('');
+document.getElementById('tg').addEventListener('change',e=>document.body.classList.toggle('hide-notes',!e.target.checked));
+</script>
+</body>
+</html>
