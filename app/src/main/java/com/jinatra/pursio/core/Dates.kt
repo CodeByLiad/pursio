@@ -12,4 +12,5 @@ object Dates {
     fun endOfMonth(ym: YearMonth): Long = startOfDay(ym.plusMonths(1).atDay(1))
     fun toDate(millis: Long): LocalDate = java.time.Instant.ofEpochMilli(millis).atZone(zone).toLocalDate()
     fun ymKey(d: LocalDate): Int = d.year * 100 + d.monthValue
+    fun ordinal(n: Int): String = n.toString() + when { n % 100 in 11..13 -> "th"; n % 10 == 1 -> "st"; n % 10 == 2 -> "nd"; n % 10 == 3 -> "rd"; else -> "th" }
 }

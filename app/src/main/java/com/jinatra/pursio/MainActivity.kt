@@ -98,6 +98,7 @@ private fun AppRoot(vm: MainVm) {
             composable("bill/{id}") { BillEditScreen(vm, it.arguments?.getString("id")?.takeIf { s -> s != "new" }) { back() } }
             composable("accounts") { AccountsScreen(vm) { back() } }
             composable("review") { ReviewScreen(vm) { back() } }
+            composable("repeating") { RepeatingScreen(vm) { back() } }
             composable("debts") { DebtsScreen(vm) { back() } }
             composable("reports") { ReportsScreen(vm) { back() } }
             composable("settings") { SettingsScreen(vm, { back() }, { go("pin") }, { go("ai") }) }

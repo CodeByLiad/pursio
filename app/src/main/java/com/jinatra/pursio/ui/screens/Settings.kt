@@ -86,6 +86,7 @@ fun SettingsScreen(vm: MainVm, onBack: () -> Unit, onPin: () -> Unit, onAi: () -
                 }
             }
             CapturePanel(vm, st)
+            RemindersPanel(vm, st)
             PCard {
                 Text("AI", color = t.tx, style = MaterialTheme.typography.titleMedium)
                 NavRow(Icons.Rounded.AutoAwesome, "Pursio AI", when (st.aiMode) { "api" -> "Using your key: ${st.aiModel}"; "local" -> "Local model"; else -> "Not set up" }, onAi)
@@ -196,5 +197,18 @@ private fun CapturePanel(vm: MainVm, st: com.jinatra.pursio.Settings) {
             if (v && !smsGranted) smsAsk.launch(android.Manifest.permission.RECEIVE_SMS) else vm.edit { captureSms = v }
         }
         ToggleRow("Add confident matches for me", "Others wait in Needs review. Every captured item can be undone.", st.autoAdd) { v -> vm.edit { autoAdd = v } }
+    }
+}
+
+@Composable
+private fun RemindersPanel(vm: MainVm, st: com.jinatra.pursio.Settings) {
+    val t = PT.c
+    val ctx = LocalContext.current
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> vm.edit { billReminders = ok } }
+    PCard {
+        Text("Reminders", color = t.tx, style = MaterialTheme.typography.titleMedium)
+        ToggleRow("Bill reminders", "A notice up to 2 days before a bill is due", st.billReminders) { v ->
+            if (v && !com.jinatra.pursio.capture.Reminders.canNotify(ctx)) ask.launch(android.Manifest.permission.POST_NOTIFICATIONS) else vm.edit { billReminders = v }
+        }
     }
 }

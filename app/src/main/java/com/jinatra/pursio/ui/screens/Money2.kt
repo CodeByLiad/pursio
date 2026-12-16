@@ -76,7 +76,7 @@ fun BillsScreen(vm: MainVm, onEdit: (String?) -> Unit) {
         item { GhostButton("Add a bill", { onEdit(null) }, Modifier.fillMaxWidth()) }
     }
 }
-private fun ordinal(n: Int) = n.toString() + when { n % 100 in 11..13 -> "th"; n % 10 == 1 -> "st"; n % 10 == 2 -> "nd"; n % 10 == 3 -> "rd"; else -> "th" }
+private fun ordinal(n: Int) = Dates.ordinal(n)
 
 @Composable
 fun BillEditScreen(vm: MainVm, id: String?, onDone: () -> Unit) {
@@ -112,6 +112,7 @@ fun MoreScreen(vm: MainVm, go: (String) -> Unit) {
             NavRow(Icons.AutoMirrored.Rounded.ReceiptLong, "Transactions", "Search and edit") { go("txns") }
             NavRow(Icons.Rounded.MarkEmailUnread, "Needs review", if (rev.isEmpty()) "Nothing waiting" else "${rev.size} waiting") { go("review") }
             NavRow(Icons.Rounded.BarChart, "Reports", "Where your money went") { go("reports") }
+            NavRow(Icons.Rounded.Repeat, "Repeating", "Salary, rent and other monthly items") { go("repeating") }
             NavRow(Icons.Rounded.Handshake, "Debts and loans", "Lent and borrowed") { go("debts") }
         }
         Spacer(Modifier.height(12.dp))
@@ -254,6 +255,29 @@ fun ReportsScreen(vm: MainVm, onBack: () -> Unit) {
                 val c = cats.firstOrNull { it.id == cid }
                 PCard { Row(verticalAlignment = Alignment.CenterVertically) { CatBubble(c, 36); Spacer(Modifier.width(10.dp)); Text(c?.name ?: "Uncategorised", color = t.tx, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); Text(Money.format(v, cur), color = t.tx, style = MaterialTheme.typography.titleMedium) }
                     Spacer(Modifier.height(6.dp)); Meter(v, top) }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Repeating items
+@Composable
+fun RepeatingScreen(vm: MainVm, onBack: () -> Unit) {
+    val t = PT.c
+    val list by vm.recurring.collectAsState(); val cur = vm.settings.value.currency
+    ScreenScaffold("Repeating", onBack) {
+        Column(Modifier.padding(horizontal = 20.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Pursio adds these for you each month. Turn one on from Add transaction with \u201CRepeat every month\u201D.", color = t.mut, style = MaterialTheme.typography.bodyMedium)
+            if (list.isEmpty()) EmptyState("Nothing repeats yet", "Salary, rent or a subscription can be added for you each month.")
+            list.forEach { r ->
+                PCard { Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(r.merchant.ifBlank { if (r.kind == "income") "Income" else "Expense" }, color = t.tx, style = MaterialTheme.typography.titleMedium)
+                        Text("Every month on the ${Dates.ordinal(r.dayOfMonth)}", color = t.mut, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(Money.format(if (r.kind == "income") r.amountMinor else -r.amountMinor, cur, signed = r.kind == "income"), color = if (r.kind == "income") t.ok else t.tx, style = MaterialTheme.typography.titleMedium)
+                }
+                    Row { Spacer(Modifier.weight(1f)); TextAction("Stop repeating") { vm.deleteRecurring(r.id) } } }
             }
         }
     }

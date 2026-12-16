@@ -61,3 +61,10 @@ data class TxnE(
     val person: String, val direction: String, val amountMinor: Long,
     val dueDate: Long? = null, val settled: Boolean = false,
 )
+
+/** A transaction that repeats every month on [dayOfMonth] (capped to the month's length). lastRunKey is a yyyymm key. */
+@Entity data class RecurringE(
+    @PrimaryKey val id: String = newId(),
+    val accountId: String, val kind: String, val amountMinor: Long, val categoryId: String?,
+    val merchant: String, val dayOfMonth: Int, val lastRunKey: Int = 0,
+)

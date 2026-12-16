@@ -11,6 +11,12 @@ import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.random.Random
 
+private val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `RecurringE` (`id` TEXT NOT NULL, `accountId` TEXT NOT NULL, `kind` TEXT NOT NULL, `amountMinor` INTEGER NOT NULL, `categoryId` TEXT, `merchant` TEXT NOT NULL, `dayOfMonth` INTEGER NOT NULL, `lastRunKey` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+    }
+}
+
 class Repository(ctx: Context, val prefs: Prefs) {
     val db: PursioDb
     val dao: PursioDao
@@ -18,7 +24,7 @@ class Repository(ctx: Context, val prefs: Prefs) {
     init {
         System.loadLibrary("sqlcipher")
         val factory = SupportOpenHelperFactory(Keys.databaseKey(ctx))
-        db = Room.databaseBuilder(ctx, PursioDb::class.java, "pursio.db").openHelperFactory(factory).build()
+        db = Room.databaseBuilder(ctx, PursioDb::class.java, "pursio.db").openHelperFactory(factory).addMigrations(MIGRATION_1_2).build()
         dao = db.dao()
     }
 
@@ -42,6 +48,45 @@ class Repository(ctx: Context, val prefs: Prefs) {
         dao.put(TxnE(id = id, accountId = from, kind = "transfer_out", amountMinor = minor, categoryId = null, merchant = "Transfer", note = note, occurredAt = at))
         dao.put(TxnE(id = id + "-in", accountId = to, kind = "transfer_in", amountMinor = minor, categoryId = null, merchant = "Transfer", note = note, occurredAt = at))
     }
+    val recurring get() = dao.recurring()
+    suspend fun saveRecurring(r: RecurringE) = dao.put(r)
+    suspend fun deleteRecurring(id: String) = dao.deleteRecurring(id)
+
+    /**
+     * Creates this month's (and any missed earlier months') repeating transactions that are due.
+     * Ids are deterministic, so running twice never doubles anything.
+     */
+    suspend fun runRecurring(today: LocalDate = Dates.today()): Int {
+        var made = 0
+        for (r in dao.recurringNow()) {
+            var ym = if (r.lastRunKey == 0) java.time.YearMonth.from(today) else java.time.YearMonth.of(r.lastRunKey / 100, r.lastRunKey % 100).plusMonths(1)
+            val now = java.time.YearMonth.from(today)
+            var last = r.lastRunKey
+            var guard = 0
+            while (!ym.isAfter(now) && guard++ < 24) {
+                val day = minOf(r.dayOfMonth, ym.lengthOfMonth())
+                val due = ym.atDay(day)
+                if (due.isAfter(today)) break
+                val id = r.id + "-" + ym.year * 100 + ym.monthValue
+                if (dao.txnExists(id) == 0) {
+                    dao.put(TxnE(id = id, accountId = r.accountId, kind = r.kind, amountMinor = r.amountMinor, categoryId = r.categoryId,
+                        merchant = r.merchant, note = "Repeats monthly", occurredAt = Dates.startOfDay(due) + 12 * 3_600_000L, source = "recurring"))
+                    made++
+                }
+                last = ym.year * 100 + ym.monthValue
+                ym = ym.plusMonths(1)
+            }
+            if (last != r.lastRunKey) dao.put(r.copy(lastRunKey = last))
+        }
+        return made
+    }
+
+    /** Bills due within [ahead] days, or overdue, that are not paid this month. */
+    suspend fun billsNeedingReminder(today: LocalDate = Dates.today(), ahead: Int = 2): List<BillE> {
+        val key = Dates.ymKey(today)
+        return dao.billsNow().filter { it.lastPaidMonth != key && it.dueDay - today.dayOfMonth <= ahead }
+    }
+
     suspend fun saveAccount(a: AccountE) = dao.put(a)
     suspend fun saveGoal(g: GoalE) = dao.put(g)
     suspend fun deleteGoal(id: String) = dao.deleteGoal(id)
@@ -182,6 +227,7 @@ class Repository(ctx: Context, val prefs: Prefs) {
     }
 
     suspend fun wipeAll() {
+        dao.wipeRecurring()
         dao.wipeTxns(); dao.wipeAccounts(); dao.wipeCategories(); dao.wipeBudgets(); dao.wipeGoals()
         dao.wipeBills(); dao.wipeDebts(); dao.wipeReviews(); dao.wipeSnapshots()
         prefs.onboarded = false; prefs.demoData = false; prefs.planApproved = false

@@ -18,7 +18,7 @@ data class Settings(
     val autoAdjust: Boolean, val planApproved: Boolean, val demoData: Boolean,
     val aiMode: String, val aiBaseUrl: String, val aiModel: String, val hasApiKey: Boolean,
     val lockEnabled: Boolean, val biometric: Boolean, val lockAfterSec: Int,
-    val captureNotif: Boolean = false, val captureSms: Boolean = false, val autoAdd: Boolean = true,
+    val captureNotif: Boolean = false, val captureSms: Boolean = false, val autoAdd: Boolean = true, val billReminders: Boolean = false,
 )
 
 data class HomeState(
@@ -37,13 +37,16 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     val settings: StateFlow<Settings> = _settings
     private fun read() = Settings(
         prefs.onboarded, prefs.currency, prefs.themeFamily, prefs.themeMode, prefs.autoAdjust, prefs.planApproved,
-        prefs.demoData, prefs.aiMode, prefs.aiBaseUrl, prefs.aiModel, secrets.hasApiKey(), prefs.lockEnabled, prefs.biometric, prefs.lockAfterSec, prefs.captureNotif, prefs.captureSms, prefs.autoAdd,
+        prefs.demoData, prefs.aiMode, prefs.aiBaseUrl, prefs.aiModel, secrets.hasApiKey(), prefs.lockEnabled, prefs.biometric, prefs.lockAfterSec, prefs.captureNotif, prefs.captureSms, prefs.autoAdd, prefs.billReminders,
     )
     fun refreshSettings() { _settings.value = read() }
     fun edit(block: Prefs.() -> Unit) { prefs.block(); refreshSettings() }
 
     private fun <T> Flow<T>.keep(init: T) = stateIn(viewModelScope, SharingStarted.Eagerly, init)
 
+    val recurring = repo.recurring.keep(emptyList())
+    fun deleteRecurring(id: String) = viewModelScope.launch { repo.deleteRecurring(id) }
+    fun addRecurring(r: com.jinatra.pursio.data.RecurringE) = viewModelScope.launch { repo.saveRecurring(r) }
     val accounts = repo.accounts.keep(emptyList())
     val categories = repo.categories.keep(emptyList())
     val allTxns = repo.allTxns.keep(emptyList())
@@ -115,7 +118,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     suspend fun csv(): String = repo.exportCsv(allTxns.value, categories.value.associateBy { it.id }, accounts.value.associateBy { it.id })
     suspend fun importCsv(text: String): Int = accounts.value.firstOrNull()?.let { repo.importCsv(text, it.id, categories.value) } ?: 0
 
-    init { viewModelScope.launch { repo.seedDefaults(); repo.purgeOldReviews() } }
+    init { viewModelScope.launch { repo.seedDefaults(); repo.purgeOldReviews(); repo.runRecurring() } }
 
     fun fmt(minor: Long, signed: Boolean = false) = Money.format(minor, settings.value.currency, signed)
 }

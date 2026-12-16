@@ -24,6 +24,13 @@ interface PursioDao {
     @Query("SELECT COUNT(*) FROM AccountE") suspend fun accountCount(): Int
     @Query("SELECT COUNT(*) FROM CategoryE") suspend fun categoryCount(): Int
 
+    @Query("SELECT * FROM RecurringE ORDER BY dayOfMonth") fun recurring(): Flow<List<RecurringE>>
+    @Query("SELECT * FROM RecurringE") suspend fun recurringNow(): List<RecurringE>
+    @Query("DELETE FROM RecurringE WHERE id = :id") suspend fun deleteRecurring(id: String)
+    @Query("DELETE FROM RecurringE") suspend fun wipeRecurring()
+    @Query("SELECT * FROM BillE") suspend fun billsNow(): List<BillE>
+    @Query("SELECT COUNT(*) FROM TxnE WHERE id = :id") suspend fun txnExists(id: String): Int
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun put(r: RecurringE)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun put(a: AccountE)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun put(c: CategoryE)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun put(t: TxnE)
@@ -55,7 +62,7 @@ interface PursioDao {
 
 @Database(
     entities = [AccountE::class, CategoryE::class, TxnE::class, BudgetE::class, GoalE::class,
-        BillE::class, LimitSnapshotE::class, ReviewItemE::class, DebtE::class],
-    version = 1, exportSchema = true,
+        BillE::class, LimitSnapshotE::class, ReviewItemE::class, DebtE::class, RecurringE::class],
+    version = 2, exportSchema = true,
 )
 abstract class PursioDb : RoomDatabase() { abstract fun dao(): PursioDao }

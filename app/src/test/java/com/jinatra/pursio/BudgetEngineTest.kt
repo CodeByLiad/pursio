@@ -50,3 +50,10 @@ class MoneyPlainTest {
         org.junit.Assert.assertEquals(1250L, com.jinatra.pursio.core.Money.parse(com.jinatra.pursio.core.Money.plain(1250, "USD"), "USD"))
     }
 }
+
+class OrdinalTest {
+    @org.junit.Test fun ordinals() {
+        val o = com.jinatra.pursio.core.Dates::ordinal
+        org.junit.Assert.assertEquals(listOf("1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "23rd", "30th", "31st"), listOf(1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 30, 31).map(o))
+    }
+}

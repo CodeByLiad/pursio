@@ -52,6 +52,7 @@ fun AddTxnScreen(vm: MainVm, editId: String?, onDone: () -> Unit) {
     var toAcct by remember { mutableStateOf<String?>(null) }
     var at by remember { mutableStateOf(existing?.occurredAt ?: System.currentTimeMillis()) }
     var picking by remember { mutableStateOf(false) }
+    var repeat by remember { mutableStateOf(false) }
     val parsed = Money.parse(amount, cur)
     val from = acct ?: accts.firstOrNull()?.id
     val to = toAcct ?: accts.firstOrNull { it.id != from }?.id
@@ -92,6 +93,7 @@ fun AddTxnScreen(vm: MainVm, editId: String?, onDone: () -> Unit) {
                 Chip(day == Dates.today().minusDays(1), { at = System.currentTimeMillis() - 86_400_000L }, { Text("Yesterday") }, Modifier.heightIn(min = 48.dp))
                 Chip(day != Dates.today() && day != Dates.today().minusDays(1), { picking = true }, { Text(if (day != Dates.today() && day != Dates.today().minusDays(1)) day.toString() else "Pick a date") }, Modifier.heightIn(min = 48.dp))
             }
+            if (existing == null && kind != "transfer") ToggleRow("Repeat every month", "On the ${Dates.ordinal(Dates.toDate(at).dayOfMonth)}, added for you", repeat) { repeat = it }
             Field(note, { note = it }, "Note (optional)")
             if (existing != null && existing.source != "manual") Text("Added from ${existing.source}. Change anything that is wrong.", color = t.mut, style = MaterialTheme.typography.bodySmall)
         }
@@ -101,7 +103,11 @@ fun AddTxnScreen(vm: MainVm, editId: String?, onDone: () -> Unit) {
                     kind == "transfer" -> vm.transfer(from!!, to!!, parsed!!, note.trim(), at)
                     existing != null && isTransfer -> vm.saveTxn(existing.copy(amountMinor = parsed!!, note = note.trim(), occurredAt = at))
                     existing != null -> vm.saveTxn(existing.copy(kind = kind, accountId = from ?: existing.accountId, amountMinor = parsed!!, merchant = merchant.trim(), categoryId = cat, note = note.trim(), occurredAt = at))
-                    else -> vm.addExpense(from ?: accts.first().id, parsed!!, merchant.trim(), cat, note.trim(), kind, at)
+                    else -> {
+                        vm.addExpense(from ?: accts.first().id, parsed!!, merchant.trim(), cat, note.trim(), kind, at)
+                        if (repeat) vm.addRecurring(com.jinatra.pursio.data.RecurringE(accountId = from ?: accts.first().id, kind = kind, amountMinor = parsed, categoryId = cat,
+                            merchant = merchant.trim(), dayOfMonth = Dates.toDate(at).dayOfMonth, lastRunKey = Dates.ymKey(Dates.toDate(at))))
+                    }
                 }
                 onDone()
             }, enabled = valid && accts.isNotEmpty())

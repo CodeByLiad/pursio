@@ -14,5 +14,6 @@ class PursioApp : Application() {
         super.onCreate()
         prefs = Prefs(this)
         secrets = Secrets(this)
+        com.jinatra.pursio.capture.Reminders.schedule(this)
     }
 }
