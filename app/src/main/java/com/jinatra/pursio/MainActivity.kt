@@ -62,7 +62,7 @@ class MainActivity : FragmentActivity() {
             if (st.lockEnabled) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         }
         if (st.lockEnabled && locked) {
-            val canBio = st.biometric && BiometricManager.from(this).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
+            val canBio = st.biometric && BiometricManager.from(this).canAuthenticate(authenticators()) == BiometricManager.BIOMETRIC_SUCCESS
             val bio = { prompt { locked = false } }
             LockScreen(vm, { locked = false }, if (canBio) bio else null)
             LaunchedEffect(Unit) { if (canBio) bio() }
@@ -73,9 +73,16 @@ class MainActivity : FragmentActivity() {
         val p = BiometricPrompt(this, ContextCompat.getMainExecutor(this), object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = onOk()
         })
-        p.authenticate(BiometricPrompt.PromptInfo.Builder().setTitle("Unlock Pursio").setNegativeButtonText("Use PIN")
-            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG).build())
+        val b = BiometricPrompt.PromptInfo.Builder().setTitle("Unlock Pursio").setAllowedAuthenticators(authenticators())
+        // With the phone's own screen lock allowed, Android supplies the cancel button itself.
+        if (android.os.Build.VERSION.SDK_INT < 30) b.setNegativeButtonText("Use Pursio PIN")
+        p.authenticate(b.build())
     }
+
+    /** Fingerprint or face (including phones that class face unlock as weak), plus the phone's screen lock PIN, pattern or password on Android 11 and later. */
+    private fun authenticators() = if (android.os.Build.VERSION.SDK_INT >= 30)
+        BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+    else BiometricManager.Authenticators.BIOMETRIC_WEAK
 }
 
 @Composable

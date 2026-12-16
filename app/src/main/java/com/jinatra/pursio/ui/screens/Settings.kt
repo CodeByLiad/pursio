@@ -2,6 +2,7 @@
 
 package com.jinatra.pursio.ui.screens
 
+import com.jinatra.pursio.core.Money
 import androidx.compose.runtime.saveable.rememberSaveable
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -93,7 +94,7 @@ fun SettingsScreen(vm: MainVm, onBack: () -> Unit, onPin: () -> Unit, onAi: () -
                 NavRow(Icons.Rounded.PrivacyTip, "Privacy policy", "What Pursio stores, reads and sends", onPrivacy)
                 ToggleRow("App lock", if (st.lockEnabled) "PIN is set" else "Ask for a PIN when the app opens", st.lockEnabled) { v -> if (v) onPin() else vm.edit { clearPin() } }
                 if (st.lockEnabled) {
-                    ToggleRow("Use fingerprint or face", null, st.biometric) { v -> vm.edit { biometric = v } }
+                    ToggleRow("Use fingerprint, face or phone screen lock", "Your Pursio PIN always works too", st.biometric) { v -> vm.edit { biometric = v } }
                     Text("Lock after", color = t.mut, style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(0 to "At once", 30 to "30 s", 300 to "5 min").forEach { (s, l) -> Chip(st.lockAfterSec == s, { vm.edit { lockAfterSec = s } }, { Text(l) }, Modifier.heightIn(min = 48.dp)) }
@@ -218,7 +219,7 @@ fun LockScreen(vm: MainVm, onUnlock: () -> Unit, onBiometric: (() -> Unit)?) {
         Field(pin, { pin = it.filter(Char::isDigit).take(8); bad = false }, "PIN", keyboard = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), isError = bad || wait > 0, supporting = if (wait > 0) "Too many tries. Wait ${(wait + 999) / 1000} s" else if (bad) "Wrong PIN" else null)
         Spacer(Modifier.height(12.dp))
         PrimaryButton("Unlock", { if (vm.prefs.checkPin(pin)) { vm.prefs.clearPinFails(); onUnlock() } else { vm.prefs.recordWrongPin(); wait = vm.prefs.lockoutLeftMs(); bad = true; pin = "" } }, enabled = pin.length >= 4 && wait == 0L)
-        if (onBiometric != null) TextAction("Use fingerprint or face", onBiometric)
+        if (onBiometric != null) TextAction("Use fingerprint, face or phone lock", onBiometric)
     }
 }
 
@@ -236,10 +237,17 @@ private fun CapturePanel(vm: MainVm, st: com.jinatra.pursio.Settings) {
             smsGranted = androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.RECEIVE_SMS) == android.content.pm.PackageManager.PERMISSION_GRANTED } }
         owner.lifecycle.addObserver(ob); onDispose { owner.lifecycle.removeObserver(ob) }
     }
-    val smsAsk = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> smsGranted = ok; vm.edit { captureSms = ok } }
+    var smsDenied by remember { mutableStateOf(false) }
+    val smsAsk = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> smsGranted = ok; smsDenied = !ok; vm.edit { captureSms = ok } }
     PCard {
         Text("Auto-capture", color = t.tx, style = MaterialTheme.typography.titleMedium)
         Text("Add spending from payment alerts. Everything is read on this phone and nothing is sent anywhere.", color = t.mut, style = MaterialTheme.typography.bodyMedium)
+        var last by remember { mutableStateOf(listOf(vm.prefs.lastCapture("SMS"), vm.prefs.lastCapture("Notification"))) }
+        DisposableEffect(owner) {
+            val ob = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) last = listOf(vm.prefs.lastCapture("SMS"), vm.prefs.lastCapture("Notification")) }
+            owner.lifecycle.addObserver(ob); onDispose { owner.lifecycle.removeObserver(ob) }
+        }
+        Text("Last SMS: " + last[0].ifBlank { "none seen yet" } + "\nLast notification: " + last[1].ifBlank { "none seen yet" }, color = t.mut, style = MaterialTheme.typography.bodySmall)
         ToggleRow("Payment notifications", if (listener) "Allowed in Android settings" else "Needs access in Android settings", st.captureNotif && listener) { v ->
             if (v && !listener) ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             vm.edit { captureNotif = v }
@@ -247,7 +255,18 @@ private fun CapturePanel(vm: MainVm, st: com.jinatra.pursio.Settings) {
         ToggleRow("Text messages (SMS)", if (smsGranted) "Permission granted" else "Asks for the SMS permission", st.captureSms && smsGranted) { v ->
             if (v && !smsGranted) smsAsk.launch(android.Manifest.permission.RECEIVE_SMS) else vm.edit { captureSms = v }
         }
+        if (st.captureSms && !smsGranted || (!smsGranted && smsDenied)) {
+            Text("Android may be blocking the SMS permission for apps installed outside a store. Open App info, tap the three dots, choose Allow restricted settings, then turn this on again.", color = t.mut, style = MaterialTheme.typography.bodySmall)
+            TextAction("Open App info") { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + ctx.packageName))) }
+        }
         ToggleRow("Add confident matches for me", "Others wait in Needs review. Every captured item can be undone.", st.autoAdd) { v -> vm.edit { autoAdd = v } }
+        var sample by rememberSaveable { mutableStateOf("") }
+        Field(sample, { sample = it }, "Try a bank message", singleLine = false, supporting = "Paste one to see how Pursio reads it. Nothing is saved.")
+        if (sample.isNotBlank()) {
+            val r = com.jinatra.pursio.engine.MessageParser.parse(sample)
+            Text(if (r == null) "Ignored: this does not look like a payment." else (if (r.credit) "Income " else "Expense ") + Money.format(r.amountMinor, r.currency ?: st.currency) + (if (r.merchant.isNotBlank()) " at ${r.merchant}" else "") + if (r.confidence >= com.jinatra.pursio.engine.MessageParser.CONFIDENT) ". Would be added." else ". Would go to Needs review.",
+                color = t.tx, style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 

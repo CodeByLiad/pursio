@@ -27,6 +27,8 @@ class Prefs(ctx: Context) {
     var biometric: Boolean get() = p.getBoolean("biometric", true); set(v) = p.edit().putBoolean("biometric", v).apply()
     var lockAfterSec: Int get() = p.getInt("lockAfterSec", 30); set(v) = p.edit().putInt("lockAfterSec", v).apply()
     var captureNotif: Boolean get() = p.getBoolean("capNotif", false); set(v) = p.edit().putBoolean("capNotif", v).apply()
+    fun lastCapture(source: String): String = p.getString("lastCap$source", "") ?: ""
+    fun setLastCapture(source: String, v: String) = p.edit().putString("lastCap$source", v).apply()
     var captureSms: Boolean get() = p.getBoolean("capSms", false); set(v) = p.edit().putBoolean("capSms", v).apply()
     /** Add confident matches straight to the list (with Undo) instead of asking first. */
     var autoAdd: Boolean get() = p.getBoolean("autoAdd", true); set(v) = p.edit().putBoolean("autoAdd", v).apply()

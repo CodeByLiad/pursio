@@ -77,3 +77,8 @@ Known and accepted: the PIN is a screen gate, not the database key; a spoofed SM
 Also fixed: typed input and the lock state survive rotation, the date picker uses the local day in every time zone, Home refreshes when the app returns on a new day, CSV import reads multi-line notes and skips rows already present.
 
 Still open: the PIN is a screen gate, not the database key (by design for now); transfers and split rows are not part of CSV import.
+
+## Unlock and SMS (17 December)
+
+- Unlock can use fingerprint, face (including phones that class it as weak) or the phone's own screen lock PIN, pattern or password (Android 11 and later); the Pursio PIN always works. Prompt seen on the emulator with a device PIN set; fingerprint and face not tested on hardware.
+- SMS capture re-tested: a card-charge SMS was added. Settings now shows the last SMS and last notification result, a hint for Android's "restricted settings" block on side-loaded apps, and a box to try a bank message.
