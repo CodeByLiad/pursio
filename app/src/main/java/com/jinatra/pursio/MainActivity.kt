@@ -86,12 +86,13 @@ private fun AppRoot(vm: MainVm) {
     fun back() { nav.popBackStack() }
     Box(Modifier.fillMaxSize()) {
         NavHost(nav, startDestination = "home") {
-            composable("home") { HomeScreen(vm, onReview = { go("review") }, onTxns = { go("txns") }, onSettings = { go("settings") }, onNotifications = { go("review") }, onBudget = { go("budget") }) }
+            composable("home") { HomeScreen(vm, onReview = { go("review") }, onTxns = { go("txns") }, onSettings = { go("settings") }, onNotifications = { go("review") }, onBudget = { go("budget") }, onEdit = { go("tx/$it") }) }
             composable("plan") { PlanScreen(vm, onGoal = { go("goal/${it ?: "new"}") }, onBudget = { go("budget") }, onAi = { go("ai") }) }
             composable("bills") { BillsScreen(vm) { go("bill/${it ?: "new"}") } }
             composable("more") { MoreScreen(vm) { go(it) } }
-            composable("add") { AddTxnScreen(vm) { back() } }
-            composable("txns") { TxnsScreen(vm) { back() } }
+            composable("add") { AddTxnScreen(vm, null) { back() } }
+            composable("tx/{id}") { AddTxnScreen(vm, it.arguments?.getString("id")) { back() } }
+            composable("txns") { TxnsScreen(vm, { back() }) { go("tx/$it") } }
             composable("budget") { BudgetEditScreen(vm) { back() } }
             composable("goal/{id}") { GoalEditScreen(vm, it.arguments?.getString("id")?.takeIf { s -> s != "new" }) { back() } }
             composable("bill/{id}") { BillEditScreen(vm, it.arguments?.getString("id")?.takeIf { s -> s != "new" }) { back() } }

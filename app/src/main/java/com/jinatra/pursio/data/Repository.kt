@@ -35,7 +35,13 @@ class Repository(ctx: Context, val prefs: Prefs) {
 
     // ---- writes
     suspend fun addTxn(t: TxnE) = dao.put(t)
-    suspend fun deleteTxn(id: String) = dao.deleteTxn(id)
+    suspend fun deleteTxn(id: String) { dao.deleteTxn(id); dao.deleteTxn(id + "-in") }
+    /** A transfer is two linked rows so each account balance stays right; neither counts as spending. */
+    suspend fun transfer(from: String, to: String, minor: Long, note: String, at: Long) {
+        val id = newId()
+        dao.put(TxnE(id = id, accountId = from, kind = "transfer_out", amountMinor = minor, categoryId = null, merchant = "Transfer", note = note, occurredAt = at))
+        dao.put(TxnE(id = id + "-in", accountId = to, kind = "transfer_in", amountMinor = minor, categoryId = null, merchant = "Transfer", note = note, occurredAt = at))
+    }
     suspend fun saveAccount(a: AccountE) = dao.put(a)
     suspend fun saveGoal(g: GoalE) = dao.put(g)
     suspend fun deleteGoal(id: String) = dao.deleteGoal(id)

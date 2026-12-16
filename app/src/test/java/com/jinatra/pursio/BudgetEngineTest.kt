@@ -41,3 +41,12 @@ class BudgetEngineTest {
         assertEquals(500L, Money.parse("500", "JPY"))
     }
 }
+
+class MoneyPlainTest {
+    @org.junit.Test fun plainRoundTrips() {
+        org.junit.Assert.assertEquals("12.50", com.jinatra.pursio.core.Money.plain(1250, "USD"))
+        org.junit.Assert.assertEquals("0.05", com.jinatra.pursio.core.Money.plain(5, "USD"))
+        org.junit.Assert.assertEquals("1500", com.jinatra.pursio.core.Money.plain(1500, "JPY"))
+        org.junit.Assert.assertEquals(1250L, com.jinatra.pursio.core.Money.parse(com.jinatra.pursio.core.Money.plain(1250, "USD"), "USD"))
+    }
+}

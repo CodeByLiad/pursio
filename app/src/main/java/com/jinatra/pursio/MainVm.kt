@@ -89,6 +89,8 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     // ---- actions
     fun addExpense(accountId: String, minor: Long, merchant: String, categoryId: String?, note: String, kind: String = "expense", at: Long = System.currentTimeMillis()) =
         viewModelScope.launch { repo.addTxn(TxnE(accountId = accountId, kind = kind, amountMinor = minor, categoryId = categoryId, merchant = merchant, note = note, occurredAt = at)) }
+    fun saveTxn(t: TxnE) = viewModelScope.launch { repo.addTxn(t) }
+    fun transfer(from: String, to: String, minor: Long, note: String, at: Long) = viewModelScope.launch { repo.transfer(from, to, minor, note, at) }
     fun deleteTxn(id: String) = viewModelScope.launch { repo.deleteTxn(id) }
     fun undoDelete(t: TxnE) = viewModelScope.launch { repo.addTxn(t) }
     fun setBudget(minor: Long) = viewModelScope.launch { repo.setOverallBudget(minor, budgets.value) }

@@ -33,6 +33,14 @@ object Money {
         return sign + symbol(currency) + body
     }
 
+    /** Plain editable text such as "12.50" (no symbol or grouping), for edit fields. */
+    fun plain(minor: Long, currency: String): String {
+        val d = digits(currency); val a = abs(minor)
+        if (d == 0) return a.toString()
+        val f = pow10(d)
+        return "${a / f}.${(a % f).toString().padStart(d, '0')}"
+    }
+
     /** Parses user input like "12", "12.5", "12,50" into minor units. Null if invalid. */
     fun parse(text: String, currency: String): Long? {
         val d = digits(currency)

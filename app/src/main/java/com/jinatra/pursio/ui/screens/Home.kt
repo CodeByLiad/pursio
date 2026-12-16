@@ -35,7 +35,7 @@ import com.jinatra.pursio.ui.theme.SmallShape
 import java.time.YearMonth
 
 @Composable
-fun HomeScreen(vm: MainVm, onReview: () -> Unit, onTxns: () -> Unit, onSettings: () -> Unit, onNotifications: () -> Unit, onBudget: () -> Unit) {
+fun HomeScreen(vm: MainVm, onReview: () -> Unit, onTxns: () -> Unit, onSettings: () -> Unit, onNotifications: () -> Unit, onBudget: () -> Unit, onEdit: (String) -> Unit) {
     val t = PT.c
     val h by vm.homeShown.collectAsState()
     val cats by vm.categories.collectAsState()
@@ -92,7 +92,7 @@ fun HomeScreen(vm: MainVm, onReview: () -> Unit, onTxns: () -> Unit, onSettings:
             }
         }
         if (h.recent.isEmpty()) item { EmptyState("No transactions yet", "Tap + to add your first one.") }
-        items(h.recent, key = { it.id }) { TxnRow(it, vm, cats) }
+        items(h.recent, key = { it.id }) { TxnRow(it, vm, cats) { onEdit(it.id) } }
     }
 }
 
@@ -158,7 +158,7 @@ fun TxnRow(tx: TxnE, vm: MainVm, cats: List<com.jinatra.pursio.data.CategoryE>, 
         CatBubble(cat)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(tx.merchant.ifBlank { cat?.name ?: "Transaction" }, color = t.tx, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            Text(tx.merchant.ifBlank { if (tx.kind.startsWith("transfer")) "Transfer" else cat?.name ?: "Transaction" }, color = t.tx, style = MaterialTheme.typography.titleMedium, maxLines = 1)
             Text("${cat?.name ?: "Uncategorised"} \u00B7 $day", color = t.mut, style = MaterialTheme.typography.bodySmall)
         }
         Column(horizontalAlignment = Alignment.End) {

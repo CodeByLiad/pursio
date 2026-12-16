@@ -34,55 +34,89 @@ import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.launch
 
-// ---------------------------------------------------------------- Add transaction
+// ---------------------------------------------------------------- Add / edit transaction
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddTxnScreen(vm: MainVm, onDone: () -> Unit) {
+fun AddTxnScreen(vm: MainVm, editId: String?, onDone: () -> Unit) {
     val t = PT.c
     val cats by vm.categories.collectAsState(); val accts by vm.accounts.collectAsState()
     val cur = vm.settings.value.currency
-    var kind by remember { mutableStateOf("expense") }
-    var amount by remember { mutableStateOf("") }
-    var merchant by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
-    var cat by remember { mutableStateOf<String?>(null) }
-    var acct by remember { mutableStateOf<String?>(null) }
+    val existing = remember(editId) { editId?.let { id -> vm.allTxns.value.firstOrNull { it.id == id } } }
+    val isTransfer = existing?.kind == "transfer_out"
+    var kind by remember { mutableStateOf(when (existing?.kind) { "income" -> "income"; "transfer_out" -> "transfer"; else -> "expense" }) }
+    var amount by remember { mutableStateOf(existing?.let { Money.plain(it.amountMinor, cur) } ?: "") }
+    var merchant by remember { mutableStateOf(existing?.merchant ?: "") }
+    var note by remember { mutableStateOf(existing?.note ?: "") }
+    var cat by remember { mutableStateOf(existing?.categoryId) }
+    var acct by remember { mutableStateOf(existing?.accountId) }
+    var toAcct by remember { mutableStateOf<String?>(null) }
+    var at by remember { mutableStateOf(existing?.occurredAt ?: System.currentTimeMillis()) }
+    var picking by remember { mutableStateOf(false) }
     val parsed = Money.parse(amount, cur)
-    val valid = parsed != null && parsed > 0
+    val from = acct ?: accts.firstOrNull()?.id
+    val to = toAcct ?: accts.firstOrNull { it.id != from }?.id
+    val valid = parsed != null && parsed > 0 && (kind != "transfer" || (from != null && to != null && from != to))
     val shown = cats.filter { it.kind == if (kind == "income") "income" else "expense" }
-    ScreenScaffold("Add transaction", onDone) {
+    val day = Dates.toDate(at)
+    ScreenScaffold(if (existing != null) "Edit transaction" else "Add transaction", onDone) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("expense" to "Expense", "income" to "Income").forEach { (k, l) ->
+            if (existing == null || !isTransfer) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                buildList { add("expense" to "Expense"); add("income" to "Income"); if (existing == null && accts.size > 1) add("transfer" to "Transfer") }.forEach { (k, l) ->
                     Chip(kind == k, { kind = k; cat = null }, { Text(l) }, Modifier.heightIn(min = 48.dp))
                 }
             }
             Field(amount, { amount = it }, "Amount ($cur)", keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                isError = amount.isNotEmpty() && !valid, supporting = if (amount.isNotEmpty() && !valid) "Enter a positive number with up to ${Money.digits(cur)} decimals" else null)
-            Field(merchant, { merchant = it }, if (kind == "income") "From" else "Where")
-            Text("Category", color = t.mut, style = MaterialTheme.typography.labelLarge)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                shown.forEach { c -> Chip(cat == c.id, { cat = c.id }, { Text(c.name) }, Modifier.heightIn(min = 48.dp)) }
-            }
-            if (accts.size > 1) {
-                Text("Account", color = t.mut, style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    accts.forEach { a -> Chip((acct ?: accts.first().id) == a.id, { acct = a.id }, { Text(a.name) }, Modifier.heightIn(min = 48.dp)) }
+                isError = amount.isNotEmpty() && !valid, supporting = if (amount.isNotEmpty() && parsed == null) "Enter a positive number with up to ${Money.digits(cur)} decimals" else null)
+            if (kind != "transfer") {
+                Field(merchant, { merchant = it }, if (kind == "income") "From" else "Where")
+                Text("Category", color = t.mut, style = MaterialTheme.typography.labelLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    shown.forEach { c -> Chip(cat == c.id, { cat = c.id }, { Text(c.name) }, Modifier.heightIn(min = 48.dp)) }
                 }
             }
+            if (accts.size > 1 && !isTransfer) {
+                Text(if (kind == "transfer") "From" else "Account", color = t.mut, style = MaterialTheme.typography.labelLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    accts.forEach { a -> Chip(from == a.id, { acct = a.id; if (toAcct == a.id) toAcct = null }, { Text(a.name) }, Modifier.heightIn(min = 48.dp)) }
+                }
+            }
+            if (kind == "transfer") {
+                Text("To", color = t.mut, style = MaterialTheme.typography.labelLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    accts.filter { it.id != from }.forEach { a -> Chip(to == a.id, { toAcct = a.id }, { Text(a.name) }, Modifier.heightIn(min = 48.dp)) }
+                }
+            }
+            Text("Date", color = t.mut, style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip(day == Dates.today(), { at = System.currentTimeMillis() }, { Text("Today") }, Modifier.heightIn(min = 48.dp))
+                Chip(day == Dates.today().minusDays(1), { at = System.currentTimeMillis() - 86_400_000L }, { Text("Yesterday") }, Modifier.heightIn(min = 48.dp))
+                Chip(day != Dates.today() && day != Dates.today().minusDays(1), { picking = true }, { Text(if (day != Dates.today() && day != Dates.today().minusDays(1)) day.toString() else "Pick a date") }, Modifier.heightIn(min = 48.dp))
+            }
             Field(note, { note = it }, "Note (optional)")
+            if (existing != null && existing.source != "manual") Text("Added from ${existing.source}. Change anything that is wrong.", color = t.mut, style = MaterialTheme.typography.bodySmall)
         }
         Box(Modifier.padding(20.dp).navigationBarsPadding().imePadding()) {
-            PrimaryButton("Save", {
-                vm.addExpense(acct ?: accts.first().id, parsed!!, merchant.trim(), cat, note.trim(), kind); onDone()
+            PrimaryButton(if (existing != null) "Save changes" else "Save", {
+                when {
+                    kind == "transfer" -> vm.transfer(from!!, to!!, parsed!!, note.trim(), at)
+                    existing != null && isTransfer -> vm.saveTxn(existing.copy(amountMinor = parsed!!, note = note.trim(), occurredAt = at))
+                    existing != null -> vm.saveTxn(existing.copy(kind = kind, accountId = from ?: existing.accountId, amountMinor = parsed!!, merchant = merchant.trim(), categoryId = cat, note = note.trim(), occurredAt = at))
+                    else -> vm.addExpense(from ?: accts.first().id, parsed!!, merchant.trim(), cat, note.trim(), kind, at)
+                }
+                onDone()
             }, enabled = valid && accts.isNotEmpty())
         }
+    }
+    if (picking) {
+        val ds = rememberDatePickerState(initialSelectedDateMillis = at)
+        DatePickerDialog({ picking = false }, confirmButton = { TextButton({ ds.selectedDateMillis?.let { at = it + 12 * 3_600_000L }; picking = false }) { Text("OK") } },
+            dismissButton = { TextButton({ picking = false }) { Text("Cancel") } }) { DatePicker(ds) }
     }
 }
 
 // ---------------------------------------------------------------- Transactions
 @Composable
-fun TxnsScreen(vm: MainVm, onBack: () -> Unit) {
+fun TxnsScreen(vm: MainVm, onBack: () -> Unit, onEdit: (String) -> Unit) {
     val t = PT.c
     val all by vm.allTxns.collectAsState(); val cats by vm.categories.collectAsState()
     var q by remember { mutableStateOf("") }
@@ -99,8 +133,9 @@ fun TxnsScreen(vm: MainVm, onBack: () -> Unit) {
                     items(list, key = { it.id }) { tx ->
                         val state = rememberSwipeToDismissBoxState(confirmValueChange = {
                             if (it != SwipeToDismissBoxValue.Settled) {
+                                val rows = all.filter { it.id == tx.id || it.id == tx.id + "-in" }
                                 vm.deleteTxn(tx.id)
-                                scope.launch { if (snack.showSnackbar("Deleted ${tx.merchant.ifBlank { "transaction" }}", "Undo") == SnackbarResult.ActionPerformed) vm.undoDelete(tx) }
+                                scope.launch { if (snack.showSnackbar("Deleted ${tx.merchant.ifBlank { "transaction" }}", "Undo") == SnackbarResult.ActionPerformed) rows.forEach { vm.undoDelete(it) } }
                                 true
                             } else false
                         })
@@ -108,7 +143,7 @@ fun TxnsScreen(vm: MainVm, onBack: () -> Unit) {
                             Box(Modifier.fillMaxSize().clip(SmallShape).background(t.warn.copy(alpha = .25f)).padding(horizontal = 20.dp), contentAlignment = Alignment.CenterEnd) {
                                 Icon(Icons.Rounded.Delete, "Delete", tint = t.warn)
                             }
-                        }) { TxnRow(tx, vm, cats) }
+                        }) { TxnRow(tx, vm, cats) { onEdit(tx.id) } }
                     }
                 }
             }
