@@ -11,7 +11,7 @@ Pursio tells you one thing every day: **how much you can spend today.** Set a mo
   <img src="docs/screenshots/s23-networth.png" width="23%" alt="Net worth">
 </p>
 
-> **Status: early release (0.4.1).** The core app is built and has been used and tested on a Pixel 10 Pro (Android 16) as well as an Android 15 emulator. Some planned features are not built yet, listed under [What is not built yet](#what-is-not-built-yet). The screenshots use made-up sample data.
+> **Status: early release (0.4.2).** The core app is built and has been used and tested on a Pixel 10 Pro (Android 16) as well as an Android 15 emulator. Some planned features are not built yet, listed under [What is not built yet](#what-is-not-built-yet). The screenshots use made-up sample data.
 
 ## Features
 
@@ -40,11 +40,11 @@ Pursio tells you one thing every day: **how much you can spend today.** Set a mo
 
 ## Install
 
-1. Download the APK for your phone from the [Releases](../../releases) page: `pursio-0.4.1-arm64-v8a.apk` for nearly every phone made since 2017, `armeabi-v7a` for older 32-bit phones, `x86_64` for emulators and Chromebooks.
+1. Download the APK for your phone from the [Releases](../../releases) page: `pursio-0.4.2-arm64-v8a.apk` for nearly every phone made since 2017, `armeabi-v7a` for older 32-bit phones, `x86_64` for emulators and Chromebooks.
 2. Open it on your phone and allow installs from your browser or file manager when asked.
 3. On first launch choose **Explore with sample data first** to try it with made-up numbers. **Settings → Your data → Remove sample data** clears it.
 
-Requires Android 8.0 (API 26) or newer. Verify the download against `SHA256SUMS-0.4.1` in the release.
+Requires Android 8.0 (API 26) or newer. Verify the download against `SHA256SUMS-0.4.2` in the release.
 
 To get updates automatically, add `https://github.com/CodeByLiad/pursio` to [Obtainium](https://obtainium.imranr.dev/), or [open it in Obtainium directly](obtainium://add/https://github.com/CodeByLiad/pursio) on a phone that has it. Obtainium may ask which APK to follow: pick the one for your phone (`arm64-v8a` for nearly every modern phone). You can also add the Aevonex F-Droid repository to F-Droid, Droid-ify or Neo Store: `https://codebyliad.github.io/pursio/repo?fingerprint=67245396E5427B8BFDE6A222A71883F03FBF22BEC1789B2F6BC523562A8DB662` (the fingerprint is the repository's signing key, so check it matches). Apps from this repository are the same APKs as the GitHub release. A listing in the main F-Droid repository has been requested but is not live yet.
 

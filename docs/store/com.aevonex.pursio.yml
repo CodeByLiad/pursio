@@ -13,14 +13,14 @@ RepoType: git
 Repo: https://github.com/CodeByLiad/pursio.git
 
 Builds:
-  - versionName: 0.4.1
-    versionCode: 8
-    commit: v0.4.1
+  - versionName: 0.4.2
+    versionCode: 9
+    commit: v0.4.2
     subdir: app
     gradle:
       - foss
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: 0.4.1
-CurrentVersionCode: 8
+CurrentVersion: 0.4.2
+CurrentVersionCode: 9

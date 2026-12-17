@@ -1,0 +1,1 @@
+AI chat reworked: fixed-width message box, model picker and history drawer, per-suggestion Discard, Apply all fixed. Bills keep a paid/skipped history with a Skip this month button. Empty categories are hidden on Plan.
