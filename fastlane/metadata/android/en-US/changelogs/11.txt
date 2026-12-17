@@ -1,0 +1,1 @@
+Bills can now be one-time as well as monthly, and EMIs show up in Bills with one-tap pay. The Plan + button offers goal, category and EMI. Categories can be edited from Plan. Smaller category pills, a one-line Net worth amount with editable accounts, smaller Home text, and no filled box behind the active tab.
