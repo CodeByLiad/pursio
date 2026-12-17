@@ -1,0 +1,1 @@
+Adds a crypto donation address with a copy button on the Support screen.

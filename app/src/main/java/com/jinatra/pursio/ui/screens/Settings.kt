@@ -248,7 +248,19 @@ fun SupportScreen(onBack: () -> Unit) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             PCard {
                 Text("Free, with no ads", color = t.tx, style = MaterialTheme.typography.titleMedium)
-                Text("Pursio is open source (GPLv3) and funded by donations. If it helps you, a donation keeps it going. Donation links will be added before the first public release.", color = t.mut, style = MaterialTheme.typography.bodyMedium)
+                Text("Pursio is open source (GPLv3) and funded by donations. If it helps you, a donation keeps it going. Nothing is ever locked behind a payment.", color = t.mut, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+            }
+            val ctx = LocalContext.current
+            val addr = "0xbfdbd0ff6d0f756495ad87dfb34882d3b371229c"
+            var copied by remember { mutableStateOf(false) }
+            PCard {
+                Text("Donate with crypto", color = t.tx, style = MaterialTheme.typography.titleMedium)
+                Text("BNB Smart Chain (BEP-20) address. It takes BNB, or USDT on BNB Smart Chain. Send only on that network: coins sent on another network are lost.", color = t.mut, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+                Text(addr, color = t.tx, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
+                TonalButton(if (copied) "Copied" else "Copy address", androidx.compose.material.icons.Icons.Rounded.ContentCopy, {
+                    (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                        .setPrimaryClip(android.content.ClipData.newPlainText("Pursio donation address", addr)); copied = true
+                }, Modifier.fillMaxWidth().padding(top = 8.dp))
             }
         }
     }
