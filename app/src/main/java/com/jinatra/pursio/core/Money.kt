@@ -38,7 +38,8 @@ object Money {
             signed && minor > 0 -> "+"
             else -> ""
         }
-        return sign + symbol(currency) + body
+        // U+2060 keeps the sign glued to the figure: some scripts (the taka sign) otherwise let a line break fall between them.
+        return sign + symbol(currency) + "\u2060" + body
     }
 
     /** Plain editable text such as "12.50" (no symbol or grouping), for edit fields. */

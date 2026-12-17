@@ -104,8 +104,8 @@ private fun Headline(h: HomeState, vm: MainVm) {
     Column {
         Text("You can spend today", color = t.mut, style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.height(4.dp))
-        Text(Money.format(h.canSpendMinor, cur), color = t.tx, style = MaterialTheme.typography.displayLarge,
-            modifier = Modifier.semantics { contentDescription = "You can spend ${Money.format(h.canSpendMinor, cur)} today" })
+        Text(Money.format(h.canSpendMinor, cur), color = t.tx, style = MaterialTheme.typography.displayLarge, maxLines = 1, softWrap = false,
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "You can spend ${Money.format(h.canSpendMinor, cur)} today" })
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(if (p.overPace) Icons.Rounded.Warning else Icons.Rounded.Check, null, tint = if (p.overPace) t.warn else t.ok, modifier = Modifier.size(18.dp))
