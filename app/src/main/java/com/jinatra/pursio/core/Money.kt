@@ -11,7 +11,15 @@ object Money {
         Currency.getInstance(currency).defaultFractionDigits.coerceAtLeast(0)
     } catch (e: Exception) { 2 }
 
-    fun symbol(currency: String): String = try {
+    /** Familiar signs that Android would otherwise show as the three-letter code on an English phone. */
+    private val signs = mapOf(
+        "USD" to "$", "EUR" to "\u20AC", "GBP" to "\u00A3", "BDT" to "\u09F3", "INR" to "\u20B9", "PKR" to "Rs ", "NPR" to "Rs ", "LKR" to "Rs ",
+        "JPY" to "\u00A5", "CNY" to "\u00A5", "KRW" to "\u20A9", "TRY" to "\u20BA", "RUB" to "\u20BD", "NGN" to "\u20A6", "PHP" to "\u20B1",
+        "VND" to "\u20AB", "THB" to "\u0E3F", "ILS" to "\u20AA", "UAH" to "\u20B4", "AED" to "AED ", "SAR" to "SAR ", "MYR" to "RM ", "IDR" to "Rp ",
+        "AUD" to "A$", "CAD" to "C$", "NZD" to "NZ$", "SGD" to "S$", "HKD" to "HK$", "ZAR" to "R ", "EGP" to "E\u00A3", "KES" to "KSh ", "BRL" to "R$", "MXN" to "MX$",
+    )
+
+    fun symbol(currency: String): String = signs[currency] ?: try {
         Currency.getInstance(currency).getSymbol(Locale.getDefault())
     } catch (e: Exception) { currency }
 

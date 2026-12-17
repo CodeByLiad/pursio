@@ -20,7 +20,7 @@ data class Settings(
     val aiMode: String, val aiBaseUrl: String, val aiModel: String, val hasApiKey: Boolean,
     val lockEnabled: Boolean, val biometric: Boolean, val lockAfterSec: Int,
     val captureNotif: Boolean = false, val captureSms: Boolean = false, val autoAdd: Boolean = true, val billReminders: Boolean = false,
-    val profileName: String = "", val aiProvider: String = "openai", val reminderDays: Int = 2, val reminderMinute: Int = 540,
+    val profileName: String = "", val aiProvider: String = "openai", val reminderDays: Int = 2, val reminderMinute: Int = 540, val avatarVersion: Long = 0L,
 )
 
 data class HomeState(
@@ -40,7 +40,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     private fun read() = Settings(
         prefs.onboarded, prefs.currency, prefs.themeFamily, prefs.themeMode, prefs.autoAdjust, prefs.planApproved,
         prefs.demoData, prefs.aiMode, prefs.aiBaseUrl, prefs.aiModel, secrets.hasApiKey(), prefs.lockEnabled, prefs.biometric, prefs.lockAfterSec, prefs.captureNotif, prefs.captureSms, prefs.autoAdd, prefs.billReminders,
-        prefs.profileName, prefs.aiProvider, prefs.reminderDays, prefs.reminderMinute,
+        prefs.profileName, prefs.aiProvider, prefs.reminderDays, prefs.reminderMinute, prefs.avatarVersion,
     )
     fun refreshSettings() { _settings.value = read() }
     fun edit(block: Prefs.() -> Unit) { prefs.block(); refreshSettings() }
@@ -203,7 +203,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     fun dismissReview(id: String) = viewModelScope.launch { repo.dismissReview(id) }
     fun finishOnboarding(cur: String, acct: String, opening: Long, budget: Long, demo: Boolean) =
         viewModelScope.launch { repo.completeOnboarding(cur, acct, opening, budget, demo); refreshSettings() }
-    fun wipe() = viewModelScope.launch { repo.wipeAll(); secrets.putApiKey(""); prefs.aiMode = "none"; refreshSettings() }
+    fun wipe() = viewModelScope.launch { repo.wipeAll(); secrets.putApiKey(""); prefs.aiMode = "none"; com.jinatra.pursio.ui.components.AvatarStore.remove(getApplication()); prefs.avatarVersion = 0L; refreshSettings() }
     fun removeDemo() = viewModelScope.launch { repo.wipeAll(); repo.completeOnboarding(prefs.currency, "Cash", 0, 0, false); prefs.onboarded = true; refreshSettings() }
     fun loadDemo() = viewModelScope.launch { repo.loadDemo(prefs.currency); prefs.demoData = true; refreshSettings() }
     suspend fun backup(pw: CharArray): ByteArray = repo.exportBackup(pw)

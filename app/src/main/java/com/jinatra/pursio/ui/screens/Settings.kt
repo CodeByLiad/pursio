@@ -102,8 +102,20 @@ fun SettingsScreen(vm: MainVm, section: String?, onOpen: (String) -> Unit, onBac
             if (section == "profile") PCard {
                 Text("Profile", color = t.tx, style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(10.dp))
+                val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+                    if (uri != null && AvatarStore.save(ctx, uri)) vm.edit { avatarVersion = System.currentTimeMillis() } else if (uri != null) msg = "Could not use that picture"
+                }
+                Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Avatar(st.profileName, st.avatarVersion, 72.dp)
+                    Spacer(Modifier.width(16.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TonalButton(if (st.avatarVersion > 0) "Change picture" else "Add a picture", Icons.Rounded.PhotoCamera, { pick.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) })
+                        if (st.avatarVersion > 0) TextAction("Remove picture") { AvatarStore.remove(ctx); vm.edit { avatarVersion = 0L } }
+                    }
+                }
+                msg?.let { Text(it, color = t.warn, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 8.dp)) }
                 var nm by rememberSaveable { mutableStateOf(st.profileName) }
-                Field(nm, { nm = it.take(30); vm.edit { profileName = nm } }, "Your name", leading = Icons.Rounded.Person, supporting = "Shown on Home. Stays on this phone.")
+                Field(nm, { nm = it.take(30); vm.edit { profileName = nm } }, "Your name", leading = Icons.Rounded.Person, supporting = "Your greeting on Home uses this. The name and picture stay on this phone.")
             }
             if (section == "theme") {
                 PCard(gap = 12.dp) {

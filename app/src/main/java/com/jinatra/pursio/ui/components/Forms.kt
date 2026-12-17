@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import com.jinatra.pursio.data.CategoryE
 import com.jinatra.pursio.ui.theme.CardShape
 import com.jinatra.pursio.ui.theme.PT
+import com.jinatra.pursio.ui.theme.neg
 import com.jinatra.pursio.ui.theme.SmallShape
 
 /** The number is the point of these forms, so it is set large and coloured by what it does to your money. */
@@ -62,9 +63,12 @@ fun SegPills(options: List<Pair<String, String>>, selected: String, modifier: Mo
     Row(modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(t.surf).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         options.forEach { (id, label) ->
             val on = id == selected
-            Box(Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(14.dp)).background(if (on) t.pri else Color.Transparent)
+            // Money out is red and money in is green, wherever these two options appear.
+            val fill = when (id) { "expense" -> t.neg; "income" -> t.ok; else -> t.pri }
+            val ink = if (id == "expense" || id == "income") (if (t.dark) Color(0xFF0A0B10) else Color.White) else t.onPri
+            Box(Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(14.dp)).background(if (on) fill else Color.Transparent)
                 .clickable(role = Role.Tab) { onSelect(id) }.semantics { contentDescription = label + if (on) ", selected" else "" }, contentAlignment = Alignment.Center) {
-                Text(label, color = if (on) t.onPri else t.mut, style = MaterialTheme.typography.labelLarge, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
+                Text(label, color = if (on) ink else t.mut, style = MaterialTheme.typography.labelLarge, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
             }
         }
     }
