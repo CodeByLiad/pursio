@@ -252,6 +252,8 @@ fun MoreScreen(vm: MainVm, go: (String) -> Unit) {
             NavRow(Icons.Rounded.BarChart, "Reports", "Where your money went") { go("reports") }
             NavRow(Icons.Rounded.Category, "Categories", "Add and customise") { go("categories") }
             NavRow(Icons.Rounded.Group, "Split expenses", "Groups, shares and settling up") { go("split") }
+            NavRow(Icons.Rounded.EventRepeat, "Instalment plans", "EMI, DPS and FDR") { go("plans") }
+            NavRow(Icons.Rounded.AccountBalance, "Net worth", "All accounts, with your own exchange rates") { go("networth") }
         }
         PCard { NavRow(Icons.Rounded.AutoAwesome, "Pursio AI", "Chat, history and setup") { go("ai") } }
     }

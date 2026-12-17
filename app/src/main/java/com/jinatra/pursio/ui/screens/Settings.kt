@@ -66,12 +66,13 @@ fun SettingsScreen(vm: MainVm, section: String?, onOpen: (String) -> Unit, onBac
     val restorePick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) restoreBlob = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }
     }
-    val titles = mapOf("profile" to "Profile", "theme" to "Theme", "capture" to "Auto-capture", "reminders" to "Bill reminders", "data" to "Your data")
+    val titles = mapOf("profile" to "Profile", "currency" to "Currency", "theme" to "Theme", "capture" to "Auto-capture", "reminders" to "Bill reminders", "data" to "Your data")
     ScreenScaffold(titles[section] ?: "Settings", onBack) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (section == null) {
                 PCard(gap = 4.dp) {
                     NavRow(Icons.Rounded.Person, "Profile", st.profileName.ifBlank { "Your name" }) { onOpen("profile") }
+                    NavRow(Icons.Rounded.Paid, "Currency", st.currency + "  " + Money.symbol(st.currency).trim()) { onOpen("currency") }
                     NavRow(Icons.Rounded.Palette, "Theme", Themes.label(st.themeFamily) + ", " + st.themeMode) { onOpen("theme") }
                     NavRow(Icons.Rounded.AutoAwesome, "Pursio AI", when (st.aiMode) { "api" -> "Using your ${com.jinatra.pursio.ai.AiProviders.byId(st.aiProvider).label} key"; "local" -> "Model on this phone"; "rules" -> "Built-in rules only"; else -> "Not set up" }, onAi)
                 }
@@ -116,6 +117,25 @@ fun SettingsScreen(vm: MainVm, section: String?, onOpen: (String) -> Unit, onBac
                 msg?.let { Text(it, color = t.warn, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 8.dp)) }
                 var nm by rememberSaveable { mutableStateOf(st.profileName) }
                 Field(nm, { nm = it.take(30); vm.edit { profileName = nm } }, "Your name", leading = Icons.Rounded.Person, supporting = "Your greeting on Home uses this. The name and picture stay on this phone.")
+            }
+            if (section == "currency") {
+                PCard(gap = 8.dp) {
+                    Text("Your main currency", color = t.tx, style = MaterialTheme.typography.titleMedium)
+                    Text("Used for new accounts, budgets and totals. Changing it does not convert amounts you already saved. An account keeps the currency it was made with.", color = t.mut, style = MaterialTheme.typography.bodySmall)
+                }
+                val all = listOf("BDT" to "Bangladeshi taka", "USD" to "US dollar", "EUR" to "Euro", "GBP" to "Pound sterling", "INR" to "Indian rupee", "PKR" to "Pakistani rupee", "NPR" to "Nepalese rupee", "LKR" to "Sri Lankan rupee",
+                    "AED" to "UAE dirham", "SAR" to "Saudi riyal", "MYR" to "Malaysian ringgit", "SGD" to "Singapore dollar", "AUD" to "Australian dollar", "CAD" to "Canadian dollar", "JPY" to "Japanese yen", "CNY" to "Chinese yuan",
+                    "KRW" to "South Korean won", "TRY" to "Turkish lira", "RUB" to "Russian rouble", "NGN" to "Nigerian naira", "KES" to "Kenyan shilling", "ZAR" to "South African rand", "EGP" to "Egyptian pound", "BRL" to "Brazilian real", "MXN" to "Mexican peso", "IDR" to "Indonesian rupiah", "PHP" to "Philippine peso", "THB" to "Thai baht", "VND" to "Vietnamese dong")
+                PCard(gap = 0.dp) {
+                    all.forEach { (code, name) ->
+                        val on = st.currency == code
+                        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = androidx.compose.ui.semantics.Role.RadioButton) { vm.edit { currency = code } }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(Money.symbol(code).trim(), color = t.priText, style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(48.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) { Text(name, color = t.tx, style = MaterialTheme.typography.bodyLarge); Text(code, color = t.mut, style = MaterialTheme.typography.bodySmall) }
+                            if (on) Icon(Icons.Rounded.CheckCircle, "Selected", tint = t.priText)
+                        }
+                    }
+                }
             }
             if (section == "theme") {
                 PCard(gap = 12.dp) {

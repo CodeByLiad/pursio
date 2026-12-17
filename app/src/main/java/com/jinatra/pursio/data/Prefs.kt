@@ -38,6 +38,8 @@ class Prefs(ctx: Context) {
     var reminderMinute: Int get() = p.getInt("remMin", 9 * 60); set(v) = p.edit().putInt("remMin", v.coerceIn(0, 1439)).apply()
     /** Changes whenever the profile picture is set or removed; 0 means none. */
     var avatarVersion: Long get() = p.getLong("avatarV", 0L); set(v) = p.edit().putLong("avatarV", v).apply()
+    /** Exchange rates the user typed in: JSON map of currency code to how many units of the home currency one unit is worth. */
+    var rates: String get() = p.getString("rates", "{}") ?: "{}"; set(v) = p.edit().putString("rates", v).apply()
     var profileName: String get() = p.getString("profileName", "") ?: ""; set(v) = p.edit().putString("profileName", v.trim().take(30)).apply()
     var localModel: String get() = p.getString("localModel", "") ?: ""; set(v) = p.edit().putString("localModel", v).apply()
     var aiProvider: String get() = p.getString("aiProvider", "openai") ?: "openai"; set(v) = p.edit().putString("aiProvider", v).apply()

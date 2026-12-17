@@ -5,6 +5,16 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import java.util.UUID
 
+/**
+ * A fixed schedule: an EMI or loan instalment ("emi"), a monthly deposit scheme ("dps") or a one-off term deposit ("fdr").
+ * [amountMinor] is the monthly instalment for emi and dps, and the deposited sum for fdr. [rateBp] is the yearly rate in basis points.
+ */
+@Entity data class InstalmentE(
+    @PrimaryKey val id: String = newId(),
+    val kind: String, val name: String, val amountMinor: Long, val months: Int, val paid: Int = 0,
+    val dayOfMonth: Int = 1, val rateBp: Int = 0, val startAt: Long = System.currentTimeMillis(),
+)
+
 fun newId(): String = UUID.randomUUID().toString()
 
 @Entity data class AccountE(

@@ -48,7 +48,7 @@ object BackupCrypto {
 object BackupJson {
     val classes: List<Class<*>> = listOf(AccountE::class.java, CategoryE::class.java, TxnE::class.java, BudgetE::class.java, GoalE::class.java,
         BillE::class.java, DebtE::class.java, RecurringE::class.java, GroupE::class.java, MemberE::class.java,
-        SplitExpenseE::class.java, SplitShareE::class.java, SettlementE::class.java, DebtPaymentE::class.java, ChatE::class.java, ChatMsgE::class.java)
+        SplitExpenseE::class.java, SplitShareE::class.java, SettlementE::class.java, DebtPaymentE::class.java, ChatE::class.java, ChatMsgE::class.java, InstalmentE::class.java)
 
     private fun fieldsOf(c: Class<*>) = c.declaredFields.filter { !java.lang.reflect.Modifier.isStatic(it.modifiers) }.onEach { it.isAccessible = true }
 
@@ -82,6 +82,7 @@ object BackupJson {
             SplitShareE::class.java -> SplitShareE(s("id"), s("expenseId"), s("memberId"), l("shareMinor"))
             SettlementE::class.java -> SettlementE(s("id"), s("groupId"), s("fromId"), s("toId"), l("amountMinor"), l("occurredAt"))
             DebtPaymentE::class.java -> DebtPaymentE(s("id"), s("debtId"), l("amountMinor"), l("occurredAt"))
+            InstalmentE::class.java -> InstalmentE(s("id"), s("kind"), s("name"), l("amountMinor"), n("months"), n("paid"), n("dayOfMonth"), n("rateBp"), l("startAt"))
             ChatE::class.java -> ChatE(s("id"), s("title"), l("createdAt"), l("updatedAt"))
             ChatMsgE::class.java -> ChatMsgE(s("id"), s("chatId"), b("fromUser"), s("text"), l("at"))
             else -> error("unknown " + c)

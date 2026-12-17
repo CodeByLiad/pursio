@@ -14,6 +14,11 @@ interface PursioDao {
     @Query("SELECT * FROM GoalE ORDER BY name") fun goals(): Flow<List<GoalE>>
     @Query("SELECT * FROM BillE ORDER BY dueDay") fun bills(): Flow<List<BillE>>
     @Query("SELECT * FROM DebtE ORDER BY settled, person") fun debts(): Flow<List<DebtE>>
+    @Query("SELECT * FROM InstalmentE ORDER BY name") fun instalments(): Flow<List<InstalmentE>>
+    @Query("SELECT * FROM InstalmentE") suspend fun allInstalmentE(): List<InstalmentE>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun put(i: InstalmentE)
+    @Query("DELETE FROM InstalmentE WHERE id = :id") suspend fun deleteInstalment(id: String)
+    @Query("DELETE FROM InstalmentE") suspend fun wipeInstalments()
     @Query("SELECT * FROM ReviewItemE ORDER BY receivedAt DESC") fun reviews(): Flow<List<ReviewItemE>>
     @Query("SELECT * FROM LimitSnapshotE ORDER BY dateKey DESC LIMIT 1") fun lastSnapshot(): Flow<LimitSnapshotE?>
     @Query("SELECT * FROM LimitSnapshotE WHERE dateKey < :key ORDER BY dateKey DESC LIMIT 1") suspend fun snapshotBefore(key: Int): LimitSnapshotE?
@@ -124,7 +129,7 @@ interface PursioDao {
     entities = [AccountE::class, CategoryE::class, TxnE::class, BudgetE::class, GoalE::class,
         BillE::class, LimitSnapshotE::class, ReviewItemE::class, DebtE::class, RecurringE::class,
         GroupE::class, MemberE::class, SplitExpenseE::class, SplitShareE::class, SettlementE::class,
-        DebtPaymentE::class, ChatE::class, ChatMsgE::class],
-    version = 4, exportSchema = true,
+        DebtPaymentE::class, ChatE::class, ChatMsgE::class, InstalmentE::class],
+    version = 5, exportSchema = true,
 )
 abstract class PursioDb : RoomDatabase() { abstract fun dao(): PursioDao }

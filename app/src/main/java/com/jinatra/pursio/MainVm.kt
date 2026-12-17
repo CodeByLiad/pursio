@@ -69,6 +69,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     val allTxns = repo.allTxns.keep(emptyList())
     val budgets = repo.budgets.keep(emptyList())
     val goals = repo.goals.keep(emptyList())
+    val instalments = repo.instalments.keep(emptyList())
     val bills = repo.bills.keep(emptyList())
     val debts = repo.debts.keep(emptyList())
     val reviews = repo.reviews.keep(emptyList())
@@ -191,6 +192,14 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     fun setCategoryBudget(cat: String, minor: Long) = viewModelScope.launch { repo.setCategoryBudget(cat, minor, budgets.value) }
     fun approvePlan() { edit { planApproved = true } }
     fun saveGoal(g: GoalE) = viewModelScope.launch { repo.saveGoal(g) }
+    fun saveInstalment(i: com.jinatra.pursio.data.InstalmentE) = viewModelScope.launch { repo.saveInstalment(i) }
+    fun deleteInstalment(id: String) = viewModelScope.launch { repo.deleteInstalment(id) }
+    /** Counts one more instalment as paid. An EMI also becomes an expense today, so the budget sees it; DPS and FDR are savings and are not spending. */
+    fun payInstalment(i: com.jinatra.pursio.data.InstalmentE) = viewModelScope.launch {
+        if (i.paid >= i.months) return@launch
+        repo.saveInstalment(i.copy(paid = i.paid + 1))
+        if (i.kind == "emi") accounts.value.firstOrNull { !it.archived }?.let { repo.addTxn(TxnE(accountId = it.id, kind = "expense", amountMinor = i.amountMinor, categoryId = null, merchant = i.name, note = "Instalment ${i.paid + 1} of ${i.months}", occurredAt = System.currentTimeMillis(), source = "manual")) }
+    }
     fun deleteGoal(id: String) = viewModelScope.launch { repo.deleteGoal(id) }
     fun contribute(g: GoalE, minor: Long) = viewModelScope.launch { repo.contribute(g, minor) }
     fun saveBill(b: BillE) = viewModelScope.launch { repo.saveBill(b) }

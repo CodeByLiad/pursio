@@ -38,6 +38,12 @@ private val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
     }
 }
 
+private val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
+    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `InstalmentE` (`id` TEXT NOT NULL, `kind` TEXT NOT NULL, `name` TEXT NOT NULL, `amountMinor` INTEGER NOT NULL, `months` INTEGER NOT NULL, `paid` INTEGER NOT NULL, `dayOfMonth` INTEGER NOT NULL, `rateBp` INTEGER NOT NULL, `startAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+    }
+}
+
 /** Alerts for the same payment that arrive within this long of each other are treated as one. */
 internal const val DUP_WINDOW = 20 * 60_000L
 
@@ -48,7 +54,7 @@ class Repository(ctx: Context, val prefs: Prefs) {
     init {
         System.loadLibrary("sqlcipher")
         val factory = SupportOpenHelperFactory(Keys.databaseKey(ctx))
-        db = Room.databaseBuilder(ctx, PursioDb::class.java, "pursio.db").openHelperFactory(factory).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
+        db = Room.databaseBuilder(ctx, PursioDb::class.java, "pursio.db").openHelperFactory(factory).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
         dao = db.dao()
     }
 
@@ -111,6 +117,10 @@ class Repository(ctx: Context, val prefs: Prefs) {
         return dao.billsNow().filter { it.lastPaidMonth != key && it.dueDay - today.dayOfMonth <= ahead.coerceIn(0, 30) }
     }
 
+    val instalments get() = dao.instalments()
+    suspend fun saveInstalment(i: InstalmentE) = dao.put(i)
+    suspend fun deleteInstalment(id: String) = dao.deleteInstalment(id)
+
     val groups get() = dao.groups()
     val members get() = dao.members()
     val splitExpenses get() = dao.splitExpenses()
@@ -170,6 +180,7 @@ class Repository(ctx: Context, val prefs: Prefs) {
         GoalE::class.java -> dao.allGoalE()
         BillE::class.java -> dao.allBillE()
         DebtE::class.java -> dao.allDebtE()
+        InstalmentE::class.java -> dao.allInstalmentE()
         RecurringE::class.java -> dao.allRecurringE()
         GroupE::class.java -> dao.allGroupE()
         MemberE::class.java -> dao.allMemberE()
@@ -203,6 +214,7 @@ class Repository(ctx: Context, val prefs: Prefs) {
             is GoalE -> dao.put(r)
             is BillE -> dao.put(r)
             is DebtE -> dao.put(r)
+            is InstalmentE -> dao.put(r)
             is RecurringE -> dao.put(r)
             is GroupE -> dao.put(r)
             is MemberE -> dao.put(r)
@@ -421,7 +433,7 @@ class Repository(ctx: Context, val prefs: Prefs) {
     suspend fun wipeAll() {
         dao.wipeRecurring(); dao.wipeGroups(); dao.wipeMembers(); dao.wipeSplitExpenses(); dao.wipeSplitShares(); dao.wipeSettlements()
         dao.wipeTxns(); dao.wipeAccounts(); dao.wipeCategories(); dao.wipeBudgets(); dao.wipeGoals()
-        dao.wipeBills(); dao.wipeDebts(); dao.wipeDebtPayments(); dao.wipeChatMsgs(); dao.wipeChats(); dao.wipeReviews(); dao.wipeSnapshots()
+        dao.wipeBills(); dao.wipeDebts(); dao.wipeInstalments(); dao.wipeDebtPayments(); dao.wipeChatMsgs(); dao.wipeChats(); dao.wipeReviews(); dao.wipeSnapshots()
         prefs.onboarded = false; prefs.demoData = false; prefs.planApproved = false
     }
 

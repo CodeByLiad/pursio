@@ -142,6 +142,9 @@ private fun AppRoot(vm: MainVm) {
             composable("bill/{id}") { BillEditScreen(vm, it.arguments?.getString("id")?.takeIf { s -> s != "new" }, { go("cat/new") }) { back() } }
             composable("repeat/{id}") { RepeatEditScreen(vm, it.arguments?.getString("id")?.takeIf { s -> s != "new" }, { go("cat/new") }) { back() } }
             composable("debt/{id}") { DebtScreen(vm, it.arguments?.getString("id") ?: "new") { back() } }
+            composable("plans") { PlansScreen(vm, { back() }) { go("plan/${it ?: "new"}") } }
+            composable("plan/{id}") { PlanEditScreen(vm, it.arguments?.getString("id")?.takeIf { s -> s != "new" }) { back() } }
+            composable("networth") { NetWorthScreen(vm) { back() } }
             composable("categories") { CategoriesScreen(vm, { back() }) { go("cat/$it") } }
             composable("cat/{id}") { CategoryEditScreen(vm, it.arguments?.getString("id") ?: "new") { back() } }
             composable("accounts") { AccountsScreen(vm) { back() } }
