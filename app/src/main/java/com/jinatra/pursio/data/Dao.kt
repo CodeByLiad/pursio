@@ -85,6 +85,30 @@ interface PursioDao {
     @Query("DELETE FROM ReviewItemE WHERE receivedAt < :before") suspend fun purgeReviews(before: Long)
     @Query("DELETE FROM BudgetE WHERE categoryId = :cat") suspend fun deleteBudgetFor(cat: String)
 
+    @Query("SELECT * FROM DebtPaymentE ORDER BY occurredAt DESC") fun debtPayments(): Flow<List<DebtPaymentE>>
+    @Query("SELECT * FROM DebtPaymentE") suspend fun allDebtPaymentE(): List<DebtPaymentE>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun put(p: DebtPaymentE)
+    @Query("DELETE FROM DebtPaymentE WHERE id = :id") suspend fun deleteDebtPayment(id: String)
+    @Query("DELETE FROM DebtPaymentE WHERE debtId = :id") suspend fun deletePaymentsOf(id: String)
+    @Query("DELETE FROM DebtPaymentE") suspend fun wipeDebtPayments()
+
+    @Query("SELECT * FROM ChatE ORDER BY updatedAt DESC") fun chats(): Flow<List<ChatE>>
+    @Query("SELECT * FROM ChatMsgE ORDER BY at") fun chatMsgs(): Flow<List<ChatMsgE>>
+    @Query("SELECT * FROM ChatE") suspend fun allChatE(): List<ChatE>
+    @Query("SELECT * FROM ChatMsgE") suspend fun allChatMsgE(): List<ChatMsgE>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun put(c: ChatE)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun put(m: ChatMsgE)
+    @Query("DELETE FROM ChatMsgE WHERE chatId = :id") suspend fun deleteMsgsOf(id: String)
+    @Query("DELETE FROM ChatE WHERE id = :id") suspend fun deleteChat(id: String)
+    @Query("DELETE FROM ChatE") suspend fun wipeChats()
+    @Query("DELETE FROM ChatMsgE") suspend fun wipeChatMsgs()
+
+    @Query("DELETE FROM CategoryE WHERE id = :id") suspend fun deleteCategory(id: String)
+    @Query("UPDATE TxnE SET categoryId = NULL WHERE categoryId = :id") suspend fun clearCategoryOnTxns(id: String)
+    @Query("UPDATE BillE SET categoryId = NULL WHERE categoryId = :id") suspend fun clearCategoryOnBills(id: String)
+    @Query("UPDATE RecurringE SET categoryId = NULL WHERE categoryId = :id") suspend fun clearCategoryOnRecurring(id: String)
+    @Query("UPDATE AccountE SET archived = 1 WHERE id = :id") suspend fun archiveAccount(id: String)
+
     @Query("DELETE FROM TxnE") suspend fun wipeTxns()
     @Query("DELETE FROM AccountE") suspend fun wipeAccounts()
     @Query("DELETE FROM CategoryE") suspend fun wipeCategories()
@@ -99,7 +123,8 @@ interface PursioDao {
 @Database(
     entities = [AccountE::class, CategoryE::class, TxnE::class, BudgetE::class, GoalE::class,
         BillE::class, LimitSnapshotE::class, ReviewItemE::class, DebtE::class, RecurringE::class,
-        GroupE::class, MemberE::class, SplitExpenseE::class, SplitShareE::class, SettlementE::class],
-    version = 3, exportSchema = true,
+        GroupE::class, MemberE::class, SplitExpenseE::class, SplitShareE::class, SettlementE::class,
+        DebtPaymentE::class, ChatE::class, ChatMsgE::class],
+    version = 4, exportSchema = true,
 )
 abstract class PursioDb : RoomDatabase() { abstract fun dao(): PursioDao }

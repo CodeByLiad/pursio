@@ -44,15 +44,7 @@ fun HomeScreen(vm: MainVm, onReview: () -> Unit, onTxns: () -> Unit, onSettings:
     val cur = h.currency
     var table by rememberSaveable { mutableStateOf(false) }
     val p = h.plan
-    LazyColumn(Modifier.fillMaxSize().background(t.bg).statusBarsPadding(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 130.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Pursio", color = t.mut, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(start = 2.dp))
-                RoundIcon(Icons.Rounded.Notifications, "Notifications", onNotifications)
-                Spacer(Modifier.width(8.dp))
-                RoundIcon(Icons.Rounded.Person, "Settings", onSettings)
-            }
-        }
+    LazyColumn(Modifier.fillMaxSize().background(t.bg), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 130.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (p == null) {
             item {
                 PCard {
@@ -110,7 +102,7 @@ private fun Headline(h: HomeState, vm: MainVm) {
     val t = PT.c; val p = h.plan!!; val cur = h.currency
     val under = -p.paceDeltaMinor
     Column {
-        Text("You can spend today", color = t.mut, style = MaterialTheme.typography.bodyLarge)
+        Text(vm.settings.value.profileName.let { if (it.isBlank()) "You can spend today" else "Hi $it, you can spend today" }, color = t.mut, style = MaterialTheme.typography.bodyLarge)
         Text(Money.format(h.canSpendMinor, cur), color = t.tx, style = MaterialTheme.typography.displayLarge,
             modifier = Modifier.semantics { contentDescription = "You can spend ${Money.format(h.canSpendMinor, cur)} today" })
         Spacer(Modifier.height(6.dp))

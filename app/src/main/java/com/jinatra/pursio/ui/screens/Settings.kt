@@ -36,7 +36,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(vm: MainVm, onBack: () -> Unit, onPin: () -> Unit, onAi: () -> Unit, onPrivacy: () -> Unit) {
+fun SettingsScreen(vm: MainVm, onBack: () -> Unit, onPin: () -> Unit, onAi: () -> Unit, onPrivacy: () -> Unit, onSupport: () -> Unit) {
     val t = PT.c
     val st by vm.settings.collectAsState()
     val ctx = LocalContext.current
@@ -66,6 +66,12 @@ fun SettingsScreen(vm: MainVm, onBack: () -> Unit, onPin: () -> Unit, onAi: () -
     }
     ScreenScaffold("Settings", onBack) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            PCard {
+                Text("Profile", color = t.tx, style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(10.dp))
+                var nm by rememberSaveable { mutableStateOf(st.profileName) }
+                Field(nm, { nm = it.take(30); vm.edit { profileName = nm } }, "Your name", leading = Icons.Rounded.Person, supporting = "Shown on Home. Stays on this phone.")
+            }
             PCard {
                 Text("Theme", color = t.tx, style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(10.dp))
@@ -105,7 +111,7 @@ fun SettingsScreen(vm: MainVm, onBack: () -> Unit, onPin: () -> Unit, onAi: () -
             RemindersPanel(vm, st)
             PCard {
                 Text("AI", color = t.tx, style = MaterialTheme.typography.titleMedium)
-                NavRow(Icons.Rounded.AutoAwesome, "Pursio AI", when (st.aiMode) { "api" -> "Using your key: ${st.aiModel}"; "local" -> "Local model"; else -> "Not set up" }, onAi)
+                NavRow(Icons.Rounded.AutoAwesome, "Pursio AI", when (st.aiMode) { "api" -> "Using your ${com.jinatra.pursio.ai.AiProviders.byId(st.aiProvider).label} key"; "local" -> "Model on this phone"; "rules" -> "Built-in rules only"; else -> "Not set up" }, onAi)
             }
             PCard {
                 Text("Your data", color = t.tx, style = MaterialTheme.typography.titleMedium)
@@ -117,7 +123,11 @@ fun SettingsScreen(vm: MainVm, onBack: () -> Unit, onPin: () -> Unit, onAi: () -
                 NavRow(Icons.Rounded.DeleteForever, "Erase everything", "Cannot be undone") { confirmWipe = true }
                 msg?.let { Text(it, color = t.ok, style = MaterialTheme.typography.bodyMedium) }
             }
-            Text("Pursio 0.1.0 \u00B7 by Jinatra \u00B7 GPLv3", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(4.dp))
+            PCard {
+                Text("About", color = t.tx, style = MaterialTheme.typography.titleMedium)
+                NavRow(Icons.Rounded.Favorite, "Support Pursio", "Free and open source", onSupport)
+            }
+            Text("Pursio 0.2.0 \u00B7 by Jinatra \u00B7 GPLv3", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(4.dp))
         }
     }
     if (backupAsk) {
@@ -154,12 +164,12 @@ fun PrivacyScreen(onBack: () -> Unit) {
     val t = PT.c
     ScreenScaffold("Privacy policy", onBack) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("Pursio by Jinatra \u00B7 Version 0.1 \u00B7 Updated 17 December 2026", color = t.mut, style = MaterialTheme.typography.bodySmall)
+            Text("Pursio by Jinatra \u00B7 Version 0.2 \u00B7 Updated 17 December 2026", color = t.mut, style = MaterialTheme.typography.bodySmall)
             Text("The short version: your money data stays on your phone. Jinatra has no server, no accounts and no analytics for Pursio, so we cannot see your data.", color = t.tx, style = MaterialTheme.typography.bodyLarge)
             listOf(
-                "What Pursio stores" to "Your accounts, transactions, budgets, goals, bills, debts, repeating items and split groups. They live in a database on this phone, encrypted with a key that is kept in the Android Keystore. Settings such as your theme and currency are stored on the phone too. Android backup is switched off for Pursio, so this data is not copied to your Google account.",
+                "What Pursio stores" to "Your name if you enter one, accounts, transactions, budgets, goals, bills, debts and their payments, repeating items, split groups and your AI chats. They live in a database on this phone, encrypted with a key that is kept in the Android Keystore. Settings such as your theme and currency are stored on the phone too. Android backup is switched off for Pursio, so this data is not copied to your Google account.",
                 "What Pursio can read, only if you allow it" to "Payment notifications: off until you turn it on here and give Notification access in Android. Pursio looks at notifications from all apps to find payments, keeps only what looks like a payment, and ignores the rest.\nText messages: off until you turn it on and allow SMS. One-time codes and promotions are ignored.\nA message Pursio is not sure about is kept for 7 days in Needs review so you can decide, then deleted. Messages are never uploaded.\nNotifications from Pursio itself, such as bill reminders, are optional.",
-                "What leaves your phone" to "With every optional feature off, Pursio makes no network requests.\nAI with your own key: when you chat, Pursio sends a short summary of your plan figures and your question to the service address you entered, over https. It never sends your transactions or message text. Your key is stored encrypted on the phone. The AI provider's own privacy terms apply to what you send them.\nPursio has no ads, tracking, crash reporting, Firebase or Google Play Services.",
+                "What leaves your phone" to "With every optional feature off, Pursio makes no network requests.\nDownloading an on-phone AI model: only if you tap Download, Pursio fetches the model file from huggingface.co (a plain file request, nothing about you is sent). After that the model runs on the phone.\nAI with your own key: when you chat, Pursio sends a short summary of your plan figures and your question to the service address you entered, over https. It never sends your transactions or message text. Your key is stored encrypted on the phone. The AI provider's own privacy terms apply to what you send them.\nPursio has no ads, tracking, crash reporting, Firebase or Google Play Services.",
                 "App lock" to "A PIN you choose, optionally with fingerprint or face. The PIN is stored as a salted hash. After five wrong tries the lock makes you wait. While the lock is on, Pursio hides its content from screenshots and the recent-apps view.",
                 "Backups and exports" to "An encrypted backup is a file protected by a password only you know. If you lose the password, nobody can recover it, including Jinatra. A CSV export is plain text: keep it somewhere safe. Pursio only writes these files where you choose.",
                 "Sharing" to "Split summaries are shared only when you tap Share, through the app you pick. The people in a split group do not need Pursio and are stored only as names on your phone.",

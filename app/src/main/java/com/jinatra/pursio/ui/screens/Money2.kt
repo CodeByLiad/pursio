@@ -10,6 +10,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.draw.clip
+import com.jinatra.pursio.ui.theme.SmallShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -36,136 +38,48 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.time.YearMonth
 
-// ---------------------------------------------------------------- Bills
-@Composable
-fun BillsScreen(vm: MainVm, onEdit: (String?) -> Unit) {
-    val t = PT.c
-    val cur = vm.settings.value.currency
-    val bills by vm.bills.collectAsState()
-    val key = Dates.ymKey(Dates.today())
-    val due = bills.filter { it.lastPaidMonth != key }.sortedBy { it.dueDay }
-    val paid = bills.filter { it.lastPaidMonth == key }
-    val today = Dates.today().dayOfMonth
-    LazyColumn(Modifier.fillMaxSize().background(t.bg).statusBarsPadding(), contentPadding = PaddingValues(20.dp, 8.dp, 20.dp, 130.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { Text("Bills", color = t.tx, style = MaterialTheme.typography.headlineMedium) }
-        item { Text("${Money.format(due.sumOf { it.amountMinor }, cur)} still due this month", color = t.mut, style = MaterialTheme.typography.bodyLarge) }
-        if (bills.isEmpty()) item { PCard { EmptyState("No bills yet", "Add rent, internet or a subscription and Pursio reminds you.", "Add a bill") { onEdit(null) } } }
-        item { if (due.isNotEmpty()) SectionLabel("Due") }
-        items(due, key = { it.id }) { b ->
-            val late = b.dueDay < today
-            PCard(onClick = { onEdit(b.id) }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(b.name, color = t.tx, style = MaterialTheme.typography.titleMedium)
-                        Text(if (late) "Was due on the ${ordinal(b.dueDay)}" else "Due on the ${ordinal(b.dueDay)}", color = if (late) t.warn else t.mut, style = MaterialTheme.typography.bodySmall)
-                    }
-                    Text(Money.format(b.amountMinor, cur), color = t.tx, style = MaterialTheme.typography.titleMedium)
-                }
-                Spacer(Modifier.height(8.dp))
-                GhostButton("Mark paid", { vm.payBill(b) }, Modifier.fillMaxWidth())
-            }
-        }
-        item { if (paid.isNotEmpty()) SectionLabel("Paid this month") }
-        items(paid, key = { "p" + it.id }) { b ->
-            PCard(onClick = { onEdit(b.id) }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Check, null, tint = t.ok); Spacer(Modifier.width(10.dp))
-                    Text(b.name, color = t.tx, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    Text(Money.format(b.amountMinor, cur), color = t.mut, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-        }
-        item { GhostButton("Add a bill", { onEdit(null) }, Modifier.fillMaxWidth()) }
-    }
-}
-private fun ordinal(n: Int) = Dates.ordinal(n)
-
-@Composable
-fun BillEditScreen(vm: MainVm, id: String?, onDone: () -> Unit) {
-    val cur = vm.settings.value.currency
-    val bills by vm.bills.collectAsState()
-    val b = bills.firstOrNull { it.id == id }
-    var name by rememberSaveable { mutableStateOf(b?.name ?: "") }
-    var amt by rememberSaveable { mutableStateOf(b?.let { Money.plain(it.amountMinor, cur) } ?: "") }
-    var day by rememberSaveable { mutableStateOf(b?.dueDay?.toString() ?: "") }
-    val av = Money.parse(amt, cur); val dv = day.toIntOrNull()
-    ScreenScaffold(if (b == null) "New bill" else b.name, onDone) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Field(name, { name = it }, "Name")
-            Field(amt, { amt = it }, "Amount ($cur)", keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), isError = amt.isNotEmpty() && av == null)
-            Field(day, { day = it.filter(Char::isDigit).take(2) }, "Day of the month (1 to 28)", keyboard = KeyboardOptions(keyboardType = KeyboardType.Number), isError = day.isNotEmpty() && (dv == null || dv !in 1..28))
-            PrimaryButton("Save", { vm.saveBill((b ?: BillE(name = "", amountMinor = 0, dueDay = 1, categoryId = "c-bills")).copy(name = name.trim(), amountMinor = av!!, dueDay = dv!!)); onDone() },
-                enabled = name.isNotBlank() && av != null && av > 0 && dv != null && dv in 1..28)
-            if (b != null) TextAction("Delete bill") { vm.deleteBill(b.id); onDone() }
-        }
-    }
-}
-
-// ---------------------------------------------------------------- More hub
-@Composable
-fun MoreScreen(vm: MainVm, go: (String) -> Unit) {
-    val t = PT.c
-    val rev by vm.reviews.collectAsState()
-    Column(Modifier.fillMaxSize().background(t.bg).statusBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp, 8.dp, 20.dp, 130.dp)) {
-        Text("More", color = t.tx, style = MaterialTheme.typography.headlineMedium)
-        Spacer(Modifier.height(12.dp))
-        PCard {
-            NavRow(Icons.Rounded.AccountBalanceWallet, "Accounts", "Cash, bank and cards") { go("accounts") }
-            NavRow(Icons.AutoMirrored.Rounded.ReceiptLong, "Transactions", "Search and edit") { go("txns") }
-            NavRow(Icons.Rounded.MarkEmailUnread, "Needs review", if (rev.isEmpty()) "Nothing waiting" else "${rev.size} waiting") { go("review") }
-            NavRow(Icons.Rounded.BarChart, "Reports", "Where your money went") { go("reports") }
-            NavRow(Icons.Rounded.Repeat, "Repeating", "Salary, rent and other monthly items") { go("repeating") }
-            NavRow(Icons.Rounded.Group, "Split expenses", "Groups, shares and settling up") { go("split") }
-            NavRow(Icons.Rounded.Handshake, "Debts and loans", "Lent and borrowed") { go("debts") }
-        }
-        Spacer(Modifier.height(12.dp))
-        PCard {
-            NavRow(Icons.Rounded.AutoAwesome, "Pursio AI", "Plan with your own key or a local model") { go("ai") }
-            NavRow(Icons.Rounded.Settings, "Settings", "Theme, lock, data") { go("settings") }
-            NavRow(Icons.Rounded.PrivacyTip, "Privacy policy", "What stays on this phone") { go("privacy") }
-            NavRow(Icons.Rounded.Favorite, "Support Pursio", "Free and open source") { go("support") }
-        }
-    }
-}
-
 // ---------------------------------------------------------------- Accounts
 @Composable
 fun AccountsScreen(vm: MainVm, onBack: () -> Unit) {
     val t = PT.c
     val accts by vm.accounts.collectAsState(); val bal by vm.balances.collectAsState()
     var add by rememberSaveable { mutableStateOf(false) }
+    var editId by rememberSaveable { mutableStateOf<String?>(null) }
     ScreenScaffold("Accounts", onBack) {
-        Column(Modifier.padding(horizontal = 20.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            val groups = accts.groupBy { it.currency }
-            groups.forEach { (cur, list) ->
-                Text("Total in $cur", color = t.mut, style = MaterialTheme.typography.labelLarge)
-                Text(Money.format(list.sumOf { bal[it.id] ?: 0L }, cur), color = t.tx, style = MaterialTheme.typography.headlineMedium)
+        Column(Modifier.padding(horizontal = 20.dp).verticalScroll(rememberScrollState()).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            accts.groupBy { it.currency }.forEach { (cur, list) ->
+                PCard { Text("Total in $cur", color = t.mut, style = MaterialTheme.typography.labelLarge); Text(Money.format(list.sumOf { bal[it.id] ?: 0L }, cur), color = t.tx, style = MaterialTheme.typography.headlineMedium) }
             }
+            PrimaryButton("Add an account", { add = true })
             accts.forEach { a ->
-                PCard { Row(verticalAlignment = Alignment.CenterVertically) {
+                PCard(onClick = { editId = a.id }) { Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconBadge(when (a.type) { "cash" -> Icons.Rounded.Payments; "card" -> Icons.Rounded.CreditCard; "wallet" -> Icons.Rounded.AccountBalanceWallet; else -> Icons.Rounded.AccountBalance }, t.priText); Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) { Text(a.name, color = t.tx, style = MaterialTheme.typography.titleMedium); Text(a.type.replaceFirstChar { it.uppercase() } + " \u00B7 " + a.currency, color = t.mut, style = MaterialTheme.typography.bodySmall) }
                     Text(Money.format(bal[a.id] ?: 0, a.currency), color = t.tx, style = MaterialTheme.typography.titleMedium)
                 } }
             }
-            GhostButton("Add an account", { add = true }, Modifier.fillMaxWidth())
         }
     }
-    if (add) AddAccountDialog(vm.settings.value.currency, { add = false }) { vm.saveAccount(it); add = false }
+    val editing = accts.firstOrNull { it.id == editId }
+    if (add || editing != null) AccountDialog(vm.settings.value.currency, editing, canArchive = accts.size > 1, { add = false; editId = null }, { vm.archiveAccount(it.id); editId = null }) { vm.saveAccount(it); add = false; editId = null }
 }
 
 @Composable
-private fun AddAccountDialog(defCur: String, onDismiss: () -> Unit, onSave: (AccountE) -> Unit) {
-    var name by rememberSaveable { mutableStateOf("") }; var cur by rememberSaveable { mutableStateOf(defCur) }; var open by rememberSaveable { mutableStateOf("") }
-    var type by rememberSaveable { mutableStateOf("bank") }
+private fun AccountDialog(defCur: String, existing: AccountE?, canArchive: Boolean, onDismiss: () -> Unit, onArchive: (AccountE) -> Unit, onSave: (AccountE) -> Unit) {
+    var name by rememberSaveable { mutableStateOf(existing?.name ?: "") }; var cur by rememberSaveable { mutableStateOf(existing?.currency ?: defCur) }
+    var open by rememberSaveable { mutableStateOf(existing?.let { Money.plain(it.openingMinor, it.currency) } ?: "") }
+    var type by rememberSaveable { mutableStateOf(existing?.type ?: "bank") }
     val ov = if (open.isBlank()) 0L else Money.parse(open, cur)
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("New account") }, text = {
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (existing == null) "New account" else "Edit account") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Field(name, { name = it }, "Name")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("cash", "bank", "card", "wallet").forEach { Chip(type == it, { type = it }, { Text(it) }) } }
-            Field(cur, { cur = it.uppercase().take(3) }, "Currency code")
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("cash", "bank", "card", "wallet").forEach { Chip(type == it, { type = it }, { Text(it.replaceFirstChar { c -> c.uppercase() }) }) } }
+            if (existing == null) Field(cur, { cur = it.uppercase().take(3) }, "Currency code") else Text("Currency: $cur (cannot change once money has moved)", color = PT.c.mut, style = MaterialTheme.typography.bodySmall)
             Field(open, { open = it }, "Opening balance", keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), isError = ov == null)
+            if (existing != null && canArchive) TextAction("Archive this account") { onArchive(existing) }
         }
-    }, confirmButton = { TextButton({ onSave(AccountE(name = name.trim(), type = type, currency = cur, openingMinor = ov ?: 0)) }, enabled = name.isNotBlank() && cur.length == 3 && ov != null) { Text("Save") } },
+    }, confirmButton = { TextButton({ onSave((existing ?: AccountE(name = "", type = type, currency = cur)).copy(name = name.trim(), type = type, currency = cur, openingMinor = ov ?: 0)) }, enabled = name.isNotBlank() && cur.length == 3 && ov != null) { Text("Save") } },
         dismissButton = { TextButton(onDismiss) { Text("Cancel") } })
 }
 
@@ -176,59 +90,33 @@ fun ReviewScreen(vm: MainVm, onBack: () -> Unit) {
     val rev by vm.reviews.collectAsState(); val cats by vm.categories.collectAsState()
     val cur = vm.settings.value.currency
     ScreenScaffold("Needs review", onBack) {
-        LazyColumn(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+        LazyColumn(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(top = 4.dp, bottom = 32.dp)) {
+            item { if (rev.isNotEmpty()) Text("Pursio was not sure about these. Pick a category and add them, or ignore.", color = t.mut, style = MaterialTheme.typography.bodyMedium) }
             if (rev.isEmpty()) item { EmptyState("All clear", "Messages Pursio could not read with confidence show up here.") }
             items(rev, key = { it.id }) { r ->
                 var cat by rememberSaveable { mutableStateOf<String?>(null) }
-                PCard {
-                    Text(r.merchant, color = t.tx, style = MaterialTheme.typography.titleMedium)
-                    Text((if (r.amountMinor < 0) "+" else "") + Money.format(kotlin.math.abs(r.amountMinor), cur) + " \u00B7 from ${if (r.source == "sms") "an SMS" else "a ${r.source}"}", color = if (r.amountMinor < 0) t.ok else t.neg, style = MaterialTheme.typography.bodyMedium)
-                    Text("\u201C${r.rawText}\u201D", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 6.dp))
-                    @OptIn(ExperimentalLayoutApi::class)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { cats.filter { it.kind == if (r.amountMinor < 0) "income" else "expense" }.forEach { c -> Chip(cat == c.id, { cat = c.id }, { Text(c.name) }, Modifier.heightIn(min = 48.dp)) } }
-                    Row { TextAction("Ignore") { vm.dismissReview(r.id) }; Spacer(Modifier.weight(1f)); TextAction(if (r.amountMinor < 0) "Add income" else "Add expense") { vm.acceptReview(r, cat) } }
-                }
-            }
-        }
-    }
-}
-
-// ---------------------------------------------------------------- Debts
-@Composable
-fun DebtsScreen(vm: MainVm, onBack: () -> Unit) {
-    val t = PT.c
-    val debts by vm.debts.collectAsState(); val cur = vm.settings.value.currency
-    var add by rememberSaveable { mutableStateOf(false) }
-    val owedToMe = debts.filter { !it.settled && it.direction == "lent" }.sumOf { it.amountMinor }
-    val iOwe = debts.filter { !it.settled && it.direction == "borrowed" }.sumOf { it.amountMinor }
-    ScreenScaffold("Debts and loans", onBack) {
-        Column(Modifier.padding(horizontal = 20.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            PCard { Row { Column(Modifier.weight(1f)) { Text("Owed to you", color = t.mut, style = MaterialTheme.typography.labelLarge); Text(Money.format(owedToMe, cur), color = t.ok, style = MaterialTheme.typography.titleLarge) }
-                Column(Modifier.weight(1f)) { Text("You owe", color = t.mut, style = MaterialTheme.typography.labelLarge); Text(Money.format(iOwe, cur), color = t.neg, style = MaterialTheme.typography.titleLarge) } } }
-            if (debts.isEmpty()) EmptyState("Nothing here", "Track money you lent or borrowed so it is not forgotten.")
-            debts.forEach { d ->
-                PCard { Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(d.person, color = t.tx, style = MaterialTheme.typography.titleMedium)
-                        Text((if (d.direction == "lent") "You lent" else "You borrowed") + (d.dueDate?.let { " \u00B7 back by ${Dates.toDate(it)}" } ?: "") + if (d.settled) " \u00B7 settled" else "", color = t.mut, style = MaterialTheme.typography.bodySmall)
+                val inc = r.amountMinor < 0
+                Column(Modifier.fillMaxWidth().clip(com.jinatra.pursio.ui.theme.CardShape).background(t.surf).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Row(verticalAlignment = Alignment.Top) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(r.merchant.ifBlank { "Unknown" }, color = t.tx, style = MaterialTheme.typography.titleLarge)
+                            Text("From ${if (r.source == "sms") "an SMS" else "a notification"}", color = t.mut, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text((if (inc) "+" else "\u2212") + Money.format(kotlin.math.abs(r.amountMinor), cur), color = if (inc) t.ok else t.neg, style = MaterialTheme.typography.titleLarge)
                     }
-                    Text(Money.format(d.amountMinor, cur), color = if (d.settled) t.mut else if (d.direction == "lent") t.ok else t.neg, style = MaterialTheme.typography.titleMedium)
+                    Text("\u201C${r.rawText}\u201D", color = t.mut, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth().clip(SmallShape).background(t.bg).padding(12.dp))
+                    Text("Category", color = t.mut, style = MaterialTheme.typography.labelLarge)
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        cats.filter { it.kind == if (inc) "income" else "expense" }.forEach { c -> Chip(cat == c.id, { cat = if (cat == c.id) null else c.id }, { Text(c.name) }, Modifier.heightIn(min = 44.dp)) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        GhostButton("Ignore", { vm.dismissReview(r.id) }, Modifier.weight(1f))
+                        PrimaryButton(if (inc) "Add income" else "Add expense", { vm.acceptReview(r, cat) }, Modifier.weight(1.4f))
+                    }
                 }
-                    Row { if (!d.settled) TextAction("Mark settled") { vm.saveDebt(d.copy(settled = true)) }; Spacer(Modifier.weight(1f)); TextAction("Delete") { vm.deleteDebt(d.id) } } }
             }
-            GhostButton("Add", { add = true }, Modifier.fillMaxWidth())
         }
-    }
-    if (add) {
-        var who by rememberSaveable { mutableStateOf("") }; var amt by rememberSaveable { mutableStateOf("") }; var dir by rememberSaveable { mutableStateOf("lent") }
-        val v = Money.parse(amt, cur)
-        AlertDialog(onDismissRequest = { add = false }, title = { Text("New entry") }, text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chip(dir == "lent", { dir = "lent" }, { Text("I lent") }); Chip(dir == "borrowed", { dir = "borrowed" }, { Text("I borrowed") }) }
-                Field(who, { who = it }, "Person"); Field(amt, { amt = it }, "Amount", keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), isError = amt.isNotEmpty() && v == null)
-            }
-        }, confirmButton = { TextButton({ vm.saveDebt(DebtE(person = who.trim(), direction = dir, amountMinor = v!!)); add = false }, enabled = who.isNotBlank() && v != null && v > 0) { Text("Save") } },
-            dismissButton = { TextButton({ add = false }) { Text("Cancel") } })
     }
 }
 
@@ -263,25 +151,3 @@ fun ReportsScreen(vm: MainVm, onBack: () -> Unit) {
     }
 }
 
-// ---------------------------------------------------------------- Repeating items
-@Composable
-fun RepeatingScreen(vm: MainVm, onBack: () -> Unit) {
-    val t = PT.c
-    val list by vm.recurring.collectAsState(); val cur = vm.settings.value.currency
-    ScreenScaffold("Repeating", onBack) {
-        Column(Modifier.padding(horizontal = 20.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Pursio adds these for you each month. Turn one on from Add transaction with \u201CRepeat every month\u201D.", color = t.mut, style = MaterialTheme.typography.bodyMedium)
-            if (list.isEmpty()) EmptyState("Nothing repeats yet", "Salary, rent or a subscription can be added for you each month.")
-            list.forEach { r ->
-                PCard { Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(r.merchant.ifBlank { if (r.kind == "income") "Income" else "Expense" }, color = t.tx, style = MaterialTheme.typography.titleMedium)
-                        Text("Every month on the ${Dates.ordinal(r.dayOfMonth)}", color = t.mut, style = MaterialTheme.typography.bodySmall)
-                    }
-                    Text(Money.format(if (r.kind == "income") r.amountMinor else -r.amountMinor, cur, signed = r.kind == "income"), color = if (r.kind == "income") t.ok else t.neg, style = MaterialTheme.typography.titleMedium)
-                }
-                    Row { Spacer(Modifier.weight(1f)); TextAction("Stop repeating") { vm.deleteRecurring(r.id) } } }
-            }
-        }
-    }
-}

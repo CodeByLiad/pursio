@@ -1,0 +1,5 @@
+New: one fixed top bar with a Settings icon, a profile name, and a + button that adds what fits the screen you are on.
+New: Bills now has Bills, Repeating and Debts, with debt payments and progress.
+New: add and edit categories, accounts and repeating items.
+New: AI provider list with a link to each key page, saved chats with search and New chat, and an optional small model that runs on the phone.
+Better: clearer Add transaction, goal and bill screens, and a roomier Needs review list. Settings, Privacy and Support now live under Settings.

@@ -33,6 +33,10 @@ class Prefs(ctx: Context) {
     /** Add confident matches straight to the list (with Undo) instead of asking first. */
     var autoAdd: Boolean get() = p.getBoolean("autoAdd", true); set(v) = p.edit().putBoolean("autoAdd", v).apply()
     var billReminders: Boolean get() = p.getBoolean("billRem", false); set(v) = p.edit().putBoolean("billRem", v).apply()
+    var profileName: String get() = p.getString("profileName", "") ?: ""; set(v) = p.edit().putString("profileName", v.trim().take(30)).apply()
+    var localModel: String get() = p.getString("localModel", "") ?: ""; set(v) = p.edit().putString("localModel", v).apply()
+    var aiProvider: String get() = p.getString("aiProvider", "openai") ?: "openai"; set(v) = p.edit().putString("aiProvider", v).apply()
+    var lastChatId: String get() = p.getString("lastChat", "") ?: ""; set(v) = p.edit().putString("lastChat", v).apply()
     var aiButtonSide: String get() = p.getString("aiSide", "right") ?: "right"; set(v) = p.edit().putString("aiSide", v).apply()
     var aiButtonY: Float get() = p.getFloat("aiY", 1f); set(v) = p.edit().putFloat("aiY", v).apply()
 

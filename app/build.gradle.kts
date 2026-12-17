@@ -14,8 +14,8 @@ android {
         applicationId = "com.jinatra.pursio"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
     // Release signing reads keystore.properties (never committed). Without it the release build stays unsigned,
     // which is what F-Droid and anyone building from source get.
@@ -31,6 +31,8 @@ android {
             if (signingProps.isNotEmpty()) signingConfig = signingConfigs.getByName("release")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro") }
     }
+    // One APK per chip type: the on-phone AI runtime is large, and a phone only needs its own native code.
+    splits { abi { isEnable = true; reset(); include("arm64-v8a", "armeabi-v7a", "x86_64"); isUniversalApk = false } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
@@ -62,5 +64,7 @@ dependencies {
     implementation(libs.androidx.sqlite)
     implementation(libs.androidx.biometric)
     implementation(libs.coroutines.android)
+    // On-device language model runtime (optional feature, downloads a model only when the user asks).
+    implementation("com.google.mediapipe:tasks-genai:0.10.35")
     testImplementation(libs.junit)
 }

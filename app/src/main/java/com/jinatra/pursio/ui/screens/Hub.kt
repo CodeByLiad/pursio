@@ -1,0 +1,255 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+
+package com.jinatra.pursio.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.jinatra.pursio.MainVm
+import com.jinatra.pursio.core.Dates
+import com.jinatra.pursio.core.Money
+import com.jinatra.pursio.data.*
+import com.jinatra.pursio.ui.components.*
+import com.jinatra.pursio.ui.theme.PT
+import com.jinatra.pursio.ui.theme.SmallShape
+import com.jinatra.pursio.ui.theme.neg
+import java.time.format.DateTimeFormatter
+
+private fun shortDate(d: java.time.LocalDate) = d.format(DateTimeFormatter.ofPattern(if (d.year == Dates.today().year) "d MMM" else "d MMM yyyy"))
+
+// ---------------------------------------------------------------- Bills hub: bills, repeating items, debts
+@Composable
+fun BillsScreen(vm: MainVm, onBill: (String?) -> Unit, onRepeat: (String?) -> Unit, onDebt: (String) -> Unit) {
+    val t = PT.c
+    val seg by vm.billsSeg.collectAsState()
+    Column(Modifier.fillMaxSize().background(t.bg)) {
+        SegPills(listOf("0" to "Bills", "1" to "Repeating", "2" to "Debts"), seg.toString(), Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) { vm.billsSeg.value = it.toInt() }
+        when (seg) { 0 -> BillsPane(vm, onBill); 1 -> RepeatPane(vm, onRepeat); else -> DebtsPane(vm, onDebt) }
+    }
+}
+
+@Composable
+private fun BillsPane(vm: MainVm, onEdit: (String?) -> Unit) {
+    val t = PT.c
+    val cur = vm.settings.value.currency
+    val bills by vm.bills.collectAsState()
+    val key = Dates.ymKey(Dates.today())
+    val due = bills.filter { it.lastPaidMonth != key }.sortedBy { it.dueDay }
+    val paid = bills.filter { it.lastPaidMonth == key }
+    val today = Dates.today().dayOfMonth
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp, 12.dp, 20.dp, 130.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { PCard { Text("Still due this month", color = t.mut, style = MaterialTheme.typography.labelLarge); Text(Money.format(due.sumOf { it.amountMinor }, cur), color = t.tx, style = MaterialTheme.typography.headlineMedium)
+            Text(if (due.isEmpty() && bills.isNotEmpty()) "Everything is paid. Nice." else "${due.size} of ${bills.size} bills to go", color = t.mut, style = MaterialTheme.typography.bodyMedium) } }
+        item { PrimaryButton("Add a bill", { onEdit(null) }) }
+        if (bills.isEmpty()) item { EmptyState("No bills yet", "Add rent, internet or a phone plan and Pursio keeps track of what is due.") }
+        if (due.isNotEmpty()) item { SectionLabel("Due") }
+        items(due, key = { it.id }) { b ->
+            val late = b.dueDay < today
+            PCard(onClick = { onEdit(b.id) }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconBadge(Icons.Rounded.Receipt, if (late) t.warn else t.priText); Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(b.name, color = t.tx, style = MaterialTheme.typography.titleMedium)
+                        Text(if (late) "Was due on the ${Dates.ordinal(b.dueDay)}" else "Due on the ${Dates.ordinal(b.dueDay)}", color = if (late) t.warn else t.mut, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(Money.format(b.amountMinor, cur), color = t.tx, style = MaterialTheme.typography.titleMedium)
+                }
+                Spacer(Modifier.height(12.dp))
+                TonalButton("Mark paid", Icons.Rounded.Check, { vm.payBill(b) })
+            }
+        }
+        if (paid.isNotEmpty()) item { SectionLabel("Paid this month") }
+        items(paid, key = { "p" + it.id }) { b ->
+            PCard(onClick = { onEdit(b.id) }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconBadge(Icons.Rounded.Check, t.ok); Spacer(Modifier.width(12.dp))
+                    Text(b.name, color = t.tx, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    Text(Money.format(b.amountMinor, cur), color = t.mut, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RepeatPane(vm: MainVm, onEdit: (String?) -> Unit) {
+    val t = PT.c
+    val list by vm.recurring.collectAsState(); val cur = vm.settings.value.currency
+    val monthlyOut = list.filter { it.kind != "income" }.sumOf { it.amountMinor }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp, 12.dp, 20.dp, 130.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { PCard { Text("Repeating costs each month", color = t.mut, style = MaterialTheme.typography.labelLarge); Text(Money.format(monthlyOut, cur), color = t.tx, style = MaterialTheme.typography.headlineMedium)
+            Text("Subscriptions, rent, salary and anything else Pursio should add for you every month.", color = t.mut, style = MaterialTheme.typography.bodyMedium) } }
+        item { PrimaryButton("Add a repeating item", { onEdit(null) }) }
+        if (list.isEmpty()) item { EmptyState("Nothing repeats yet", "Add Netflix, a gym, your salary or your allowance once and forget it.") }
+        items(list, key = { it.id }) { r ->
+            val inc = r.kind == "income"
+            PCard(onClick = { onEdit(r.id) }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconBadge(Icons.Rounded.Repeat, if (inc) t.ok else t.neg); Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(r.merchant.ifBlank { if (inc) "Income" else "Expense" }, color = t.tx, style = MaterialTheme.typography.titleMedium)
+                        Text("Every month on the ${Dates.ordinal(r.dayOfMonth)}", color = t.mut, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(Money.format(if (inc) r.amountMinor else -r.amountMinor, cur, signed = inc), color = if (inc) t.ok else t.neg, style = MaterialTheme.typography.titleMedium)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DebtsPane(vm: MainVm, onOpen: (String) -> Unit) {
+    val t = PT.c
+    val debts by vm.debts.collectAsState(); val pays by vm.debtPayments.collectAsState(); val cur = vm.settings.value.currency
+    fun left(d: DebtE) = if (d.settled) 0L else (d.amountMinor - pays.filter { it.debtId == d.id }.sumOf { it.amountMinor }).coerceAtLeast(0)
+    val owedToMe = debts.filter { it.direction == "lent" }.sumOf { left(it) }
+    val iOwe = debts.filter { it.direction == "borrowed" }.sumOf { left(it) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp, 12.dp, 20.dp, 130.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { PCard { Row {
+            Column(Modifier.weight(1f)) { Text("Owed to you", color = t.mut, style = MaterialTheme.typography.labelLarge); Text(Money.format(owedToMe, cur), color = t.ok, style = MaterialTheme.typography.titleLarge) }
+            Column(Modifier.weight(1f)) { Text("You owe", color = t.mut, style = MaterialTheme.typography.labelLarge); Text(Money.format(iOwe, cur), color = t.neg, style = MaterialTheme.typography.titleLarge) }
+        } } }
+        item { PrimaryButton("Add a debt or loan", { onOpen("new") }) }
+        if (debts.isEmpty()) item { EmptyState("Nothing here", "Track money you lent or borrowed, record each payment, and see it reach zero.") }
+        items(debts.sortedBy { it.settled }, key = { it.id }) { d ->
+            val rem = left(d); val paidSum = d.amountMinor - rem; val lent = d.direction == "lent"
+            PCard(onClick = { onOpen(d.id) }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconBadge(if (lent) Icons.Rounded.CallMade else Icons.Rounded.CallReceived, if (lent) t.ok else t.neg); Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(d.person, color = t.tx, style = MaterialTheme.typography.titleMedium)
+                        Text((if (lent) "You lent" else "You borrowed") + (d.dueDate?.let { " \u00B7 back by ${shortDate(Dates.toDate(it))}" } ?: "") + if (d.settled) " \u00B7 settled" else "", color = t.mut, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(Money.format(rem, cur), color = if (d.settled) t.mut else if (lent) t.ok else t.neg, style = MaterialTheme.typography.titleMedium)
+                }
+                if (!d.settled && paidSum > 0) { Spacer(Modifier.height(10.dp)); Meter(paidSum, d.amountMinor, good = true); Text("${Money.format(paidSum, cur)} of ${Money.format(d.amountMinor, cur)} paid back", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp)) }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- One debt: form when new, tracker when it exists
+@Composable
+fun DebtScreen(vm: MainVm, id: String, onDone: () -> Unit) {
+    val t = PT.c
+    val cur = vm.settings.value.currency
+    val debts by vm.debts.collectAsState(); val allPays by vm.debtPayments.collectAsState()
+    val d = debts.firstOrNull { it.id == id }
+    var editing by rememberSaveable { mutableStateOf(d == null) }
+    var dir by rememberSaveable { mutableStateOf(d?.direction ?: "lent") }
+    var who by rememberSaveable { mutableStateOf(d?.person ?: "") }
+    var amt by rememberSaveable { mutableStateOf(d?.let { Money.plain(it.amountMinor, cur) } ?: "") }
+    var due by rememberSaveable { mutableStateOf(d?.dueDate) }
+    var picking by rememberSaveable { mutableStateOf(false) }
+    var payDialog by rememberSaveable { mutableStateOf(false) }
+    var confirmDel by rememberSaveable { mutableStateOf(false) }
+    val av = Money.parse(amt, cur)
+    val pays = allPays.filter { it.debtId == id }
+    val paidSum = pays.sumOf { it.amountMinor }
+    val remaining = if (d == null) 0L else if (d.settled) 0L else (d.amountMinor - paidSum).coerceAtLeast(0)
+    if (d == null && id != "new") { ScreenScaffold("Debt", onDone) { EmptyState("Not found", "It may have been deleted.") }; return }
+    ScreenScaffold(if (d == null) "New debt or loan" else d.person, onDone) {
+        if (editing) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                SegPills(listOf("lent" to "I lent money", "borrowed" to "I borrowed"), dir) { dir = it }
+                AmountHero(amt, { amt = it }, cur, if (dir == "lent") "They owe you" else "You owe them", if (dir == "lent") t.ok else t.neg, error = if (amt.isNotEmpty() && (av == null || av <= 0)) "Use a positive number" else null)
+                FormCard("Who") { Field(who, { who = it }, "Person's name", leading = Icons.Rounded.Person) }
+                FormCard("Pay back by (optional)") {
+                    SegPills(listOf("none" to "No date", "pick" to (due?.let { shortDate(Dates.toDate(it)) } ?: "Pick a date")), if (due == null) "none" else "pick") { if (it == "none") due = null else picking = true }
+                }
+            }
+            Box(Modifier.padding(horizontal = 20.dp, vertical = 12.dp).navigationBarsPadding().imePadding()) {
+                PrimaryButton(if (d == null) "Save" else "Save changes", {
+                    vm.saveDebt((d ?: DebtE(person = "", direction = dir, amountMinor = 0)).copy(person = who.trim(), direction = dir, amountMinor = av!!, dueDate = due, settled = d?.settled == true && av <= paidSum))
+                    if (d == null) onDone() else editing = false
+                }, enabled = who.isNotBlank() && av != null && av > 0)
+            }
+        } else if (d != null) {
+            val lent = d.direction == "lent"
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                FormCard {
+                    Text(if (d.settled) "Settled" else if (lent) "${d.person} still owes you" else "You still owe ${d.person}", color = t.mut, style = MaterialTheme.typography.labelLarge)
+                    Text(Money.format(remaining, cur), color = if (d.settled) t.ok else if (lent) t.ok else t.neg, style = MaterialTheme.typography.displayLarge.copy(fontSize = 44.sp))
+                    Meter(if (d.settled) d.amountMinor else paidSum, d.amountMinor, good = true)
+                    Text("${Money.format(if (d.settled) d.amountMinor else paidSum, cur)} of ${Money.format(d.amountMinor, cur)} paid back" + (d.dueDate?.let { " \u00B7 due ${shortDate(Dates.toDate(it))}" } ?: ""), color = t.mut, style = MaterialTheme.typography.bodyMedium)
+                    if (!d.settled) { TonalButton(if (lent) "Record a payment received" else "Record a payment I made", Icons.Rounded.Add, { payDialog = true }); TextAction("Mark as fully paid") { vm.payDebt(d, remaining) } }
+                    else TextAction("Reopen") { vm.saveDebt(d.copy(settled = false)) }
+                }
+                if (pays.isNotEmpty()) FormCard("Payments") {
+                    pays.forEach { p ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) { Text(Money.format(p.amountMinor, cur), color = t.tx, style = MaterialTheme.typography.titleMedium); Text(shortDate(Dates.toDate(p.occurredAt)), color = t.mut, style = MaterialTheme.typography.bodySmall) }
+                            TextAction("Remove") { vm.removeDebtPayment(d, p.id) }
+                        }
+                    }
+                }
+                Row { TextAction("Edit details") { editing = true }; Spacer(Modifier.weight(1f)); TextAction("Delete") { confirmDel = true } }
+            }
+        }
+    }
+    if (picking) {
+        val ds = rememberDatePickerState(initialSelectedDateMillis = Dates.toPickerMillis(due ?: System.currentTimeMillis()))
+        DatePickerDialog({ picking = false }, confirmButton = { TextButton({ ds.selectedDateMillis?.let { due = Dates.fromPickerMillis(it) }; picking = false }) { Text("OK") } },
+            dismissButton = { TextButton({ picking = false }) { Text("Cancel") } }) { DatePicker(ds) }
+    }
+    if (payDialog && d != null) AmountDialog("Payment amount", cur, null, { payDialog = false }) { v -> if (v > 0) vm.payDebt(d, v.coerceAtMost(remaining)); payDialog = false }
+    if (confirmDel && d != null) AlertDialog(onDismissRequest = { confirmDel = false }, title = { Text("Delete this entry?") }, text = { Text("${d.person} and its payment history are removed.") },
+        confirmButton = { TextButton({ vm.deleteDebt(d.id); confirmDel = false; onDone() }) { Text("Delete", color = t.warn) } },
+        dismissButton = { TextButton({ confirmDel = false }) { Text("Cancel") } })
+}
+
+// ---------------------------------------------------------------- Categories
+@Composable
+fun CategoriesScreen(vm: MainVm, onBack: () -> Unit, onOpen: (String) -> Unit) {
+    val t = PT.c
+    val cats by vm.categories.collectAsState(); val txns by vm.allTxns.collectAsState()
+    var kind by rememberSaveable { mutableStateOf("expense") }
+    ScreenScaffold("Categories", onBack) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp, 4.dp, 20.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item { SegPills(listOf("expense" to "Expense", "income" to "Income"), kind) { kind = it } }
+            item { PrimaryButton(if (kind == "income") "New income category" else "New expense category", { onOpen(if (kind == "income") "new-income" else "new") }) }
+            items(cats.filter { it.kind == kind }, key = { it.id }) { c ->
+                val n = txns.count { it.categoryId == c.id }
+                PCard(onClick = { onOpen(c.id) }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CatBubble(c, 44); Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) { Text(c.name, color = t.tx, style = MaterialTheme.typography.titleMedium); Text(if (n == 1) "1 transaction" else "$n transactions", color = t.mut, style = MaterialTheme.typography.bodySmall) }
+                        Icon(Icons.Rounded.ChevronRight, null, tint = t.mut)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- More
+@Composable
+fun MoreScreen(vm: MainVm, go: (String) -> Unit) {
+    val t = PT.c
+    val rev by vm.reviews.collectAsState()
+    Column(Modifier.fillMaxSize().background(t.bg).verticalScroll(rememberScrollState()).padding(20.dp, 8.dp, 20.dp, 130.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        PCard {
+            NavRow(Icons.Rounded.AccountBalanceWallet, "Accounts", "Cash, bank and cards") { go("accounts") }
+            NavRow(Icons.AutoMirrored.Rounded.ReceiptLong, "Transactions", "Search, filter and edit") { go("txns") }
+            NavRow(Icons.Rounded.MarkEmailUnread, "Needs review", if (rev.isEmpty()) "Nothing waiting" else "${rev.size} waiting") { go("review") }
+            NavRow(Icons.Rounded.BarChart, "Reports", "Where your money went") { go("reports") }
+            NavRow(Icons.Rounded.Category, "Categories", "Add and customise") { go("categories") }
+            NavRow(Icons.Rounded.Group, "Split expenses", "Groups, shares and settling up") { go("split") }
+        }
+        PCard { NavRow(Icons.Rounded.AutoAwesome, "Pursio AI", "Chat, history and setup") { go("ai") } }
+    }
+}

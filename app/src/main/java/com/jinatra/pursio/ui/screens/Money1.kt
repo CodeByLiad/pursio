@@ -36,104 +36,6 @@ import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.launch
 
-// ---------------------------------------------------------------- Add / edit transaction
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun AddTxnScreen(vm: MainVm, editId: String?, onDone: () -> Unit) {
-    val t = PT.c
-    val cats by vm.categories.collectAsState(); val accts by vm.accounts.collectAsState()
-    val cur = vm.settings.value.currency
-    val existing = remember(editId) { editId?.let { id -> vm.allTxns.value.firstOrNull { it.id == id } } }
-    val isTransfer = existing?.kind == "transfer_out"
-    var kind by rememberSaveable { mutableStateOf(when (existing?.kind) { "income" -> "income"; "transfer_out" -> "transfer"; else -> "expense" }) }
-    var amount by rememberSaveable { mutableStateOf(existing?.let { Money.plain(it.amountMinor, cur) } ?: "") }
-    var merchant by rememberSaveable { mutableStateOf(existing?.merchant ?: "") }
-    var note by rememberSaveable { mutableStateOf(existing?.note ?: "") }
-    var cat by rememberSaveable { mutableStateOf(existing?.categoryId) }
-    var acct by rememberSaveable { mutableStateOf(existing?.accountId) }
-    var toAcct by rememberSaveable { mutableStateOf<String?>(null) }
-    var at by rememberSaveable { mutableStateOf(existing?.occurredAt ?: System.currentTimeMillis()) }
-    var picking by rememberSaveable { mutableStateOf(false) }
-    var confirmDel by rememberSaveable { mutableStateOf(false) }
-    var repeat by rememberSaveable { mutableStateOf(false) }
-    val parsed = Money.parse(amount, cur)
-    val from = acct ?: accts.firstOrNull()?.id
-    // A transfer moves the same amount, so it only works between accounts in the same currency.
-    val fromCur = accts.firstOrNull { it.id == from }?.currency
-    val toOptions = accts.filter { it.id != from && it.currency == fromCur }
-    val to = toAcct?.takeIf { id -> toOptions.any { it.id == id } } ?: toOptions.firstOrNull()?.id
-    val canTransfer = accts.any { a -> accts.any { b -> b.id != a.id && b.currency == a.currency } }
-    val valid = parsed != null && parsed > 0 && (kind != "transfer" || (from != null && to != null && from != to))
-    val shown = cats.filter { it.kind == if (kind == "income") "income" else "expense" }
-    val day = Dates.toDate(at)
-    ScreenScaffold(if (existing != null) "Edit transaction" else "Add transaction", onDone) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            if (existing == null || !isTransfer) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                buildList { add("expense" to "Expense"); add("income" to "Income"); if (existing == null && canTransfer) add("transfer" to "Transfer") }.forEach { (k, l) ->
-                    Chip(kind == k, { kind = k; cat = null }, { Text(l) }, Modifier.heightIn(min = 48.dp))
-                }
-            }
-            PCard {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Field(amount, { amount = it }, "Amount ($cur)", keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        isError = amount.isNotEmpty() && !valid, supporting = if (amount.isNotEmpty() && parsed == null) "Enter a positive number with up to ${Money.digits(cur)} decimals" else null)
-                    if (kind != "transfer") Field(merchant, { merchant = it }, if (kind == "income") "From" else "Where")
-                    if (kind == "transfer" && !isTransfer) {
-                        Dropdown("From account", accts.filter { a -> a.id != to && accts.any { b -> b.id != a.id && b.currency == a.currency } }.map { it.id to it.name }, from, { acct = it; toAcct = null })
-                        Dropdown("To account", toOptions.map { it.id to it.name }, to, { toAcct = it })
-                    } else if (accts.size > 1 && !isTransfer) Dropdown("Account", accts.map { it.id to it.name }, from, { acct = it })
-                }
-            }
-            if (kind != "transfer") PCard {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Category", color = t.mut, style = MaterialTheme.typography.labelLarge)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        shown.forEach { c -> Chip(cat == c.id, { cat = c.id }, { Text(c.name) }, Modifier.heightIn(min = 48.dp)) }
-                    }
-                }
-            }
-            PCard {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Date", color = t.mut, style = MaterialTheme.typography.labelLarge)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Chip(day == Dates.today(), { at = System.currentTimeMillis() }, { Text("Today") }, Modifier.heightIn(min = 48.dp))
-                        Chip(day == Dates.today().minusDays(1), { at = System.currentTimeMillis() - 86_400_000L }, { Text("Yesterday") }, Modifier.heightIn(min = 48.dp))
-                        Chip(day != Dates.today() && day != Dates.today().minusDays(1), { picking = true }, { Text(if (day != Dates.today() && day != Dates.today().minusDays(1)) day.toString() else "Pick a date") }, Modifier.heightIn(min = 48.dp))
-                    }
-                    if (existing == null && kind != "transfer") ToggleRow("Repeat every month", "On the ${Dates.ordinal(day.dayOfMonth)}, added for you", repeat) { repeat = it }
-                    Field(note, { note = it }, "Note (optional)")
-                    if (existing != null && existing.source != "manual") Text("Added from ${existing.source}. Change anything that is wrong.", color = t.mut, style = MaterialTheme.typography.bodySmall)
-                    if (existing != null) TextAction("Delete transaction") { confirmDel = true }
-                }
-            }
-        }
-        Box(Modifier.padding(20.dp).navigationBarsPadding().imePadding()) {
-            PrimaryButton(if (existing != null) "Save changes" else "Save", {
-                when {
-                    kind == "transfer" -> vm.transfer(from!!, to!!, parsed!!, note.trim(), at)
-                    existing != null && isTransfer -> vm.editTransfer(existing, parsed!!, note.trim(), at)
-                    existing != null -> vm.saveTxn(existing.copy(kind = kind, accountId = from ?: existing.accountId, amountMinor = parsed!!, merchant = merchant.trim(), categoryId = cat, note = note.trim(), occurredAt = at))
-                    else -> {
-                        vm.addExpense(from ?: accts.first().id, parsed!!, merchant.trim(), cat, note.trim(), kind, at)
-                        if (repeat) vm.addRecurring(com.jinatra.pursio.data.RecurringE(accountId = from ?: accts.first().id, kind = kind, amountMinor = parsed, categoryId = cat,
-                            merchant = merchant.trim(), dayOfMonth = Dates.toDate(at).dayOfMonth, lastRunKey = Dates.ymKey(Dates.toDate(at))))
-                    }
-                }
-                onDone()
-            }, enabled = valid && accts.isNotEmpty())
-        }
-    }
-    if (confirmDel && existing != null) AlertDialog(onDismissRequest = { confirmDel = false }, title = { Text("Delete this transaction?") },
-        text = { Text(if (isTransfer) "Both sides of the transfer are removed." else "It is removed from your balances and reports.") },
-        confirmButton = { TextButton({ vm.deleteTxn(existing.id); confirmDel = false; onDone() }) { Text("Delete") } },
-        dismissButton = { TextButton({ confirmDel = false }) { Text("Cancel") } })
-    if (picking) {
-        val ds = rememberDatePickerState(initialSelectedDateMillis = Dates.toPickerMillis(at))
-        DatePickerDialog({ picking = false }, confirmButton = { TextButton({ ds.selectedDateMillis?.let { at = Dates.fromPickerMillis(it) }; picking = false }) { Text("OK") } },
-            dismissButton = { TextButton({ picking = false }) { Text("Cancel") } }) { DatePicker(ds) }
-    }
-}
-
 // ---------------------------------------------------------------- Transactions
 @Composable
 fun TxnsScreen(vm: MainVm, onBack: () -> Unit, onEdit: (String) -> Unit) {
@@ -142,11 +44,14 @@ fun TxnsScreen(vm: MainVm, onBack: () -> Unit, onEdit: (String) -> Unit) {
     var q by rememberSaveable { mutableStateOf("") }
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val list = all.filter { it.kind != "transfer_in" && (q.isBlank() || it.merchant.contains(q, true) || vm.catName(it.categoryId).contains(q, true)) }
+    var f by rememberSaveable { mutableStateOf("all") }
+    val list = all.filter { it.kind != "transfer_in" && (f == "all" || (f == "expense" && it.kind == "expense") || (f == "income" && it.kind == "income") || (f == "transfer" && it.kind == "transfer_out")) && (q.isBlank() || it.merchant.contains(q, true) || vm.catName(it.categoryId).contains(q, true)) }
     Box {
         ScreenScaffold("Transactions", onBack) {
             Column(Modifier.padding(horizontal = 20.dp)) {
-                Field(q, { q = it }, "Search")
+                Field(q, { q = it }, "Search", leading = Icons.Rounded.Search)
+                Spacer(Modifier.height(10.dp))
+                SegPills(listOf("all" to "All", "expense" to "Spent", "income" to "Income", "transfer" to "Moved"), f) { f = it }
                 Spacer(Modifier.height(10.dp))
                 if (list.isEmpty()) EmptyState(if (q.isBlank()) "No transactions yet" else "Nothing matches", if (q.isBlank()) "Tap + on Home to add one." else "Try another word.")
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -174,7 +79,7 @@ fun TxnsScreen(vm: MainVm, onBack: () -> Unit, onEdit: (String) -> Unit) {
 
 // ---------------------------------------------------------------- Plan: budget + goals
 @Composable
-fun PlanScreen(vm: MainVm, onGoal: (String?) -> Unit, onBudget: () -> Unit, onAi: () -> Unit) {
+fun PlanScreen(vm: MainVm, onGoal: (String?) -> Unit, onBudget: () -> Unit, onAi: () -> Unit, onCategories: () -> Unit) {
     val t = PT.c
     val cur = vm.settings.value.currency
     val budgets by vm.budgets.collectAsState(); val cats by vm.categories.collectAsState()
@@ -182,8 +87,7 @@ fun PlanScreen(vm: MainVm, onGoal: (String?) -> Unit, onBudget: () -> Unit, onAi
     val st by vm.settings.collectAsState()
     val spentBy = txns.filter { it.kind == "expense" }.groupBy { it.categoryId }.mapValues { e -> e.value.sumOf { it.amountMinor } }
     val total = budgets.firstOrNull { it.categoryId == null }
-    LazyColumn(Modifier.fillMaxSize().background(t.bg).statusBarsPadding(), contentPadding = PaddingValues(20.dp, 8.dp, 20.dp, 130.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Text("Plan", color = t.tx, style = MaterialTheme.typography.headlineMedium) }
+    LazyColumn(Modifier.fillMaxSize().background(t.bg), contentPadding = PaddingValues(20.dp, 12.dp, 20.dp, 130.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             PCard(onClick = onBudget) {
                 Text("This month", color = t.mut, style = MaterialTheme.typography.labelLarge)
@@ -196,6 +100,7 @@ fun PlanScreen(vm: MainVm, onGoal: (String?) -> Unit, onBudget: () -> Unit, onAi
                 }
             }
         }
+        item { VioletButton("Ask AI to plan my month", onAi) }
         item {
             PCard {
                 ToggleRow("Auto-adjust my daily limit", "Changes stay within 20% a day. Nothing changes until you approve your first plan.", st.autoAdjust) { v -> vm.edit { autoAdjust = v } }
@@ -203,14 +108,15 @@ fun PlanScreen(vm: MainVm, onGoal: (String?) -> Unit, onBudget: () -> Unit, onAi
                 if (st.planApproved) Text("Plan approved", color = t.ok, style = MaterialTheme.typography.labelLarge)
             }
         }
-        item { SectionLabel("Categories") }
+        item { Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { SectionLabel("Categories") }; TextAction("Manage", onCategories) } }
         items(cats.filter { it.kind == "expense" }, key = { it.id }) { c ->
             val lim = budgets.firstOrNull { it.categoryId == c.id }?.limitMinor
             val spent = spentBy[c.id] ?: 0L
             CatBudgetRow(c, spent, lim, cur) { amt -> vm.setCategoryBudget(c.id, amt) }
         }
         item { SectionLabel("Savings goals") }
-        if (goals.isEmpty()) item { PCard { EmptyState("No goals yet", "Save for a laptop, a trip, or a rainy day.", "Add a goal") { onGoal(null) } } }
+        item { PrimaryButton("Add a goal", { onGoal(null) }) }
+        if (goals.isEmpty()) item { EmptyState("No goals yet", "Save for a laptop, a trip, or a rainy day.") }
         items(goals, key = { it.id }) { g ->
             PCard(onClick = { onGoal(g.id) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -221,12 +127,10 @@ fun PlanScreen(vm: MainVm, onGoal: (String?) -> Unit, onBudget: () -> Unit, onAi
                 g.deadline?.let { d ->
                     val months = ChronoUnit.MONTHS.between(Dates.today(), Dates.toDate(d)).toInt().coerceAtLeast(1)
                     val per = BudgetEngine.monthlyForGoal(g.targetMinor, g.savedMinor, months)
-                    Text(if (per == 0L) "Reached" else "Save ${Money.format(per, cur)} a month to reach it by ${Dates.toDate(d)}", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
+                    Text(if (per == 0L) "Reached" else "Save ${Money.format(per, cur)} a month to reach it by ${Dates.toDate(d).format(java.time.format.DateTimeFormatter.ofPattern("MMM yyyy"))}", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
                 }
             }
         }
-        item { GhostButton("Add a goal", { onGoal(null) }, Modifier.fillMaxWidth()) }
-        item { GhostButton("Ask AI to plan my month", onAi, Modifier.fillMaxWidth()) }
     }
 }
 
@@ -283,31 +187,3 @@ fun BudgetEditScreen(vm: MainVm, onDone: () -> Unit) {
     }
 }
 
-@Composable
-fun GoalEditScreen(vm: MainVm, id: String?, onDone: () -> Unit) {
-    val cur = vm.settings.value.currency
-    val goals by vm.goals.collectAsState()
-    val g = goals.firstOrNull { it.id == id }
-    var name by rememberSaveable { mutableStateOf(g?.name ?: "") }
-    var target by rememberSaveable { mutableStateOf(g?.let { Money.plain(it.targetMinor, cur) } ?: "") }
-    var months by rememberSaveable { mutableStateOf(g?.deadline?.let { ChronoUnit.MONTHS.between(Dates.today(), Dates.toDate(it)).toString() } ?: "") }
-    var add by rememberSaveable { mutableStateOf("") }
-    val tv = Money.parse(target, cur); val av = Money.parse(add, cur)
-    ScreenScaffold(if (g == null) "New goal" else g.name, onDone) {
-        Column(Modifier.padding(20.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Field(name, { name = it }, "What are you saving for")
-            Field(target, { target = it }, "Target ($cur)", keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), isError = target.isNotEmpty() && (tv == null || tv <= 0))
-            Field(months, { months = it.filter(Char::isDigit) }, "Months to reach it (optional)", keyboard = KeyboardOptions(keyboardType = KeyboardType.Number))
-            PrimaryButton("Save goal", {
-                val dl = months.toIntOrNull()?.let { Dates.startOfDay(Dates.today().plusMonths(it.toLong())) }
-                vm.saveGoal((g ?: GoalE(name = name, targetMinor = 0)).copy(name = name.trim(), targetMinor = tv!!, deadline = dl)); onDone()
-            }, enabled = name.isNotBlank() && tv != null && tv > 0)
-            if (g != null) {
-                HorizontalDivider(color = PT.c.line)
-                Field(add, { add = it }, "Add to savings ($cur)", keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), isError = add.isNotEmpty() && av == null)
-                GhostButton("Add", { vm.contribute(g, av!!); add = ""; onDone() }, Modifier.fillMaxWidth(), enabled = av != null && av > 0)
-                TextAction("Delete goal") { vm.deleteGoal(g.id); onDone() }
-            }
-        }
-    }
-}

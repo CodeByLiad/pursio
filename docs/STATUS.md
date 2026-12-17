@@ -102,3 +102,26 @@ Driven by hand on an Android 15 emulator, plus install, launch and a Home tour o
 
 Not tested: AI chat against a real model (needs a user key), local AI (not built), fingerprint or face on hardware, CSV import and export through the file picker, instrumented tests, TalkBack.
 
+
+## 0.2.0 (17 December 2026)
+
+Driven by hand on an Android 15 emulator (x86_64 build, upgrade over 0.1.0 data so the 3 to 4 database migration ran). The Pixel 10 Pro was not touched for this release.
+
+| Area | Result |
+|---|---|
+| Upgrade over 0.1.0 data (Room 3 to 4) | Pass, data kept |
+| Fixed top bar on every tab; Settings icon; profile name shows on Home | Pass |
+| + button: Home adds a transaction, Plan a goal, Bills a bill, Repeating an item, Debts a debt | Pass |
+| Add transaction with a new category created mid-form (form state kept) | Pass |
+| New goal (live monthly figure), new bill (day grid) | Pass |
+| Debt: add, record payment, progress, remove payment | Pass |
+| Needs review spacing | Pass (checked visually) |
+| AI setup: provider list, key link text, Claude defaults | Pass (link not opened) |
+| Chat: saved, reopened, New chat, history, search | Pass (with the on-phone model) |
+| On-phone model: 546 MB download, resume path, SHA-256 check, load, answer | Pass on the emulator, slow in software emulation |
+
+Not tested: repeating-item edit and delete, category edit and delete, account edit and archive, chat delete, in-chat search, a real provider key (OpenAI, Gemini, Claude), the on-phone model on a real phone, the 1.6 GB model, backup restore of the new tables, fingerprint or face, TalkBack.
+
+Known gaps: Mark paid and Accept review always use the first account; the Split screen cannot edit an expense, rename a group or remove a member; auto-capture only matches the built-in categories; reminders cover bills only; recording a debt payment does not create an account transaction.
+
+The on-phone model runtime (MediaPipe tasks-genai) is a prebuilt binary, which F-Droid may not accept. GitHub and IzzyOnDroid releases are not affected.

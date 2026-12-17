@@ -20,6 +20,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.jinatra.pursio.ui.components.AiButton
+import com.jinatra.pursio.ui.components.AppTopBar
 import com.jinatra.pursio.ui.components.BentoNav
 import com.jinatra.pursio.ui.components.Tab
 import com.jinatra.pursio.ui.screens.*
@@ -96,34 +97,50 @@ private fun AppRoot(vm: MainVm) {
     fun go(r: String) = nav.navigate(r) { launchSingleTop = true }
     fun goTab(r: String) = nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
     fun back() { nav.popBackStack() }
+    val rev by vm.reviews.collectAsState()
+    val seg by vm.billsSeg.collectAsState()
+    val title = when (tab) { Tab.Home -> "Pursio"; Tab.Plan -> "Plan"; Tab.Bills -> "Bills"; Tab.More -> "More"; null -> "" }
+    val (addTarget, addLabel) = when (tab) {
+        Tab.Plan -> "goal/new" to "New goal"
+        Tab.Bills -> when (seg) { 0 -> "bill/new" to "New bill"; 1 -> "repeat/new" to "New repeating item"; else -> "debt/new" to "New debt or loan" }
+        else -> "add" to "Add transaction"
+    }
     Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            if (tab != null) AppTopBar(title, tab == Tab.Home, rev.size, { go("review") }, { go("settings") })
+            Box(Modifier.weight(1f)) {
         NavHost(nav, startDestination = "home") {
             composable("home") { HomeScreen(vm, onReview = { go("review") }, onTxns = { go("txns") }, onSettings = { go("settings") }, onNotifications = { go("review") }, onBudget = { go("budget") }, onEdit = { go("tx/$it") }) }
-            composable("plan") { PlanScreen(vm, onGoal = { go("goal/${it ?: "new"}") }, onBudget = { go("budget") }, onAi = { go("ai") }) }
-            composable("bills") { BillsScreen(vm) { go("bill/${it ?: "new"}") } }
+            composable("plan") { PlanScreen(vm, onGoal = { go("goal/${it ?: "new"}") }, onBudget = { go("budget") }, onAi = { go("ai") }, onCategories = { go("categories") }) }
+            composable("bills") { BillsScreen(vm, onBill = { go("bill/${it ?: "new"}") }, onRepeat = { go("repeat/${it ?: "new"}") }, onDebt = { go("debt/$it") }) }
             composable("more") { MoreScreen(vm) { go(it) } }
-            composable("add") { AddTxnScreen(vm, null) { back() } }
-            composable("tx/{id}") { AddTxnScreen(vm, it.arguments?.getString("id")) { back() } }
+            composable("add") { AddTxnScreen(vm, null, { go("cat/new") }) { back() } }
+            composable("tx/{id}") { AddTxnScreen(vm, it.arguments?.getString("id"), { go("cat/new") }) { back() } }
             composable("txns") { TxnsScreen(vm, { back() }) { go("tx/$it") } }
             composable("budget") { BudgetEditScreen(vm) { back() } }
             composable("goal/{id}") { GoalEditScreen(vm, it.arguments?.getString("id")?.takeIf { s -> s != "new" }) { back() } }
-            composable("bill/{id}") { BillEditScreen(vm, it.arguments?.getString("id")?.takeIf { s -> s != "new" }) { back() } }
+            composable("bill/{id}") { BillEditScreen(vm, it.arguments?.getString("id")?.takeIf { s -> s != "new" }, { go("cat/new") }) { back() } }
+            composable("repeat/{id}") { RepeatEditScreen(vm, it.arguments?.getString("id")?.takeIf { s -> s != "new" }, { go("cat/new") }) { back() } }
+            composable("debt/{id}") { DebtScreen(vm, it.arguments?.getString("id") ?: "new") { back() } }
+            composable("categories") { CategoriesScreen(vm, { back() }) { go("cat/$it") } }
+            composable("cat/{id}") { CategoryEditScreen(vm, it.arguments?.getString("id") ?: "new") { back() } }
             composable("accounts") { AccountsScreen(vm) { back() } }
             composable("review") { ReviewScreen(vm) { back() } }
             composable("split") { SplitGroupsScreen(vm, { back() }) { go("group/$it") } }
             composable("group/{id}") { GroupScreen(vm, it.arguments?.getString("id") ?: "", { back() }) { g -> go("splitadd/$g") } }
             composable("splitadd/{id}") { SplitAddScreen(vm, it.arguments?.getString("id") ?: "") { back() } }
-            composable("repeating") { RepeatingScreen(vm) { back() } }
-            composable("debts") { DebtsScreen(vm) { back() } }
             composable("reports") { ReportsScreen(vm) { back() } }
-            composable("settings") { SettingsScreen(vm, { back() }, { go("pin") }, { go("ai") }, { go("privacy") }) }
+            composable("settings") { SettingsScreen(vm, { back() }, { go("pin") }, { go("ai") }, { go("privacy") }, { go("support") }) }
             composable("pin") { PinSetupScreen(vm) { back() } }
-            composable("ai") { AiScreen(vm) { back() } }
+            composable("ai") { AiScreen(vm, { back() }) { go("aichats") } }
+            composable("aichats") { AiHistoryScreen(vm, { back() }) { back() } }
             composable("privacy") { PrivacyScreen { back() } }
             composable("support") { SupportScreen { back() } }
         }
+            }
+        }
         if (tab != null) {
-            BentoNav(tab, { goTab(it.name.lowercase()) }, { go("add") }, Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
+            BentoNav(tab, { goTab(it.name.lowercase()) }, { go(addTarget) }, addLabel, Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
             AiButton({ go("ai") }, st.let { vm.prefs.aiButtonSide }, vm.prefs.aiButtonY, { side, y -> vm.prefs.aiButtonSide = side; vm.prefs.aiButtonY = y }, Modifier.fillMaxSize())
         }
     }

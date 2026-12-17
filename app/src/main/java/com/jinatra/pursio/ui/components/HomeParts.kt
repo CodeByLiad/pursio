@@ -50,7 +50,7 @@ enum class Tab(val label: String, val icon: ImageVector) {
 
 /** Floating Bento navigation: a rounded bar of four tabs and one "+" action. */
 @Composable
-fun BentoNav(current: Tab, onSelect: (Tab) -> Unit, onAdd: () -> Unit, modifier: Modifier = Modifier) {
+fun BentoNav(current: Tab, onSelect: (Tab) -> Unit, onAdd: () -> Unit, addLabel: String, modifier: Modifier = Modifier) {
     val t = PT.c
     Row(modifier.padding(horizontal = 14.dp).navigationBarsPadding().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).height(64.dp).shadow(if (t.dark) 0.dp else 6.dp, RoundedCornerShape(32.dp)).clip(RoundedCornerShape(32.dp))
@@ -69,7 +69,7 @@ fun BentoNav(current: Tab, onSelect: (Tab) -> Unit, onAdd: () -> Unit, modifier:
         }
         Spacer(Modifier.width(10.dp))
         Box(Modifier.size(60.dp).shadow(if (t.dark) 0.dp else 6.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp)).background(t.acc)
-            .clickable(role = Role.Button, onClick = onAdd).semantics { contentDescription = "Add transaction" }, contentAlignment = Alignment.Center) {
+            .clickable(role = Role.Button, onClick = onAdd).semantics { contentDescription = addLabel }, contentAlignment = Alignment.Center) {
             Icon(Icons.Rounded.Add, null, tint = t.accOn, modifier = Modifier.size(28.dp))
         }
     }

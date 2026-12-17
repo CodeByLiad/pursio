@@ -8,7 +8,7 @@ Pursio keeps your financial data **on your phone**. Jinatra has no server, no ac
 
 ## What Pursio stores
 
-- Your accounts, transactions, budgets, goals, bills, groups and debts, in an encrypted database on your device.
+- Your accounts, transactions, budgets, goals, bills, groups, debts and debt payments, repeating items, AI chats and optional profile name, in an encrypted database on your device.
 - If you turn on auto-capture: short-lived copies of bank messages for review and undo (7 days by default, adjustable), and rules the app learned from your corrections.
 
 ## What Pursio reads, and only if you allow it
@@ -25,7 +25,7 @@ Pursio keeps your financial data **on your phone**. Jinatra has no server, no ac
 | Feature | What is sent | To whom |
 |---|---|---|
 | Own-key AI | Aggregated figures for planning, or a single message for parsing | The AI provider you chose |
-| Local AI model download | Planned, not built yet | n/a |
+| On-phone AI model download (only when you tap Download) | A plain file request, nothing about you | huggingface.co, where the model is hosted |
 | Sync | Planned, not built yet | n/a |
 | IMAP | Planned, not built yet | n/a |
 

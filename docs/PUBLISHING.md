@@ -4,7 +4,7 @@ State on 17 December 2026: a signed 0.1.0 APK exists and the store listing files
 
 ## What is ready
 
-- Signed release APK (`pursio-0.1.0.apk`, SHA-256 in `SHA256SUMS`), built with `./gradlew :app:assembleRelease` and `keystore.properties`.
+- Signed release APK (`pursio-<version>-<abi>.apk`, one per chip type, SHA-256 in `SHA256SUMS`), built with `./gradlew :app:assembleRelease` and `keystore.properties`.
 - Store listing: `fastlane/metadata/android/en-US/` (title, short and full description, changelog, icon, 8 screenshots). F-Droid and IzzyOnDroid read this folder.
 - Licence: GPLv3. No Google Play Services, Firebase, analytics or ad SDKs.
 - Draft F-Droid recipe: `docs/store/com.jinatra.pursio.yml`.

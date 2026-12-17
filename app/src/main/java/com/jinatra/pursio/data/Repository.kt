@@ -28,6 +28,16 @@ private val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
     }
 }
 
+private val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
+    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `DebtPaymentE` (`id` TEXT NOT NULL, `debtId` TEXT NOT NULL, `amountMinor` INTEGER NOT NULL, `occurredAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_DebtPaymentE_debtId` ON `DebtPaymentE` (`debtId`)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `ChatE` (`id` TEXT NOT NULL, `title` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `ChatMsgE` (`id` TEXT NOT NULL, `chatId` TEXT NOT NULL, `fromUser` INTEGER NOT NULL, `text` TEXT NOT NULL, `at` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_ChatMsgE_chatId` ON `ChatMsgE` (`chatId`)")
+    }
+}
+
 class Repository(ctx: Context, val prefs: Prefs) {
     val db: PursioDb
     val dao: PursioDao
@@ -35,7 +45,7 @@ class Repository(ctx: Context, val prefs: Prefs) {
     init {
         System.loadLibrary("sqlcipher")
         val factory = SupportOpenHelperFactory(Keys.databaseKey(ctx))
-        db = Room.databaseBuilder(ctx, PursioDb::class.java, "pursio.db").openHelperFactory(factory).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
+        db = Room.databaseBuilder(ctx, PursioDb::class.java, "pursio.db").openHelperFactory(factory).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
         dao = db.dao()
     }
 
@@ -147,7 +157,7 @@ class Repository(ctx: Context, val prefs: Prefs) {
     }
 
     suspend fun exportBackup(password: CharArray): ByteArray {
-        val root = org.json.JSONObject().put("app", "pursio").put("schema", 3).put("currency", prefs.currency)
+        val root = org.json.JSONObject().put("app", "pursio").put("schema", 4).put("currency", prefs.currency)
         for (c in BackupJson.classes) {
             val rows: List<Any> = when (c) {
         AccountE::class.java -> dao.allAccountE()
@@ -163,6 +173,9 @@ class Repository(ctx: Context, val prefs: Prefs) {
         SplitExpenseE::class.java -> dao.allSplitExpenseE()
         SplitShareE::class.java -> dao.allSplitShareE()
         SettlementE::class.java -> dao.allSettlementE()
+        DebtPaymentE::class.java -> dao.allDebtPaymentE()
+        ChatE::class.java -> dao.allChatE()
+        ChatMsgE::class.java -> dao.allChatMsgE()
                 else -> emptyList()
             }
             root.put(c.simpleName, BackupJson.toJson(rows, c))
@@ -193,6 +206,9 @@ class Repository(ctx: Context, val prefs: Prefs) {
             is SplitExpenseE -> dao.put(r)
             is SplitShareE -> dao.put(r)
             is SettlementE -> dao.put(r)
+            is DebtPaymentE -> dao.put(r)
+            is ChatE -> dao.put(r)
+            is ChatMsgE -> dao.put(r)
             }
         }
         }
@@ -207,7 +223,27 @@ class Repository(ctx: Context, val prefs: Prefs) {
     suspend fun saveBill(b: BillE) = dao.put(b)
     suspend fun deleteBill(id: String) = dao.deleteBill(id)
     suspend fun saveDebt(d: DebtE) = dao.put(d)
-    suspend fun deleteDebt(id: String) = dao.deleteDebt(id)
+    suspend fun deleteDebt(id: String) { dao.deletePaymentsOf(id); dao.deleteDebt(id) }
+    val debtPayments get() = dao.debtPayments()
+    val chats get() = dao.chats()
+    val chatMsgs get() = dao.chatMsgs()
+    /** Adds a payment; the debt is marked settled when nothing is left, and reopened if a payment is removed. */
+    suspend fun payDebt(d: DebtE, amountMinor: Long, paidSoFar: Long, at: Long = System.currentTimeMillis()) {
+        dao.put(DebtPaymentE(debtId = d.id, amountMinor = amountMinor, occurredAt = at))
+        if (paidSoFar + amountMinor >= d.amountMinor) dao.put(d.copy(settled = true))
+    }
+    suspend fun removeDebtPayment(d: DebtE, paymentId: String) { dao.deleteDebtPayment(paymentId); if (d.settled) dao.put(d.copy(settled = false)) }
+    suspend fun deleteCategory(id: String) {
+        dao.clearCategoryOnTxns(id); dao.clearCategoryOnBills(id); dao.clearCategoryOnRecurring(id); dao.deleteBudgetFor(id); dao.deleteCategory(id)
+    }
+    suspend fun archiveAccount(id: String) = dao.archiveAccount(id)
+    suspend fun newChat(title: String): ChatE { val c = ChatE(title = title, createdAt = System.currentTimeMillis(), updatedAt = System.currentTimeMillis()); dao.put(c); return c }
+    suspend fun addChatMsg(chat: ChatE, fromUser: Boolean, text: String) {
+        val now = System.currentTimeMillis()
+        dao.put(ChatMsgE(chatId = chat.id, fromUser = fromUser, text = text, at = now)); dao.put(chat.copy(updatedAt = now))
+    }
+    suspend fun renameChat(c: ChatE, title: String) = dao.put(c.copy(title = title))
+    suspend fun deleteChat(id: String) { dao.deleteMsgsOf(id); dao.deleteChat(id) }
     suspend fun saveCategory(c: CategoryE) = dao.put(c)
 
     suspend fun setOverallBudget(limitMinor: Long, existing: List<BudgetE>) {
@@ -343,7 +379,7 @@ class Repository(ctx: Context, val prefs: Prefs) {
     suspend fun wipeAll() {
         dao.wipeRecurring(); dao.wipeGroups(); dao.wipeMembers(); dao.wipeSplitExpenses(); dao.wipeSplitShares(); dao.wipeSettlements()
         dao.wipeTxns(); dao.wipeAccounts(); dao.wipeCategories(); dao.wipeBudgets(); dao.wipeGoals()
-        dao.wipeBills(); dao.wipeDebts(); dao.wipeReviews(); dao.wipeSnapshots()
+        dao.wipeBills(); dao.wipeDebts(); dao.wipeDebtPayments(); dao.wipeChatMsgs(); dao.wipeChats(); dao.wipeReviews(); dao.wipeSnapshots()
         prefs.onboarded = false; prefs.demoData = false; prefs.planApproved = false
     }
 

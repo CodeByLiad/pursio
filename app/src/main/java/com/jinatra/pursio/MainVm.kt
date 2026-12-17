@@ -19,6 +19,7 @@ data class Settings(
     val aiMode: String, val aiBaseUrl: String, val aiModel: String, val hasApiKey: Boolean,
     val lockEnabled: Boolean, val biometric: Boolean, val lockAfterSec: Int,
     val captureNotif: Boolean = false, val captureSms: Boolean = false, val autoAdd: Boolean = true, val billReminders: Boolean = false,
+    val profileName: String = "", val aiProvider: String = "openai",
 )
 
 data class HomeState(
@@ -38,6 +39,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     private fun read() = Settings(
         prefs.onboarded, prefs.currency, prefs.themeFamily, prefs.themeMode, prefs.autoAdjust, prefs.planApproved,
         prefs.demoData, prefs.aiMode, prefs.aiBaseUrl, prefs.aiModel, secrets.hasApiKey(), prefs.lockEnabled, prefs.biometric, prefs.lockAfterSec, prefs.captureNotif, prefs.captureSms, prefs.autoAdd, prefs.billReminders,
+        prefs.profileName, prefs.aiProvider,
     )
     fun refreshSettings() { _settings.value = read() }
     fun edit(block: Prefs.() -> Unit) { prefs.block(); refreshSettings() }
@@ -69,6 +71,22 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     val bills = repo.bills.keep(emptyList())
     val debts = repo.debts.keep(emptyList())
     val reviews = repo.reviews.keep(emptyList())
+    val debtPayments = repo.debtPayments.keep(emptyList())
+    val chats = repo.chats.keep(emptyList())
+    val chatMsgs = repo.chatMsgs.keep(emptyList())
+    /** Which tab of the Bills hub is open: 0 bills, 1 repeating, 2 debts. The + button follows it. */
+    val billsSeg = MutableStateFlow(0)
+    fun payDebt(d: DebtE, minor: Long) = viewModelScope.launch { repo.payDebt(d, minor, debtPayments.value.filter { it.debtId == d.id }.sumOf { it.amountMinor }) }
+    fun removeDebtPayment(d: DebtE, id: String) = viewModelScope.launch { repo.removeDebtPayment(d, id) }
+    fun saveCategory(c: CategoryE) = viewModelScope.launch { repo.saveCategory(c) }
+    fun deleteCategory(id: String) = viewModelScope.launch { repo.deleteCategory(id) }
+    fun archiveAccount(id: String) = viewModelScope.launch { repo.archiveAccount(id) }
+    val currentChat = MutableStateFlow(prefs.lastChatId)
+    fun openChat(id: String) { prefs.lastChatId = id; currentChat.value = id }
+    fun startBlankChat() = openChat("")
+    fun addChatMsg(c: ChatE, fromUser: Boolean, text: String) = viewModelScope.launch { repo.addChatMsg(c, fromUser, text) }
+    fun renameChat(c: ChatE, title: String) = viewModelScope.launch { repo.renameChat(c, title) }
+    fun deleteChat(id: String) = viewModelScope.launch { repo.deleteChat(id); if (currentChat.value == id) openChat("") }
 /** Emits when the date changes, so "today" figures refresh after midnight and when the app returns. */
     val dayTick = MutableStateFlow(java.time.LocalDate.now())
     fun refreshDay() { dayTick.value = java.time.LocalDate.now() }

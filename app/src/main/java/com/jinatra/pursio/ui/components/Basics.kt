@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -33,10 +34,16 @@ import com.jinatra.pursio.ui.theme.CardShape
 import com.jinatra.pursio.ui.theme.PT
 import com.jinatra.pursio.ui.theme.SmallShape
 
+val categoryIconKeys = listOf("food", "coffee", "cart", "bus", "car", "bill", "home", "bag", "health", "fitness", "fun", "game", "music", "edu", "book", "work", "phone", "wifi", "travel", "gift", "pets", "kids", "savings", "cash", "heart", "other")
+
 fun categoryIcon(key: String): ImageVector = when (key) {
     "food" -> Icons.Rounded.Restaurant; "cart" -> Icons.Rounded.ShoppingCart; "bus" -> Icons.Rounded.DirectionsBus
     "bill" -> Icons.Rounded.Receipt; "bag" -> Icons.Rounded.ShoppingBag; "health" -> Icons.Rounded.MedicalServices
     "fun" -> Icons.Rounded.Movie; "edu" -> Icons.Rounded.School; "cash" -> Icons.Rounded.Payments
+    "home" -> Icons.Rounded.Home; "coffee" -> Icons.Rounded.LocalCafe; "gift" -> Icons.Rounded.CardGiftcard; "travel" -> Icons.Rounded.Flight
+    "phone" -> Icons.Rounded.PhoneAndroid; "fitness" -> Icons.Rounded.FitnessCenter; "car" -> Icons.Rounded.DirectionsCar; "pets" -> Icons.Rounded.Pets
+    "savings" -> Icons.Rounded.Savings; "kids" -> Icons.Rounded.ChildCare; "music" -> Icons.Rounded.MusicNote; "game" -> Icons.Rounded.SportsEsports
+    "work" -> Icons.Rounded.Work; "book" -> Icons.Rounded.MenuBook; "wifi" -> Icons.Rounded.Wifi; "heart" -> Icons.Rounded.Favorite
     else -> Icons.Rounded.Category
 }
 
@@ -113,9 +120,10 @@ fun TextAction(text: String, onClick: () -> Unit) {
 }
 
 @Composable
-fun Field(value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier, keyboard: androidx.compose.foundation.text.KeyboardOptions = androidx.compose.foundation.text.KeyboardOptions.Default, singleLine: Boolean = true, supporting: String? = null, isError: Boolean = false, visual: Boolean = false) {
+fun Field(value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier, keyboard: androidx.compose.foundation.text.KeyboardOptions = androidx.compose.foundation.text.KeyboardOptions.Default, singleLine: Boolean = true, supporting: String? = null, isError: Boolean = false, visual: Boolean = false, leading: ImageVector? = null) {
     val t = PT.c
     OutlinedTextField(value, onChange, modifier.fillMaxWidth(), label = { Text(label) }, singleLine = singleLine, shape = SmallShape,
+        leadingIcon = leading?.let { ic -> { Icon(ic, null, tint = t.mut) } },
         keyboardOptions = if (visual) keyboard.copy(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password) else keyboard, isError = isError,
         visualTransformation = if (visual) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         supportingText = supporting?.let { { Text(it) } },
@@ -194,5 +202,48 @@ fun Dropdown(label: String, options: List<Pair<String, String>>, selected: Strin
                     trailingIcon = if (on) ({ Icon(Icons.Rounded.Check, null, tint = t.priText) }) else null)
             }
         }
+    }
+}
+
+/** Fixed header for the four tab screens: it stays put while the content below scrolls. */
+@Composable
+fun AppTopBar(title: String, big: Boolean, reviewCount: Int, onBell: () -> Unit, onSettings: () -> Unit) {
+    val t = PT.c
+    Row(Modifier.fillMaxWidth().background(t.bg).statusBarsPadding().padding(start = 22.dp, end = 20.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, color = t.tx, modifier = Modifier.weight(1f).semantics { heading() },
+            style = if (big) MaterialTheme.typography.headlineMedium.copy(fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp) else MaterialTheme.typography.headlineMedium)
+        BarIcon(Icons.Rounded.Notifications, if (reviewCount > 0) "Notifications, $reviewCount to review" else "Notifications", onBell, badge = reviewCount > 0)
+        Spacer(Modifier.width(8.dp))
+        BarIcon(Icons.Rounded.Settings, "Settings", onSettings)
+    }
+}
+
+@Composable
+private fun BarIcon(icon: ImageVector, desc: String, onClick: () -> Unit, badge: Boolean = false) {
+    val t = PT.c
+    Box(Modifier.size(48.dp).clip(SmallShape).background(t.surf).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = desc }, contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = t.tx, modifier = Modifier.size(22.dp))
+        if (badge) Box(Modifier.align(Alignment.TopEnd).padding(10.dp).size(9.dp).clip(CircleShape).background(t.acc))
+    }
+}
+
+/** A filled button in the theme's quiet tint: visible, but second to the primary action. */
+@Composable
+fun TonalButton(text: String, icon: ImageVector?, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val t = PT.c
+    Button(onClick, modifier.heightIn(min = 52.dp).fillMaxWidth(), enabled = enabled, shape = SmallShape,
+        colors = ButtonDefaults.buttonColors(containerColor = t.pri.copy(alpha = .16f), contentColor = t.priText, disabledContainerColor = t.line, disabledContentColor = t.mut)) {
+        if (icon != null) { Icon(icon, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)) }
+        Text(text, style = MaterialTheme.typography.labelLarge, fontSize = 15.sp)
+    }
+}
+
+/** Solid violet call to action for anything that opens the AI. */
+@Composable
+fun VioletButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Button(onClick, modifier.heightIn(min = 52.dp).fillMaxWidth(), shape = SmallShape,
+        colors = ButtonDefaults.buttonColors(containerColor = com.jinatra.pursio.ui.theme.AiViolet, contentColor = Color.White)) {
+        Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
+        Text(text, style = MaterialTheme.typography.labelLarge, fontSize = 15.sp)
     }
 }

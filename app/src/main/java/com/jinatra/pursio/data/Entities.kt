@@ -81,3 +81,12 @@ data class TxnE(
     @PrimaryKey val id: String = newId(), val groupId: String, val fromId: String, val toId: String,
     val amountMinor: Long, val occurredAt: Long,
 )
+
+/** A payment towards a debt or loan. Outstanding = debt amount minus the sum of its payments. */
+@Entity(indices = [Index("debtId")])
+data class DebtPaymentE(@PrimaryKey val id: String = newId(), val debtId: String, val amountMinor: Long, val occurredAt: Long)
+
+/** AI chats are kept on this phone only, so past conversations can be read, searched and continued. */
+@Entity data class ChatE(@PrimaryKey val id: String = newId(), val title: String, val createdAt: Long, val updatedAt: Long)
+@Entity(indices = [Index("chatId")])
+data class ChatMsgE(@PrimaryKey val id: String = newId(), val chatId: String, val fromUser: Boolean, val text: String, val at: Long)

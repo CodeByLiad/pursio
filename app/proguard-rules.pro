@@ -1,2 +1,7 @@
 -keep class net.zetetic.** { *; }
 -keep class com.jinatra.pursio.data.*E { *; }
+-keep class com.google.mediapipe.** { *; }
+-dontwarn com.google.mediapipe.**
+-dontwarn com.google.protobuf.**
+-dontwarn javax.lang.model.**
+-dontwarn autovalue.shaded.**
