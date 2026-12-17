@@ -55,6 +55,12 @@ data class TxnE(
     val categoryId: String? = null, val lastPaidMonth: Int = 0,
 )
 
+/** One month of one bill: paid, or deliberately skipped. monthKey is yyyymm. */
+@Entity(indices = [androidx.room.Index("billId")]) data class BillEventE(
+    @PrimaryKey val id: String = newId(),
+    val billId: String, val monthKey: Int, val status: String, val amountMinor: Long, val at: Long,
+)
+
 @Entity data class LimitSnapshotE(
     @PrimaryKey val id: String = newId(),
     val dateKey: Int, val limitMinor: Long, val reason: String,

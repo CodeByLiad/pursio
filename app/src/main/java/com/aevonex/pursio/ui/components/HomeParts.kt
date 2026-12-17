@@ -37,6 +37,12 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import com.aevonex.pursio.core.Money
 import com.aevonex.pursio.ui.theme.AiViolet
 import com.aevonex.pursio.ui.theme.PT
@@ -57,10 +63,33 @@ fun BentoNav(current: Tab, onSelect: (Tab) -> Unit, onAdd: () -> Unit, addLabel:
             .background(t.navBg).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Tab.entries.forEach { tab ->
                 val on = tab == current
-                Column(Modifier.weight(1f).height(56.dp).clickable(role = Role.Tab) { onSelect(tab) }
-                    .semantics { contentDescription = tab.label + if (on) ", selected" else "" },
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Icon(tab.icon, null, tint = if (on) t.priText else t.mut, modifier = Modifier.size(24.dp))
+                // The ripple used to paint a hard-edged rectangle the full height of the tab,
+                // because the clickable area was never clipped: that was the grey box that
+                // appeared on tap and sat there inside a bar whose every other edge is round.
+                // Clipping it to a pill makes the press look like part of the bar, and the pill
+                // doubles as the selected indicator.
+                val pill by animateColorAsState(
+                    if (on) t.priText.copy(alpha = .12f) else androidx.compose.ui.graphics.Color.Transparent,
+                    tween(220), label = "navPill",
+                )
+                // A small, quick overshoot when a tab takes over. Fast enough not to be in the
+                // way, big enough to feel like something happened.
+                val bump by animateFloatAsState(
+                    if (on) 1f else .9f,
+                    spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessHigh),
+                    label = "navBump",
+                )
+                Column(
+                    Modifier.weight(1f).height(52.dp).padding(horizontal = 2.dp)
+                        .clip(RoundedCornerShape(20.dp)).background(pill)
+                        .clickable(role = Role.Tab) { onSelect(tab) }
+                        .semantics { contentDescription = tab.label + if (on) ", selected" else "" },
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(
+                        tab.icon, null, tint = if (on) t.priText else t.mut,
+                        modifier = Modifier.size(24.dp).graphicsLayer { scaleX = bump; scaleY = bump },
+                    )
                     Spacer(Modifier.height(3.dp))
                     Text(tab.label, color = if (on) t.priText else t.mut, fontSize = 11.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium)
                 }

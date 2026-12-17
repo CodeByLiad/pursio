@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -79,12 +80,13 @@ fun TxnsScreen(vm: MainVm, onBack: () -> Unit, onEdit: (String) -> Unit) {
 
 // ---------------------------------------------------------------- Plan: budget + goals
 @Composable
-fun PlanScreen(vm: MainVm, onGoal: (String?) -> Unit, onBudget: () -> Unit, onAi: () -> Unit, onCategories: () -> Unit, onIncome: () -> Unit = {}) {
+fun PlanScreen(vm: MainVm, onGoal: (String?) -> Unit, onBudget: () -> Unit, onAi: () -> Unit, onCategories: () -> Unit, onRepeating: () -> Unit = {}) {
     val t = PT.c
     val cur = vm.settings.value.currency
     val budgets by vm.budgets.collectAsState(); val cats by vm.categories.collectAsState()
     val txns by vm.thisMonthTxns.collectAsState(); val goals by vm.goals.collectAsState()
     val st by vm.settings.collectAsState()
+    val repeats by vm.recurring.collectAsState()
     val spentBy = txns.filter { it.kind == "expense" }.groupBy { it.categoryId }.mapValues { e -> e.value.sumOf { it.amountMinor } }
     val total = budgets.firstOrNull { it.categoryId == null }
     LazyColumn(Modifier.fillMaxSize().background(t.bg), contentPadding = PaddingValues(20.dp, 12.dp, 20.dp, 130.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -100,27 +102,53 @@ fun PlanScreen(vm: MainVm, onGoal: (String?) -> Unit, onBudget: () -> Unit, onAi
                 }
             }
         }
-        item { VioletButton("Ask AI to plan my month", onAi) }
+        // Income against outgoings in one place. Monthly income lives on this screen and the
+        // repeating expenses live under Bills, so without this the two halves of the month were
+        // never visible together -- and a plan you cannot see both sides of is not a plan.
         item {
-            PCard(onClick = onIncome, gap = 4.dp) {
+            val incomeSum = repeats.filter { it.kind == "income" }.sumOf { it.amountMinor }
+            val outSum = repeats.filter { it.kind != "income" }.sumOf { it.amountMinor }
+            PCard(onClick = onRepeating, gap = 6.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Monthly income", color = t.tx, style = MaterialTheme.typography.titleMedium)
-                        Text("Add your salary or allowance once. Pursio adds it every month and you can edit it any time under Bills, Repeating.", color = t.mut, style = MaterialTheme.typography.bodySmall)
-                    }
+                    Text("Every month", color = t.mut, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
                     Icon(Icons.Rounded.ChevronRight, null, tint = t.mut)
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Coming in", color = t.mut, style = MaterialTheme.typography.bodySmall)
+                        Text(Money.format(incomeSum, cur), color = t.ok, style = MaterialTheme.typography.titleMedium)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text("Going out", color = t.mut, style = MaterialTheme.typography.bodySmall)
+                        Text(Money.format(outSum, cur), color = t.tx, style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+                HorizontalDivider(color = t.line)
+                val left = incomeSum - outSum
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (left >= 0) "Left to budget" else "Short this month", color = t.mut, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Text(Money.format(kotlin.math.abs(left), cur), color = if (left >= 0) t.ok else t.neg, style = MaterialTheme.typography.titleMedium)
+                }
+                if (incomeSum == 0L && outSum == 0L) Text(
+                    "Nothing repeating yet. Add your salary and your monthly costs under Bills, Repeating.",
+                    color = t.mut, style = MaterialTheme.typography.bodySmall,
+                )
             }
         }
-        item {
-            PCard {
-                ToggleRow("Auto-adjust my daily limit", "Changes stay within 20% a day. Nothing changes until you approve your first plan.", st.autoAdjust) { v -> vm.edit { autoAdjust = v } }
-                if (!st.planApproved && total != null) { Spacer(Modifier.height(4.dp)); PrimaryButton("Approve this plan", { vm.approvePlan() }) }
-                if (st.planApproved) Text("Plan approved", color = t.ok, style = MaterialTheme.typography.labelLarge)
-            }
-        }
+        item { VioletButton("Ask AI to plan my month", onAi) }
         item { Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { SectionLabel("Categories") }; TextAction("Manage", onCategories) } }
-        items(cats.filter { it.kind == "expense" }, key = { it.id }) { c ->
+        // Only the categories that are actually part of this month: something was spent in them,
+        // or a limit was set on them. The seeded list is every category the app ships with, and
+        // showing all of them meant nine identical rows of "0.00 spent, no limit" that said
+        // nothing and pushed the savings goals off the bottom of the screen. Manage still lists
+        // every one, which is where you go to see or edit the full set.
+        val planCats = cats.filter { c ->
+            c.kind == "expense" && ((spentBy[c.id] ?: 0L) != 0L || budgets.any { it.categoryId == c.id })
+        }
+        if (planCats.isEmpty()) item {
+            EmptyState("No spending yet this month", "Categories appear here once you spend in them or set a limit.", "Set a limit", onCategories)
+        }
+        items(planCats, key = { it.id }) { c ->
             val lim = budgets.firstOrNull { it.categoryId == c.id }?.limitMinor
             val spent = spentBy[c.id] ?: 0L
             CatBudgetRow(c, spent, lim, cur) { amt -> vm.setCategoryBudget(c.id, amt) }
@@ -189,14 +217,31 @@ fun AmountDialog(title: String, cur: String, initial: Long?, onDismiss: () -> Un
 
 @Composable
 fun BudgetEditScreen(vm: MainVm, onDone: () -> Unit) {
+    val t = PT.c
     val cur = vm.settings.value.currency
     val b by vm.budgets.collectAsState()
+    val repeats by vm.recurring.collectAsState()
     val cur0 = b.firstOrNull { it.categoryId == null }?.limitMinor
     var s by rememberSaveable { mutableStateOf(cur0?.let { Money.plain(it, cur) } ?: "") }
     val v = Money.parse(s, cur)
+    // Pursio already knows what comes in and what repeats, so it can do the subtraction the old
+    // copy asked the reader to do in their head. "After rent and savings" told you to exclude
+    // things without saying which, and without offering the figure it was describing.
+    val income = repeats.filter { it.kind == "income" }.sumOf { it.amountMinor }
+    val fixed = repeats.filter { it.kind != "income" }.sumOf { it.amountMinor }
+    val suggestion = (income - fixed).takeIf { it > 0 && income > 0 }
     ScreenScaffold("Monthly budget", onDone) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("How much can you spend this month, after rent and savings? Pursio spreads it over the days left.", color = PT.c.mut, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                "This is your everyday spending money for the month: what is left once your repeating costs are paid, before anything you put aside. Pursio divides it across the days left and adjusts as you spend.",
+                color = t.mut, style = MaterialTheme.typography.bodyLarge,
+            )
+            if (suggestion != null) PCard(gap = 6.dp) {
+                Text("Based on what you have added", color = t.mut, style = MaterialTheme.typography.labelLarge)
+                Text("${Money.format(income, cur)} coming in, ${Money.format(fixed, cur)} repeating costs.", color = t.mut, style = MaterialTheme.typography.bodySmall)
+                Text(Money.format(suggestion, cur), color = t.tx, style = MaterialTheme.typography.headlineSmall)
+                TonalButton("Use ${Money.format(suggestion, cur)}", Icons.Rounded.Check, { s = Money.plain(suggestion, cur) }, Modifier.fillMaxWidth())
+            }
             Field(s, { s = it }, "Monthly budget ($cur)", keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), isError = s.isNotEmpty() && (v == null || v <= 0))
             PrimaryButton("Save", { vm.setBudget(v!!); onDone() }, enabled = v != null && v > 0)
         }

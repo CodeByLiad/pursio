@@ -48,7 +48,7 @@ object BackupCrypto {
 object BackupJson {
     val classes: List<Class<*>> = listOf(AccountE::class.java, CategoryE::class.java, TxnE::class.java, BudgetE::class.java, GoalE::class.java,
         BillE::class.java, DebtE::class.java, RecurringE::class.java, GroupE::class.java, MemberE::class.java,
-        SplitExpenseE::class.java, SplitShareE::class.java, SettlementE::class.java, DebtPaymentE::class.java, ChatE::class.java, ChatMsgE::class.java, InstalmentE::class.java)
+        SplitExpenseE::class.java, SplitShareE::class.java, SettlementE::class.java, DebtPaymentE::class.java, ChatE::class.java, ChatMsgE::class.java, InstalmentE::class.java, BillEventE::class.java)
 
     private fun fieldsOf(c: Class<*>) = c.declaredFields.filter { !java.lang.reflect.Modifier.isStatic(it.modifiers) }.onEach { it.isAccessible = true }
 
@@ -74,6 +74,7 @@ object BackupJson {
             BudgetE::class.java -> BudgetE(s("id"), sn("categoryId"), l("limitMinor"))
             GoalE::class.java -> GoalE(s("id"), s("name"), l("targetMinor"), l("savedMinor"), ln("deadline"))
             BillE::class.java -> BillE(s("id"), s("name"), l("amountMinor"), n("dueDay"), sn("categoryId"), n("lastPaidMonth"))
+            BillEventE::class.java -> BillEventE(s("id"), s("billId"), n("monthKey"), s("status"), l("amountMinor"), l("at"))
             DebtE::class.java -> DebtE(s("id"), s("person"), s("direction"), l("amountMinor"), ln("dueDate"), b("settled"))
             RecurringE::class.java -> RecurringE(s("id"), s("accountId"), s("kind"), l("amountMinor"), sn("categoryId"), s("merchant"), n("dayOfMonth"), n("lastRunKey"))
             GroupE::class.java -> GroupE(s("id"), s("name"))

@@ -126,10 +126,24 @@ class MainVm(app: Application) : AndroidViewModel(app) {
             } finally { chatBusy.value = false }
         }
     }
-    fun applyChatAction(m: ChatMsgE, index: Int) = viewModelScope.launch {
-        val a = com.aevonex.pursio.ai.AiActions.parse(m.text).getOrNull(index) ?: return@launch
-        val err = applyAiAction(a)
-        if (err == null) repo.updateChatMsg(m.copy(text = com.aevonex.pursio.ai.AiActions.markDone(m.text, index))) else actionError.value = err
+    fun applyChatAction(m: ChatMsgE, index: Int) = applyChatActions(m, listOf(index))
+
+    /**
+     * Applies suggestions one after another, carrying the message text forward so each "done" mark
+     * is kept. Launching one coroutine per row (what "Apply all" used to do) made every row rewrite
+     * the message from the same old copy: only the last mark survived, the other rows kept saying
+     * Apply, and tapping one again would have added a second copy of a bill or a goal.
+     */
+    fun applyChatActions(m: ChatMsgE, indices: List<Int>) = viewModelScope.launch {
+        val ai = com.aevonex.pursio.ai.AiActions
+        var text = m.text
+        for (i in indices) {
+            val a = ai.parse(text).getOrNull(i) ?: continue
+            if (ai.isDone(a)) continue
+            val err = applyAiAction(a)
+            if (err == null) text = ai.markDone(text, i) else actionError.value = err
+        }
+        if (text != m.text) repo.updateChatMsg(m.copy(text = text))
     }
     val actionError = MutableStateFlow<String?>(null)
     fun renameChat(c: ChatE, title: String) = viewModelScope.launch { repo.renameChat(c, title) }
@@ -204,6 +218,8 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     fun contribute(g: GoalE, minor: Long) = viewModelScope.launch { repo.contribute(g, minor) }
     fun saveBill(b: BillE) = viewModelScope.launch { repo.saveBill(b) }
     fun deleteBill(id: String) = viewModelScope.launch { repo.deleteBill(id) }
+    val billEvents = repo.billEvents.keep(emptyList())
+    fun skipBill(b: BillE) = viewModelScope.launch { repo.skipBill(b) }
     fun payBill(b: BillE) = viewModelScope.launch { accounts.value.firstOrNull()?.let { repo.payBill(b, it.id) } }
     fun saveDebt(d: DebtE) = viewModelScope.launch { repo.saveDebt(d) }
     fun deleteDebt(id: String) = viewModelScope.launch { repo.deleteDebt(id) }

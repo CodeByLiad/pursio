@@ -130,9 +130,13 @@ fun TextAction(text: String, onClick: () -> Unit) {
 }
 
 @Composable
-fun Field(value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier, keyboard: androidx.compose.foundation.text.KeyboardOptions = androidx.compose.foundation.text.KeyboardOptions.Default, singleLine: Boolean = true, supporting: String? = null, isError: Boolean = false, visual: Boolean = false, leading: ImageVector? = null) {
+fun Field(value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier, keyboard: androidx.compose.foundation.text.KeyboardOptions = androidx.compose.foundation.text.KeyboardOptions.Default, singleLine: Boolean = true, maxLines: Int = 1, supporting: String? = null, isError: Boolean = false, visual: Boolean = false, leading: ImageVector? = null) {
     val t = PT.c
-    OutlinedTextField(value, onChange, modifier.fillMaxWidth(), label = { Text(label) }, singleLine = singleLine, shape = SmallShape,
+    // A single-line field scrolls sideways forever; a multi-line one wraps, grows to maxLines and
+    // then scrolls inside itself. Callers that want the second ask for it, because most fields in
+    // the app (an amount, a name) are genuinely one line and should stay that way.
+    OutlinedTextField(value, onChange, modifier.fillMaxWidth(), label = { Text(label) }, singleLine = singleLine,
+        maxLines = if (singleLine) 1 else maxLines, shape = SmallShape,
         leadingIcon = leading?.let { ic -> { Icon(ic, null, tint = t.mut) } },
         keyboardOptions = if (visual) keyboard.copy(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password) else keyboard, isError = isError,
         visualTransformation = if (visual) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,

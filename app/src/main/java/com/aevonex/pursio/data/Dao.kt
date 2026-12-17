@@ -85,6 +85,12 @@ interface PursioDao {
     @Query("DELETE FROM TxnE WHERE id = :id") suspend fun deleteTxn(id: String)
     @Query("DELETE FROM GoalE WHERE id = :id") suspend fun deleteGoal(id: String)
     @Query("DELETE FROM BillE WHERE id = :id") suspend fun deleteBill(id: String)
+    @Query("SELECT * FROM BillEventE ORDER BY monthKey DESC, at DESC") fun billEvents(): Flow<List<BillEventE>>
+    @Query("SELECT * FROM BillEventE") suspend fun allBillEventE(): List<BillEventE>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun put(e: BillEventE)
+    @Query("DELETE FROM BillEventE WHERE billId = :billId AND monthKey = :monthKey") suspend fun deleteBillEvent(billId: String, monthKey: Int)
+    @Query("DELETE FROM BillEventE WHERE billId = :billId") suspend fun deleteBillEventsOf(billId: String)
+    @Query("DELETE FROM BillEventE") suspend fun wipeBillEvents()
     @Query("DELETE FROM DebtE WHERE id = :id") suspend fun deleteDebt(id: String)
     @Query("DELETE FROM ReviewItemE WHERE id = :id") suspend fun deleteReview(id: String)
     @Query("DELETE FROM ReviewItemE WHERE receivedAt < :before") suspend fun purgeReviews(before: Long)
@@ -129,7 +135,7 @@ interface PursioDao {
     entities = [AccountE::class, CategoryE::class, TxnE::class, BudgetE::class, GoalE::class,
         BillE::class, LimitSnapshotE::class, ReviewItemE::class, DebtE::class, RecurringE::class,
         GroupE::class, MemberE::class, SplitExpenseE::class, SplitShareE::class, SettlementE::class,
-        DebtPaymentE::class, ChatE::class, ChatMsgE::class, InstalmentE::class],
-    version = 5, exportSchema = true,
+        DebtPaymentE::class, ChatE::class, ChatMsgE::class, InstalmentE::class, BillEventE::class],
+    version = 6, exportSchema = true,
 )
 abstract class PursioDb : RoomDatabase() { abstract fun dao(): PursioDao }

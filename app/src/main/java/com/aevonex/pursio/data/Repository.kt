@@ -44,6 +44,15 @@ private val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
     }
 }
 
+private val MIGRATION_5_6 = object : androidx.room.migration.Migration(5, 6) {
+    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `BillEventE` (`id` TEXT NOT NULL, `billId` TEXT NOT NULL, `monthKey` INTEGER NOT NULL, `status` TEXT NOT NULL, `amountMinor` INTEGER NOT NULL, `at` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_BillEventE_billId` ON `BillEventE` (`billId`)")
+        // Bills paid before this version already wrote a transaction noted "Bill" under the bill's name: rebuild the history from those.
+        db.execSQL("INSERT INTO BillEventE (id, billId, monthKey, status, amountMinor, at) SELECT lower(hex(randomblob(8))), b.id, CAST(strftime('%Y%m', t.occurredAt / 1000, 'unixepoch', 'localtime') AS INTEGER), 'paid', t.amountMinor, t.occurredAt FROM TxnE t JOIN BillE b ON b.name = t.merchant WHERE t.note = 'Bill'")
+    }
+}
+
 /** Alerts for the same payment that arrive within this long of each other are treated as one. */
 internal const val DUP_WINDOW = 20 * 60_000L
 
@@ -54,7 +63,7 @@ class Repository(ctx: Context, val prefs: Prefs) {
     init {
         System.loadLibrary("sqlcipher")
         val factory = SupportOpenHelperFactory(Keys.databaseKey(ctx))
-        db = Room.databaseBuilder(ctx, PursioDb::class.java, "pursio.db").openHelperFactory(factory).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
+        db = Room.databaseBuilder(ctx, PursioDb::class.java, "pursio.db").openHelperFactory(factory).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build()
         dao = db.dao()
     }
 
@@ -179,6 +188,7 @@ class Repository(ctx: Context, val prefs: Prefs) {
         BudgetE::class.java -> dao.allBudgetE()
         GoalE::class.java -> dao.allGoalE()
         BillE::class.java -> dao.allBillE()
+        BillEventE::class.java -> dao.allBillEventE()
         DebtE::class.java -> dao.allDebtE()
         InstalmentE::class.java -> dao.allInstalmentE()
         RecurringE::class.java -> dao.allRecurringE()
@@ -213,6 +223,7 @@ class Repository(ctx: Context, val prefs: Prefs) {
             is BudgetE -> dao.put(r)
             is GoalE -> dao.put(r)
             is BillE -> dao.put(r)
+            is BillEventE -> dao.put(r)
             is DebtE -> dao.put(r)
             is InstalmentE -> dao.put(r)
             is RecurringE -> dao.put(r)
@@ -236,7 +247,7 @@ class Repository(ctx: Context, val prefs: Prefs) {
     suspend fun saveGoal(g: GoalE) = dao.put(g)
     suspend fun deleteGoal(id: String) = dao.deleteGoal(id)
     suspend fun saveBill(b: BillE) = dao.put(b)
-    suspend fun deleteBill(id: String) = dao.deleteBill(id)
+    suspend fun deleteBill(id: String) { dao.deleteBillEventsOf(id); dao.deleteBill(id) }
     suspend fun saveDebt(d: DebtE) = dao.put(d)
     suspend fun deleteDebt(id: String) { dao.deletePaymentsOf(id); dao.deleteDebt(id) }
     val debtPayments get() = dao.debtPayments()
@@ -278,7 +289,17 @@ class Repository(ctx: Context, val prefs: Prefs) {
         dao.put(TxnE(accountId = accountId, kind = "expense", amountMinor = b.amountMinor, categoryId = b.categoryId,
             merchant = b.name, note = "Bill", occurredAt = System.currentTimeMillis(), source = "manual"))
         dao.put(b.copy(lastPaidMonth = Dates.ymKey(now)))
+        dao.put(BillEventE(billId = b.id, monthKey = Dates.ymKey(now), status = "paid", amountMinor = b.amountMinor, at = System.currentTimeMillis()))
     }
+
+    /** Leaves this month's bill unpaid on purpose: it stops showing as due, and the history says skipped. */
+    suspend fun skipBill(b: BillE, now: LocalDate = Dates.today()) {
+        val key = Dates.ymKey(now)
+        dao.put(b.copy(lastPaidMonth = key))
+        dao.put(BillEventE(billId = b.id, monthKey = key, status = "skipped", amountMinor = b.amountMinor, at = System.currentTimeMillis()))
+    }
+
+    val billEvents get() = dao.billEvents()
 
     suspend fun acceptReview(r: ReviewItemE, accountId: String, categoryId: String?) {
         // A negative review amount is money coming in.
@@ -433,7 +454,7 @@ class Repository(ctx: Context, val prefs: Prefs) {
     suspend fun wipeAll() {
         dao.wipeRecurring(); dao.wipeGroups(); dao.wipeMembers(); dao.wipeSplitExpenses(); dao.wipeSplitShares(); dao.wipeSettlements()
         dao.wipeTxns(); dao.wipeAccounts(); dao.wipeCategories(); dao.wipeBudgets(); dao.wipeGoals()
-        dao.wipeBills(); dao.wipeDebts(); dao.wipeInstalments(); dao.wipeDebtPayments(); dao.wipeChatMsgs(); dao.wipeChats(); dao.wipeReviews(); dao.wipeSnapshots()
+        dao.wipeBillEvents(); dao.wipeBills(); dao.wipeDebts(); dao.wipeInstalments(); dao.wipeDebtPayments(); dao.wipeChatMsgs(); dao.wipeChats(); dao.wipeReviews(); dao.wipeSnapshots()
         prefs.onboarded = false; prefs.demoData = false; prefs.planApproved = false
     }
 

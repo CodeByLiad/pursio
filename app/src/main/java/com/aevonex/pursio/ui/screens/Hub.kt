@@ -21,6 +21,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aevonex.pursio.MainVm
 import com.aevonex.pursio.core.Dates
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.rounded.Add
+import com.aevonex.pursio.data.RecurringE
 import com.aevonex.pursio.core.Money
 import com.aevonex.pursio.data.*
 import com.aevonex.pursio.ui.components.*
@@ -33,7 +36,7 @@ private fun shortDate(d: java.time.LocalDate) = d.format(DateTimeFormatter.ofPat
 
 // ---------------------------------------------------------------- Bills hub: bills, repeating items, debts
 @Composable
-fun BillsScreen(vm: MainVm, onBill: (String?) -> Unit, onRepeat: (String?) -> Unit, onDebt: (String) -> Unit) {
+fun BillsScreen(vm: MainVm, onBill: (String?) -> Unit, onRepeat: (String?, String) -> Unit, onDebt: (String) -> Unit) {
     val t = PT.c
     val seg by vm.billsSeg.collectAsState()
     Column(Modifier.fillMaxSize().background(t.bg)) {
@@ -50,6 +53,7 @@ private fun BillsPane(vm: MainVm, onEdit: (String?) -> Unit) {
     val key = Dates.ymKey(Dates.today())
     val due = bills.filter { it.lastPaidMonth != key }.sortedBy { it.dueDay }
     val paid = bills.filter { it.lastPaidMonth == key }
+    val events by vm.billEvents.collectAsState()
     val today = Dates.today().dayOfMonth
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp, 12.dp, 20.dp, 130.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { PCard { Text("Still due this month", color = t.mut, style = MaterialTheme.typography.labelLarge); Text(Money.format(due.sumOf { it.amountMinor }, cur), color = t.tx, style = MaterialTheme.typography.headlineMedium)
@@ -70,15 +74,22 @@ private fun BillsPane(vm: MainVm, onEdit: (String?) -> Unit) {
                     Text(Money.format(b.amountMinor, cur), color = t.tx, style = MaterialTheme.typography.titleMedium)
                 }
                 Spacer(Modifier.height(12.dp))
-                TonalButton("Mark paid", Icons.Rounded.Check, { vm.payBill(b) })
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TonalButton("Mark paid", Icons.Rounded.Check, { vm.payBill(b) }, Modifier.weight(1f))
+                    TextButton({ vm.skipBill(b) }) { Text("Skip this month", color = t.mut) }
+                }
             }
         }
-        if (paid.isNotEmpty()) item { SectionLabel("Paid this month") }
+        if (paid.isNotEmpty()) item { SectionLabel("Handled this month") }
         items(paid, key = { "p" + it.id }) { b ->
             PCard(onClick = { onEdit(b.id) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(Icons.Rounded.Check, t.ok); Spacer(Modifier.width(12.dp))
-                    Text(b.name, color = t.tx, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    val skipped = events.any { it.billId == b.id && it.monthKey == key && it.status == "skipped" }
+                    IconBadge(if (skipped) Icons.Rounded.SkipNext else Icons.Rounded.Check, if (skipped) t.mut else t.ok); Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(b.name, color = t.tx, style = MaterialTheme.typography.titleMedium)
+                        if (skipped) Text("Skipped this month", color = t.mut, style = MaterialTheme.typography.bodySmall)
+                    }
                     Text(Money.format(b.amountMinor, cur), color = t.mut, style = MaterialTheme.typography.bodyMedium)
                 }
             }
@@ -87,29 +98,67 @@ private fun BillsPane(vm: MainVm, onEdit: (String?) -> Unit) {
 }
 
 @Composable
-private fun RepeatPane(vm: MainVm, onEdit: (String?) -> Unit) {
+private fun RepeatPane(vm: MainVm, onEdit: (String?, String) -> Unit) {
     val t = PT.c
-    val list by vm.recurring.collectAsState(); val cur = vm.settings.value.currency
-    val monthlyOut = list.filter { it.kind != "income" }.sumOf { it.amountMinor }
+    // One list holding both sides of the month, which is how Quicken, Origin and Monarch all do
+    // it: income reads green and signed, expenses plain, and the two are never kept apart in
+    // places that then have to be kept in step with each other. Each section adds its own kind,
+    // so arriving from "Coming in" never asks you to say income a second time.
+    val list by vm.recurring.collectAsState()
+    val cur = vm.settings.value.currency
+    val income = list.filter { it.kind == "income" }
+    val out = list.filter { it.kind != "income" }
+    val inSum = income.sumOf { it.amountMinor }
+    val outSum = out.sumOf { it.amountMinor }
+
+    @Composable
+    fun row(r: RecurringE) {
+        val inc = r.kind == "income"
+        PCard(onClick = { onEdit(r.id, r.kind) }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBadge(Icons.Rounded.Repeat, if (inc) t.ok else t.neg); Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(r.merchant.ifBlank { if (inc) "Income" else "Expense" }, color = t.tx, style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(4.dp))
+                    Text("Every month on the ${Dates.ordinal(r.dayOfMonth)}", color = t.mut, style = MaterialTheme.typography.bodySmall)
+                }
+                Text(
+                    Money.format(if (inc) r.amountMinor else -r.amountMinor, cur, signed = inc),
+                    color = if (inc) t.ok else t.neg, style = MaterialTheme.typography.titleMedium,
+                )
+            }
+        }
+    }
+
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp, 12.dp, 20.dp, 130.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { PCard { Text("Repeating costs each month", color = t.mut, style = MaterialTheme.typography.labelLarge); Text(Money.format(monthlyOut, cur), color = t.tx, style = MaterialTheme.typography.headlineMedium)
-            Text("Subscriptions, rent, salary and anything else Pursio should add for you every month.", color = t.mut, style = MaterialTheme.typography.bodyMedium) } }
-        item { PrimaryButton("Add a repeating item", { onEdit(null) }) }
-        if (list.isEmpty()) item { EmptyState("Nothing repeats yet", "Add Netflix, a gym, your salary or your allowance once and forget it.") }
-        items(list, key = { it.id }) { r ->
-            val inc = r.kind == "income"
-            PCard(onClick = { onEdit(r.id) }) {
+        item {
+            PCard(gap = 6.dp) {
+                Text("Every month", color = t.mut, style = MaterialTheme.typography.labelLarge)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(Icons.Rounded.Repeat, if (inc) t.ok else t.neg); Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(r.merchant.ifBlank { if (inc) "Income" else "Expense" }, color = t.tx, style = MaterialTheme.typography.titleMedium)
-                        Spacer(Modifier.height(4.dp))
-                        Text("Every month on the ${Dates.ordinal(r.dayOfMonth)}", color = t.mut, style = MaterialTheme.typography.bodySmall)
+                        Text("Coming in", color = t.mut, style = MaterialTheme.typography.bodySmall)
+                        Text(Money.format(inSum, cur), color = t.ok, style = MaterialTheme.typography.titleMedium)
                     }
-                    Text(Money.format(if (inc) r.amountMinor else -r.amountMinor, cur, signed = inc), color = if (inc) t.ok else t.neg, style = MaterialTheme.typography.titleMedium)
+                    Column(Modifier.weight(1f)) {
+                        Text("Going out", color = t.mut, style = MaterialTheme.typography.bodySmall)
+                        Text(Money.format(outSum, cur), color = t.tx, style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+                HorizontalDivider(color = t.line)
+                val left = inSum - outSum
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (left >= 0) "Left over" else "Short", color = t.mut, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Text(Money.format(kotlin.math.abs(left), cur), color = if (left >= 0) t.ok else t.neg, style = MaterialTheme.typography.titleMedium)
                 }
             }
         }
+        item { SectionLabel("Coming in") }
+        items(income, key = { it.id }) { row(it) }
+        item { TonalButton("Add monthly income", Icons.Rounded.Add, { onEdit(null, "income") }, Modifier.fillMaxWidth()) }
+
+        item { SectionLabel("Going out") }
+        items(out, key = { it.id }) { row(it) }
+        item { TonalButton("Add a repeating expense", Icons.Rounded.Add, { onEdit(null, "expense") }, Modifier.fillMaxWidth()) }
     }
 }
 

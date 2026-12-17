@@ -37,6 +37,12 @@ object AiClient {
 
     private class Busy(msg: String) : Exception(msg)
 
+    /** Room for a lead sentence plus a full month of suggested changes as JSON. */
+    private const val MAX_OUTPUT = 2000
+
+    /** Appended when the service stopped because it ran out of room, so the user is told. */
+    const val TRUNCATED = "\n\n\u26a0 This reply was cut off before it finished. Ask again, or ask for fewer things at once."
+
     /** Asks up to three times when the service says it is busy (500, 502, 503, 504), waiting a little between tries. */
     suspend fun ask(protocol: String, baseUrl: String, apiKey: String, model: String, summary: String, history: List<ChatMsg>, extra: String = ""): Result<String> {
         var r = askOnce(protocol, baseUrl, apiKey, model, summary, history, extra)
@@ -59,11 +65,16 @@ object AiClient {
                     turns.forEach { m -> if (merged.isNotEmpty() && merged.last().fromUser == m.fromUser) merged[merged.lastIndex] = ChatMsg(m.fromUser, merged.last().text + "\n" + m.text) else merged.add(m) }
                     while (merged.isNotEmpty() && !merged.first().fromUser) merged.removeAt(0)
                     val arr = JSONArray(); merged.forEach { arr.put(JSONObject().put("role", if (it.fromUser) "user" else "assistant").put("content", it.text)) }
-                    body = JSONObject().put("model", model).put("max_tokens", 900).put("system", system).put("messages", arr).toString()
+                    body = JSONObject().put("model", model).put("max_tokens", MAX_OUTPUT).put("system", system).put("messages", arr).toString()
                 } else {
                     val msgs = JSONArray().put(JSONObject().put("role", "system").put("content", system))
                     turns.forEach { msgs.put(JSONObject().put("role", if (it.fromUser) "user" else "assistant").put("content", it.text)) }
-                    body = JSONObject().put("model", model).put("messages", msgs).put("temperature", 0.3).toString()
+                    // No output limit was sent at all here, so a long plan was left to whatever
+                    // default the provider happened to use. A full month of suggestions is a
+                    // sentence plus a JSON array of seven or eight items, which is easily enough
+                    // to be cut off mid-block.
+                    body = JSONObject().put("model", model).put("messages", msgs).put("temperature", 0.3)
+                        .put("max_tokens", MAX_OUTPUT).toString()
                 }
                 val url = URL(baseUrl.trim().trimEnd('/') + if (anthropic) "/messages" else "/chat/completions")
                 val c = (url.openConnection() as HttpURLConnection).apply {
@@ -93,8 +104,22 @@ object AiClient {
                         else -> "The AI service answered $code. Check the address, model name and key."
                     } + detail)
                 }
-                if (anthropic) JSONObject(text).getJSONArray("content").getJSONObject(0).getString("text").trim()
-                else JSONObject(text).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content").trim()
+                // Why the model stopped. When it ran out of room the answer is a fragment: the
+                // lead sentence survives and the actions block is cut in half, which used to be
+                // thrown away without a word, so the reply read as a confident "here are the
+                // items" with nothing under it.
+                val root = JSONObject(text)
+                val reply: String
+                val truncated: Boolean
+                if (anthropic) {
+                    reply = root.getJSONArray("content").getJSONObject(0).getString("text").trim()
+                    truncated = root.optString("stop_reason") == "max_tokens"
+                } else {
+                    val choice = root.getJSONArray("choices").getJSONObject(0)
+                    reply = choice.getJSONObject("message").getString("content").trim()
+                    truncated = choice.optString("finish_reason") == "length"
+                }
+                if (truncated) reply + TRUNCATED else reply
             }
         }
 

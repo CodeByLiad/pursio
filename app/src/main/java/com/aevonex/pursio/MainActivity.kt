@@ -17,6 +17,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -92,6 +95,16 @@ class MainActivity : FragmentActivity() {
     else BiometricManager.Authenticators.BIOMETRIC_WEAK
 }
 
+
+/**
+ * Switching between the four tabs. They are siblings, so nothing slides sideways: the outgoing
+ * screen shrinks a hair as it leaves and the incoming one settles up to full size, which reads as
+ * a change of place without the lurch a horizontal slide gives between peers.
+ */
+private fun tabEnter() = fadeIn(tween(190)) + scaleIn(tween(240, easing = FastOutSlowInEasing), initialScale = .97f)
+
+private fun tabExit() = fadeOut(tween(120)) + scaleOut(tween(200, easing = FastOutSlowInEasing), targetScale = 1.02f)
+
 @Composable
 private fun AppRoot(vm: MainVm) {
     val nav = rememberNavController()
@@ -126,21 +139,26 @@ private fun AppRoot(vm: MainVm) {
     val ease = androidx.compose.animation.core.FastOutSlowInEasing
     Box(Modifier.fillMaxSize()) {
         NavHost(nav, startDestination = "home",
-            enterTransition = { fadeIn(tween(140)) + slideInHorizontally(tween(280, easing = ease)) { it / 10 } },
-            exitTransition = { fadeOut(tween(110)) },
-            popEnterTransition = { fadeIn(tween(160)) },
-            popExitTransition = { fadeOut(tween(120)) + slideOutHorizontally(tween(240, easing = ease)) { it / 10 } }) {
-            composable("home", enterTransition = { fadeIn(tween(140)) }, exitTransition = { fadeOut(tween(100)) }, popEnterTransition = { fadeIn(tween(140)) }, popExitTransition = { fadeOut(tween(100)) }) { TabFrame(Tab.Home) { HomeScreen(vm, onReview = { go("review") }, onTxns = { go("txns") }, onSettings = { go("settings") }, onNotifications = { go("review") }, onBudget = { go("budget") }, onEdit = { go("tx/$it") }) } }
-            composable("plan", enterTransition = { fadeIn(tween(140)) }, exitTransition = { fadeOut(tween(100)) }, popEnterTransition = { fadeIn(tween(140)) }, popExitTransition = { fadeOut(tween(100)) }) { TabFrame(Tab.Plan) { PlanScreen(vm, onGoal = { go("goal/${it ?: "new"}") }, onBudget = { go("budget") }, onAi = { go("ai") }, onCategories = { go("categories") }, onIncome = { go("repeat/new") }) } }
-            composable("bills", enterTransition = { fadeIn(tween(140)) }, exitTransition = { fadeOut(tween(100)) }, popEnterTransition = { fadeIn(tween(140)) }, popExitTransition = { fadeOut(tween(100)) }) { TabFrame(Tab.Bills) { BillsScreen(vm, onBill = { go("bill/${it ?: "new"}") }, onRepeat = { go("repeat/${it ?: "new"}") }, onDebt = { go("debt/$it") }) } }
-            composable("more", enterTransition = { fadeIn(tween(140)) }, exitTransition = { fadeOut(tween(100)) }, popEnterTransition = { fadeIn(tween(140)) }, popExitTransition = { fadeOut(tween(100)) }) { TabFrame(Tab.More) { MoreScreen(vm) { go(it) } } }
+            // Going deeper: the new screen comes in from the right under its own weight and the
+            // one behind it slides back a little and dims, so the two feel stacked rather than
+            // cross-faded. Short durations on purpose -- the point is that it reads as movement,
+            // not that you wait for it.
+            enterTransition = { slideInHorizontally(tween(260, easing = ease)) { (it * .32f).toInt() } + fadeIn(tween(150)) },
+            exitTransition = { slideOutHorizontally(tween(220, easing = ease)) { -(it * .12f).toInt() } + fadeOut(tween(140)) },
+            popEnterTransition = { slideInHorizontally(tween(240, easing = ease)) { -(it * .12f).toInt() } + fadeIn(tween(150)) },
+            popExitTransition = { slideOutHorizontally(tween(220, easing = ease)) { (it * .32f).toInt() } + fadeOut(tween(140)) }) {
+            composable("home", enterTransition = { tabEnter() }, exitTransition = { tabExit() }, popEnterTransition = { tabEnter() }, popExitTransition = { tabExit() }) { TabFrame(Tab.Home) { HomeScreen(vm, onReview = { go("review") }, onTxns = { go("txns") }, onSettings = { go("settings") }, onNotifications = { go("review") }, onBudget = { go("budget") }, onEdit = { go("tx/$it") }) } }
+            composable("plan", enterTransition = { tabEnter() }, exitTransition = { tabExit() }, popEnterTransition = { tabEnter() }, popExitTransition = { tabExit() }) { TabFrame(Tab.Plan) { PlanScreen(vm, onGoal = { go("goal/${it ?: "new"}") }, onBudget = { go("budget") }, onAi = { go("ai") }, onCategories = { go("categories") }, onRepeating = { vm.billsSeg.value = 1; go("bills") }) } }
+            composable("bills", enterTransition = { tabEnter() }, exitTransition = { tabExit() }, popEnterTransition = { tabEnter() }, popExitTransition = { tabExit() }) { TabFrame(Tab.Bills) { BillsScreen(vm, onBill = { go("bill/${it ?: "new"}") }, onRepeat = { id, kind -> go("repeat/${id ?: "new"}/$kind") }, onDebt = { go("debt/$it") }) } }
+            composable("more", enterTransition = { tabEnter() }, exitTransition = { tabExit() }, popEnterTransition = { tabEnter() }, popExitTransition = { tabExit() }) { TabFrame(Tab.More) { MoreScreen(vm) { go(it) } } }
             composable("add") { AddTxnScreen(vm, null, { go("cat/new") }) { back() } }
             composable("tx/{id}") { AddTxnScreen(vm, it.arguments?.getString("id"), { go("cat/new") }) { back() } }
             composable("txns") { TxnsScreen(vm, { back() }) { go("tx/$it") } }
             composable("budget") { BudgetEditScreen(vm) { back() } }
             composable("goal/{id}") { GoalEditScreen(vm, it.arguments?.getString("id")?.takeIf { s -> s != "new" }) { back() } }
             composable("bill/{id}") { BillEditScreen(vm, it.arguments?.getString("id")?.takeIf { s -> s != "new" }, { go("cat/new") }) { back() } }
-            composable("repeat/{id}") { RepeatEditScreen(vm, it.arguments?.getString("id")?.takeIf { s -> s != "new" }, { go("cat/new") }) { back() } }
+            composable("repeat/{id}") { RepeatEditScreen(vm, it.arguments?.getString("id")?.takeIf { s -> s != "new" }, null, { go("cat/new") }) { back() } }
+            composable("repeat/{id}/{kind}") { RepeatEditScreen(vm, it.arguments?.getString("id")?.takeIf { s -> s != "new" }, it.arguments?.getString("kind"), { go("cat/new") }) { back() } }
             composable("debt/{id}") { DebtScreen(vm, it.arguments?.getString("id") ?: "new") { back() } }
             composable("plans") { PlansScreen(vm, { back() }) { go("plan/${it ?: "new"}") } }
             composable("plan/{id}") { PlanEditScreen(vm, it.arguments?.getString("id")?.takeIf { s -> s != "new" }) { back() } }
