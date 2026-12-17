@@ -2,73 +2,101 @@
 
 **Pursio by Jinatra**: a free, open-source personal finance manager for Android. Built for students and everyday people. Private by default, works fully offline, and uses AI only if you choose to turn it on.
 
-> **Status:** Early development (0.1.0). The app builds and runs: Home with the safe-to-spend number, plan and goals, bills, accounts, reports, app lock, optional AI with your own key. Not yet built: automatic capture from notifications, SMS and email, split expenses, sync, local AI models and parser packs. See [docs/STATUS.md](docs/STATUS.md).
+Pursio tells you one thing every day: **how much you can spend today.** Set a monthly budget and it spreads the money over the days left, then adjusts as you spend.
 
-## What Pursio is
+<p align="center">
+  <img src="docs/screenshots/s01-home.png" width="23%" alt="Home: you can spend today, daily chart, recent transactions">
+  <img src="docs/screenshots/s02-plan.png" width="23%" alt="Plan: monthly budget, category limits, goals">
+  <img src="docs/screenshots/s04-add.png" width="23%" alt="Add transaction">
+  <img src="docs/screenshots/s09-split.png" width="23%" alt="Split expenses with a group">
+</p>
 
-- **Track** income and expenses across multiple accounts (cash, bank, wallet, card).
-- **Budget** with a rules engine that sets daily and monthly spending limits and adjusts them automatically as you spend.
-- **Save** toward several goals at once, each with its own target and progress.
-- **Split** expenses with friends and roommates, and keep a ledger of who owes whom.
-- **Remember** recurring bills and get reminders before they are due.
-- **See** where your money goes with reports and charts.
-- **Auto-log** transactions from bank SMS and notifications, with optional IMAP email import.
-- **Optional AI** that proposes budgets and savings plans, using your own API key or a model downloaded to your phone.
+> **Status: early release (0.1.0).** The core app is built and tested on an Android 15 emulator and a Pixel 10 Pro. Some planned features are not built yet, listed under [What is not built yet](#what-is-not-built-yet). The screenshots use made-up sample data.
 
-## Principles
+## Features
 
-| Principle | What it means |
-|---|---|
-| Offline-first | All data lives on your phone. No account, no Pursio server. |
-| Private | No analytics, ad or tracking SDKs. No Google Play Services. Data is encrypted on device. |
-| FOSS | GPLv3. Built from source for F-Droid and other FOSS stores. |
-| AI is optional | The rules engine works on any phone. AI proposes, the rules engine validates and enforces. |
-| You choose sync | Optional sync through your own WebDAV/Nextcloud/Syncthing folder, or manual encrypted backups. |
-| Global | You pick your country and currency. Parsers are pluggable, and community packs can add regions. |
+- **Safe to spend today.** One number, a daily chart and your ideal pace.
+- **Budget and goals.** Monthly budget, optional category limits, several savings goals with a monthly target.
+- **Accounts and currencies.** Cash, bank, card and wallet accounts in any currency. Transfers work between accounts in the same currency.
+- **Bills and repeating items.** Bill reminders up to two days before the due date, monthly repeats, debts and loans.
+- **Split expenses.** Groups of friends or flatmates. Split equally, by exact amounts, percent or shares, then settle up. Only your own share counts as your spending. Everything stays on your phone.
+- **Auto-capture (optional).** Reads payment SMS and notifications on the phone. Confident matches are added, the rest wait in a review queue. OTPs and chat messages are ignored. Settings shows what was received and lets you test a message.
+- **Reports.** Spending and income by month and category.
+- **Your data.** Encrypted backup file, CSV export and import, erase everything.
+- **Lock.** Your own PIN with lockout after wrong tries, plus fingerprint, face or the phone's screen lock. Screenshots are blocked while the lock is on.
+- **Themes.** Porcelain, Matcha and Lagoon, each in light and dark.
+- **Optional AI helper.** Bring your own key for any OpenAI-compatible service (https only). It receives a short summary of plan figures, never your transactions. Without a key, a built-in rules mode answers.
 
-## Tech stack (decided)
+## Screenshots
 
-- Native Android: Kotlin and Jetpack Compose
-- Local database: Room on SQLCipher (encrypted)
-- On-device AI: llama.cpp via JNI (optional download)
-- Cloud AI: bring-your-own API key (optional)
-- Distribution: F-Droid and other FOSS stores
+| | | | |
+|---|---|---|---|
+| ![Bills](docs/screenshots/s03-bills.png) | ![Reports](docs/screenshots/s06-reports.png) | ![Needs review](docs/screenshots/s07-review.png) | ![More](docs/screenshots/s05-more.png) |
+| ![Debts](docs/screenshots/s10-debts.png) | ![AI setup](docs/screenshots/s08-ai-setup.png) | ![Settings](docs/screenshots/s12-settings.png) | ![Privacy policy](docs/screenshots/s11-privacy.png) |
+| ![Dark home](docs/screenshots/s13-home-dark.png) | ![Dark plan](docs/screenshots/s14-plan-dark.png) | ![Matcha dark](docs/screenshots/s15-home-matcha-dark.png) | ![Lagoon](docs/screenshots/s16-home-lagoon.png) |
+
+## Install
+
+1. Download `pursio-0.1.0.apk` from the [Releases](../../releases) page.
+2. Open it on your phone and allow installs from your browser or file manager when asked.
+3. On first launch choose **Explore with sample data first** to try it with made-up numbers. **Settings → Your data → Remove sample data** clears it.
+
+Requires Android 8.0 (API 26) or newer. Verify the download against `SHA256SUMS` in the release.
+
+If SMS or notification capture will not turn on for an app installed from a file, Android may be blocking it: open **App info → ⋮ → Allow restricted settings**, then try again.
+
+## Privacy
+
+No account, no server of ours, no ads, no analytics, no Google Play Services. The database is encrypted on the device. SMS and notification reading are off until you turn them on. With AI off the app makes no network requests. Read the full policy in the app (**Settings → Privacy and lock → Privacy policy**) or in [docs/PRIVACY.md](docs/PRIVACY.md).
+
+## Build from source
+
+Requires JDK 17 and the Android SDK (platform 35, build-tools 35).
+
+```
+./gradlew :app:testDebugUnitTest :app:assembleDebug      # debug build and unit tests
+./gradlew :app:assembleRelease                           # release build (unsigned unless keystore.properties exists)
+```
+
+To sign your own release, create `keystore.properties` in the repository root (it is git-ignored):
+
+```
+storeFile=/path/to/your.jks
+storePassword=...
+keyAlias=...
+keyPassword=...
+```
+
+Stack: Kotlin, Jetpack Compose and Material 3, Room on SQLCipher, WorkManager, AndroidX Biometric. Manual dependency injection, one `app` module. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## What is not built yet
+
+- Local on-device AI models (the setup screen says so). Only bring-your-own-key and the rules mode exist.
+- Email (IMAP) capture, sync through WebDAV or a folder, currency conversion, translations, community parser packs.
+- Per-app and per-sender allow-lists for capture.
+- Tested on an emulator and one phone only. No TalkBack pass, no instrumented tests.
+
+Full list and test notes: [docs/STATUS.md](docs/STATUS.md).
+
+## Releases and app stores
+
+Release builds are signed with the maintainer's key. Store listing text and screenshots live in [fastlane/metadata](fastlane/metadata/android/en-US) and are read by F-Droid and IzzyOnDroid. How the app gets listed is in [docs/PUBLISHING.md](docs/PUBLISHING.md).
 
 ## Repository layout
 
 ```
-docs/
-  PRD.md            Product requirements
-  DECISIONS.md      Decisions from the discovery interview
-  RESEARCH.md       UI research (Mobbin)
-  ARCHITECTURE.md   Technical design
-  DESIGN-BRIEF.md   Screen inventory for the wireframes
-  PRIVACY.md        Privacy statement (draft)
-design/wireframes/  Low-fidelity wireframes (open index.html in a browser)
-PRODUCT.md          Product context for design tooling
+app/                Android app
+docs/               PRD, decisions, research, architecture, privacy, status, publishing, screenshots
+design/             Wireframes and logo sources
+fastlane/metadata/  Store listing text, icon and screenshots
+PRODUCT.md, DESIGN.md   Product and design context
 CONTRIBUTING.md     Ground rules for contributors
 LICENSE             GNU GPL v3
-README.md           This file
 ```
-
-More folders (`app/`, `design/`) will be added as the project grows.
-
-## Roadmap
-
-Pursio ships as one complete release rather than a stripped-down v1. Internally the work is staged:
-
-1. Research and PRD
-2. UI wireframes (approved before any code)
-3. Core: accounts, transactions, categories, security
-4. Budgets, goals, recurring bills, reports
-5. Auto-capture: SMS, notifications, optional IMAP
-6. AI layer: bring-your-own key and local model
-7. Split expenses and sync
-8. Polish, accessibility, F-Droid release
 
 ## Support the project
 
-Pursio is free. If it helps you, donations are welcome. Links will be added before the first release.
+Pursio is free. If it helps you, donations are welcome. Links will be added before the first public release.
 
 ## License
 

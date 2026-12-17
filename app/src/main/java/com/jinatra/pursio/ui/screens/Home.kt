@@ -154,19 +154,23 @@ fun TxnRow(tx: TxnE, vm: MainVm, cats: List<com.jinatra.pursio.data.CategoryE>, 
     val cat = cats.firstOrNull { it.id == tx.categoryId }
     val cur = vm.settings.value.currency
     val income = tx.kind == "income" || tx.kind == "transfer_in"
-    val day = Dates.toDate(tx.occurredAt).let { d -> when (d) { Dates.today() -> "Today"; Dates.today().minusDays(1) -> "Yesterday"; else -> d.toString() } }
+    val day = Dates.toDate(tx.occurredAt).let { d -> when (d) { Dates.today() -> "Today"; Dates.today().minusDays(1) -> "Yesterday"; else -> d.format(java.time.format.DateTimeFormatter.ofPattern(if (d.year == Dates.today().year) "d MMM" else "d MMM yyyy")) } }
+    val inRow = if (tx.kind == "transfer_out") vm.allTxns.value.firstOrNull { it.id == tx.id + "-in" } else null
+    val isTransfer = inRow != null
+    val accts = vm.accounts.value
+    val route = if (isTransfer) "${accts.firstOrNull { it.id == tx.accountId }?.name ?: "?"} \u2192 ${accts.firstOrNull { it.id == inRow!!.accountId }?.name ?: "?"}" else null
     Row(Modifier.fillMaxWidth().clip(SmallShape).background(t.surf).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
         .heightIn(min = 64.dp).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         CatBubble(cat)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(tx.merchant.ifBlank { if (tx.kind.startsWith("transfer")) "Transfer" else cat?.name ?: "Transaction" }, color = t.tx, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-            Text("${cat?.name ?: "Uncategorised"} \u00B7 $day", color = t.mut, style = MaterialTheme.typography.bodySmall)
+            Text("${route ?: cat?.name ?: "Uncategorised"} \u00B7 $day", color = t.mut, style = MaterialTheme.typography.bodySmall)
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text(Money.format(if (income) tx.amountMinor else -tx.amountMinor, cur, signed = income), color = if (income) t.ok else t.neg, style = MaterialTheme.typography.titleMedium)
+            Text(if (isTransfer) Money.format(tx.amountMinor, cur) else Money.format(if (income) tx.amountMinor else -tx.amountMinor, cur, signed = income), color = if (isTransfer) t.tx else if (income) t.ok else t.neg, style = MaterialTheme.typography.titleMedium)
             val src = when (tx.source) { "notification" -> "Notif" to Icons.Rounded.Notifications; "sms" -> "SMS" to Icons.Rounded.Sms; "ai" -> "AI" to Icons.Rounded.AutoAwesome
-                "email" -> "Email" to Icons.Rounded.Mail; "recurring" -> "Repeat" to Icons.Rounded.Repeat; "split" -> "Split" to Icons.Rounded.Group; "import" -> "Import" to Icons.Rounded.FileDownload; else -> "Manual" to null }
+                "email" -> "Email" to Icons.Rounded.Mail; "recurring" -> "Repeat" to Icons.Rounded.Repeat; "split" -> "Split" to Icons.Rounded.Group; "import" -> "Import" to Icons.Rounded.FileDownload; else -> if (isTransfer) "Transfer" to Icons.Rounded.SwapHoriz else "Manual" to null }
             Tag(src.first, src.second)
         }
     }

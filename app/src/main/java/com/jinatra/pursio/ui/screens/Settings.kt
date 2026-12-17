@@ -264,7 +264,7 @@ private fun CapturePanel(vm: MainVm, st: com.jinatra.pursio.Settings) {
         Field(sample, { sample = it }, "Try a bank message", singleLine = false, supporting = "Paste one to see how Pursio reads it. Nothing is saved.")
         if (sample.isNotBlank()) {
             val r = com.jinatra.pursio.engine.MessageParser.parse(sample)
-            Text(if (r == null) "Ignored: this does not look like a payment." else (if (r.credit) "Income " else "Expense ") + Money.format(r.amountMinor, r.currency ?: st.currency) + (if (r.merchant.isNotBlank()) " at ${r.merchant}" else "") + if (r.confidence >= com.jinatra.pursio.engine.MessageParser.CONFIDENT) ". Would be added." else ". Would go to Needs review.",
+            Text(if (r == null) "Ignored: this does not look like a payment." else (if (r.credit) "Income " else "Expense ") + Money.format(r.amountMinor, r.currency ?: st.currency) + (if (r.merchant.isNotBlank()) " at ${r.merchant}" else "") + if (r.currency != null && r.currency != st.currency) ". Different currency from your app (${st.currency}), so it would go to Needs review." else if (r.confidence >= com.jinatra.pursio.engine.MessageParser.CONFIDENT) ". Would be added." else ". Would go to Needs review.",
                 color = t.tx, style = MaterialTheme.typography.bodyMedium)
         }
     }

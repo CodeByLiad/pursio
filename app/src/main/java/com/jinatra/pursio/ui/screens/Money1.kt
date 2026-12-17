@@ -54,17 +54,22 @@ fun AddTxnScreen(vm: MainVm, editId: String?, onDone: () -> Unit) {
     var toAcct by rememberSaveable { mutableStateOf<String?>(null) }
     var at by rememberSaveable { mutableStateOf(existing?.occurredAt ?: System.currentTimeMillis()) }
     var picking by rememberSaveable { mutableStateOf(false) }
+    var confirmDel by rememberSaveable { mutableStateOf(false) }
     var repeat by rememberSaveable { mutableStateOf(false) }
     val parsed = Money.parse(amount, cur)
     val from = acct ?: accts.firstOrNull()?.id
-    val to = toAcct ?: accts.firstOrNull { it.id != from }?.id
+    // A transfer moves the same amount, so it only works between accounts in the same currency.
+    val fromCur = accts.firstOrNull { it.id == from }?.currency
+    val toOptions = accts.filter { it.id != from && it.currency == fromCur }
+    val to = toAcct?.takeIf { id -> toOptions.any { it.id == id } } ?: toOptions.firstOrNull()?.id
+    val canTransfer = accts.any { a -> accts.any { b -> b.id != a.id && b.currency == a.currency } }
     val valid = parsed != null && parsed > 0 && (kind != "transfer" || (from != null && to != null && from != to))
     val shown = cats.filter { it.kind == if (kind == "income") "income" else "expense" }
     val day = Dates.toDate(at)
     ScreenScaffold(if (existing != null) "Edit transaction" else "Add transaction", onDone) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (existing == null || !isTransfer) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                buildList { add("expense" to "Expense"); add("income" to "Income"); if (existing == null && accts.size > 1) add("transfer" to "Transfer") }.forEach { (k, l) ->
+                buildList { add("expense" to "Expense"); add("income" to "Income"); if (existing == null && canTransfer) add("transfer" to "Transfer") }.forEach { (k, l) ->
                     Chip(kind == k, { kind = k; cat = null }, { Text(l) }, Modifier.heightIn(min = 48.dp))
                 }
             }
@@ -74,8 +79,8 @@ fun AddTxnScreen(vm: MainVm, editId: String?, onDone: () -> Unit) {
                         isError = amount.isNotEmpty() && !valid, supporting = if (amount.isNotEmpty() && parsed == null) "Enter a positive number with up to ${Money.digits(cur)} decimals" else null)
                     if (kind != "transfer") Field(merchant, { merchant = it }, if (kind == "income") "From" else "Where")
                     if (kind == "transfer" && !isTransfer) {
-                        Dropdown("From account", accts.filter { it.id != to }.map { it.id to it.name }, from, { acct = it; if (toAcct == it) toAcct = null })
-                        Dropdown("To account", accts.filter { it.id != from }.map { it.id to it.name }, to, { toAcct = it })
+                        Dropdown("From account", accts.filter { a -> a.id != to && accts.any { b -> b.id != a.id && b.currency == a.currency } }.map { it.id to it.name }, from, { acct = it; toAcct = null })
+                        Dropdown("To account", toOptions.map { it.id to it.name }, to, { toAcct = it })
                     } else if (accts.size > 1 && !isTransfer) Dropdown("Account", accts.map { it.id to it.name }, from, { acct = it })
                 }
             }
@@ -98,6 +103,7 @@ fun AddTxnScreen(vm: MainVm, editId: String?, onDone: () -> Unit) {
                     if (existing == null && kind != "transfer") ToggleRow("Repeat every month", "On the ${Dates.ordinal(day.dayOfMonth)}, added for you", repeat) { repeat = it }
                     Field(note, { note = it }, "Note (optional)")
                     if (existing != null && existing.source != "manual") Text("Added from ${existing.source}. Change anything that is wrong.", color = t.mut, style = MaterialTheme.typography.bodySmall)
+                    if (existing != null) TextAction("Delete transaction") { confirmDel = true }
                 }
             }
         }
@@ -117,6 +123,10 @@ fun AddTxnScreen(vm: MainVm, editId: String?, onDone: () -> Unit) {
             }, enabled = valid && accts.isNotEmpty())
         }
     }
+    if (confirmDel && existing != null) AlertDialog(onDismissRequest = { confirmDel = false }, title = { Text("Delete this transaction?") },
+        text = { Text(if (isTransfer) "Both sides of the transfer are removed." else "It is removed from your balances and reports.") },
+        confirmButton = { TextButton({ vm.deleteTxn(existing.id); confirmDel = false; onDone() }) { Text("Delete") } },
+        dismissButton = { TextButton({ confirmDel = false }) { Text("Cancel") } })
     if (picking) {
         val ds = rememberDatePickerState(initialSelectedDateMillis = Dates.toPickerMillis(at))
         DatePickerDialog({ picking = false }, confirmButton = { TextButton({ ds.selectedDateMillis?.let { at = Dates.fromPickerMillis(it) }; picking = false }) { Text("OK") } },
@@ -295,7 +305,7 @@ fun GoalEditScreen(vm: MainVm, id: String?, onDone: () -> Unit) {
             if (g != null) {
                 HorizontalDivider(color = PT.c.line)
                 Field(add, { add = it }, "Add to savings ($cur)", keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), isError = add.isNotEmpty() && av == null)
-                GhostButton("Add", { vm.contribute(g, av!!); add = "" }, Modifier.fillMaxWidth())
+                GhostButton("Add", { vm.contribute(g, av!!); add = ""; onDone() }, Modifier.fillMaxWidth(), enabled = av != null && av > 0)
                 TextAction("Delete goal") { vm.deleteGoal(g.id); onDone() }
             }
         }

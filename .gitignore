@@ -35,3 +35,4 @@ app/build/
 build.log
 .kotlin/
 .taste-skill/
+release/

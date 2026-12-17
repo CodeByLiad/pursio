@@ -1,0 +1,26 @@
+# Draft F-Droid build recipe. Copy to fdroiddata/metadata/com.jinatra.pursio.yml in a merge request
+# once the repository is public and the v0.1.0 tag exists. Not submitted yet.
+Categories:
+  - Money
+License: GPL-3.0-only
+AuthorName: Jinatra
+WebSite: https://github.com/CodeByLiad/pursio
+SourceCode: https://github.com/CodeByLiad/pursio
+IssueTracker: https://github.com/CodeByLiad/pursio/issues
+AutoName: Pursio
+
+RepoType: git
+Repo: https://github.com/CodeByLiad/pursio.git
+
+Builds:
+  - versionName: 0.1.0
+    versionCode: 1
+    commit: v0.1.0
+    subdir: app
+    gradle:
+      - yes
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 0.1.0
+CurrentVersionCode: 1

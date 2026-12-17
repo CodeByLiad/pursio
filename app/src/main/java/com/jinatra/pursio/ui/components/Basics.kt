@@ -100,9 +100,9 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
 }
 
 @Composable
-fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val t = PT.c
-    OutlinedButton(onClick, modifier.heightIn(min = 48.dp), shape = SmallShape, border = BorderStroke(1.dp, t.line),
+    OutlinedButton(onClick, modifier.heightIn(min = 48.dp), enabled = enabled, shape = SmallShape, border = BorderStroke(1.dp, t.line),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = t.tx)) { Text(text, style = MaterialTheme.typography.labelLarge) }
 }
 

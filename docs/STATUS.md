@@ -82,3 +82,23 @@ Still open: the PIN is a screen gate, not the database key (by design for now); 
 
 - Unlock can use fingerprint, face (including phones that class it as weak) or the phone's own screen lock PIN, pattern or password (Android 11 and later); the Pursio PIN always works. Prompt seen on the emulator with a device PIN set; fingerprint and face not tested on hardware.
 - SMS capture re-tested: a card-charge SMS was added. Settings now shows the last SMS and last notification result, a hint for Android's "restricted settings" block on side-loaded apps, and a box to try a bank message.
+
+## Full feature test of the signed 0.1.0 APK (17 December)
+
+Driven by hand on an Android 15 emulator, plus install, launch and a Home tour on a Pixel 10 Pro (Android 17).
+
+| Area | Result |
+|---|---|
+| Onboarding (each step, Skip, sample data, empty Home) | Pass |
+| Plan: approve, category limit set and removed, goals add/edit/add money/delete | Pass (goal "Add" button guard fixed) |
+| Bills: add, validate day, edit, mark paid, delete | Pass |
+| Accounts, second currency, totals per currency | Pass |
+| Transactions: add, edit, search, delete from edit screen, transfer | Pass; fixed cross-currency transfers, hidden delete, "Bank -> ?" row |
+| Split: equal, percent, shares, settle, delete, share text | Pass |
+| Debts, Needs review (accept, ignore, all categories), Reports, Repeating (empty) | Pass |
+| AI: rules-only chat; own key with unreachable https service shows an error; http rejected; key masked | Pass |
+| Settings: themes, sample data load/remove, message tester, erase dialog | Pass |
+| SMS capture, notification capture, bill reminder, PIN lockout, backup restore | Pass (earlier runs) |
+
+Not tested: AI chat against a real model (needs a user key), local AI (not built), fingerprint or face on hardware, CSV import and export through the file picker, instrumented tests, TalkBack.
+

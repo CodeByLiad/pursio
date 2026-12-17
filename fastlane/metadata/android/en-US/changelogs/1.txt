@@ -1,0 +1,1 @@
+First public build: budgeting, goals, bills, accounts, split expenses, optional capture, encrypted backup, app lock.
