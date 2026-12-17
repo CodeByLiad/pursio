@@ -1,6 +1,6 @@
 # Publishing Pursio
 
-State on 17 December 2026: the repository is public and release v0.3.0 has signed APKs. The store listing files are ready. **Not yet submitted:** F-Droid and IzzyOnDroid both take requests through GitLab, which needs a GitLab account that only the maintainer can create. The texts to paste are below.
+State on 17 December 2026: the repository is public and release v0.3.1 has signed APKs. The store listing files are ready. **Not yet submitted:** F-Droid and IzzyOnDroid both take requests through GitLab, which needs a GitLab account that only the maintainer can create. The texts to paste are below.
 
 ## What is ready
 
@@ -50,7 +50,7 @@ Body:
 ```
 App: Pursio, an offline-first personal finance manager (budget, daily safe-to-spend figure, bills, goals, instalment plans, split expenses).
 Repository: https://github.com/CodeByLiad/pursio
-Release with signed APKs: https://github.com/CodeByLiad/pursio/releases/tag/v0.3.0
+Release with signed APKs: https://github.com/CodeByLiad/pursio/releases/tag/v0.3.1
 License: GPL-3.0-only. No Google Play Services, no Firebase, no analytics, no ads, no network calls unless the user adds their own AI provider key.
 Notes: optional SMS and notification capture (off by default). Optional on-device model download (Qwen 2.5, Apache-2.0) run through MediaPipe tasks-genai.
 fastlane metadata is in the repository (fastlane/metadata/android/en-US).
@@ -61,5 +61,5 @@ fastlane metadata is in the repository (fastlane/metadata/android/en-US).
 Add `docs/store/com.jinatra.pursio.yml` as `metadata/com.jinatra.pursio.yml`. Likely review points:
 
 - `net.zetetic:sqlcipher-android` ships prebuilt native libraries. F-Droid may ask for a source build or accept it on its list of known binaries.
-- `com.google.mediapipe:tasks-genai` is a prebuilt Google library used only for the optional on-device model. It is open source (Apache-2.0) but is distributed as binaries; F-Droid may require building it from source, may accept it, or may ask for the feature to be flagged or removed. If it blocks inclusion, the fallback is to ship an F-Droid flavour without the on-device model.
+- The on-device model runtime (`com.google.mediapipe:tasks-genai`, a prebuilt Google library) is **not** in the F-Droid build. The recipe builds the `foss` flavour (`gradle: - foss`), which leaves it out; the `full` flavour on GitHub and IzzyOnDroid includes it.
 - A user cannot update between the GitHub/Izzy APK and the F-Droid build, because F-Droid signs with its own key.

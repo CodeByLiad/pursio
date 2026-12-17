@@ -1,0 +1,1 @@
+Adds a build without the on-device model runtime for F-Droid. Parser now reads "spend" messages, privacy text covers plans, exchange rates and the profile picture.

@@ -14,8 +14,15 @@ android {
         applicationId = "com.jinatra.pursio"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.3.0"
+        versionCode = 5
+        versionName = "0.3.1"
+    }
+    // "full" adds the optional on-device model runtime (a prebuilt Google library). "foss" leaves it out entirely
+    // and is the build F-Droid makes: nothing prebuilt except SQLCipher.
+    flavorDimensions += "edition"
+    productFlavors {
+        create("full") { dimension = "edition" }
+        create("foss") { dimension = "edition" }
     }
     // Release signing reads keystore.properties (never committed). Without it the release build stays unsigned,
     // which is what F-Droid and anyone building from source get.
@@ -65,7 +72,7 @@ dependencies {
     implementation(libs.androidx.biometric)
     implementation(libs.coroutines.android)
     // On-device language model runtime (optional feature, downloads a model only when the user asks).
-    implementation("com.google.mediapipe:tasks-genai:0.10.35")
+    "fullImplementation"("com.google.mediapipe:tasks-genai:0.10.35")
     testImplementation(libs.junit)
     testImplementation("org.json:json:20240303")
 }

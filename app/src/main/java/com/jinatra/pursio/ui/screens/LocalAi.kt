@@ -25,6 +25,7 @@ private fun mb(b: Long) = if (b >= 1_000_000_000L) "%.1f GB".format(b / 1e9) els
 
 @Composable
 fun LocalAiCard(vm: MainVm) {
+    if (!com.jinatra.pursio.ai.LocalLlm.available) return
     val t = PT.c
     val ctx = LocalContext.current
     val st by vm.settings.collectAsState()

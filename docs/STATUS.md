@@ -1,6 +1,6 @@
 # Build status
 
-Updated 2026-12-17. Version 0.3.0.
+Updated 2026-12-17. Version 0.3.1.
 
 ## Build it
 
@@ -161,3 +161,5 @@ Checked on a Pixel 10 Pro (release build): Home, Plan, Bills, More, Accounts, Tr
 Follow-up checks, same day, on an Android 15 emulator with made-up data only: DPS and FDR plans and their maturity estimates (checked by hand: 50 a month at 7% for a year gives about 623.24, 2,000 at 8% quarterly for a year gives 2,164.86); typing an exchange rate (200 EUR at 1.10 gave 220 USD and the total updated); SMS capture (three look-alike messages merged into one entry; two copies 90 minutes apart appeared on the Duplicates screen and keeping one removed the other); all seven themes in light and dark are legible on Home; a plan survives a backup round trip (unit test); upgrading the phone from the 0.2.1 database to schema 5 kept all data. Fixed on the way: "spend" was not recognised as a payment word, and the in-app privacy text did not mention plans, rates or the profile picture.
 
 Still not checked: the AI Apply cards against a live provider reply (no key was used; the parsing and rule checks are covered by unit tests), a full encrypted backup file restore through the file picker, and TalkBack.
+
+0.3.1 adds a second build edition, "foss", without the on-device model runtime (the full edition is unchanged). Checked: both build and pass the unit tests, the foss APK contains no MediaPipe code (8 MB against 35 MB), it installs and opens on the emulator, and its AI setup screen shows no on-device card. The full edition APKs are on the release; the foss edition is what F-Droid builds.
