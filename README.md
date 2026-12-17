@@ -40,11 +40,13 @@ Pursio tells you one thing every day: **how much you can spend today.** Set a mo
 
 ## Install
 
-1. Download the APK for your phone from the [Releases](../../releases) page: `pursio-0.2.0-arm64-v8a.apk` for nearly every phone made since 2017, `armeabi-v7a` for older 32-bit phones, `x86_64` for emulators and Chromebooks.
+1. Download the APK for your phone from the [Releases](../../releases) page: `pursio-0.3.0-arm64-v8a.apk` for nearly every phone made since 2017, `armeabi-v7a` for older 32-bit phones, `x86_64` for emulators and Chromebooks.
 2. Open it on your phone and allow installs from your browser or file manager when asked.
 3. On first launch choose **Explore with sample data first** to try it with made-up numbers. **Settings → Your data → Remove sample data** clears it.
 
-Requires Android 8.0 (API 26) or newer. Verify the download against `SHA256SUMS` in the release.
+Requires Android 8.0 (API 26) or newer. Verify the download against `SHA256SUMS-0.3.0` in the release.
+
+To get updates automatically, add `https://github.com/CodeByLiad/pursio` to [Obtainium](https://obtainium.imranr.dev/). F-Droid and IzzyOnDroid listings have been requested but are not live yet.
 
 If SMS or notification capture will not turn on for an app installed from a file, Android may be blocking it: open **App info → ⋮ → Allow restricted settings**, then try again.
 
