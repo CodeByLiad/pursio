@@ -100,7 +100,7 @@ fun ReviewScreen(vm: MainVm, onBack: () -> Unit) {
                     Row(verticalAlignment = Alignment.Top) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(r.merchant.ifBlank { "Unknown" }, color = t.tx, style = MaterialTheme.typography.titleLarge)
-                            Text("From ${if (r.source == "sms") "an SMS" else "a notification"}", color = t.mut, style = MaterialTheme.typography.bodySmall)
+                            Text("From ${if (r.source == "sms") "an SMS" else "a notification"} \u00B7 ${Dates.label(r.receivedAt)}", color = t.mut, style = MaterialTheme.typography.bodySmall)
                         }
                         Text((if (inc) "+" else "\u2212") + Money.format(kotlin.math.abs(r.amountMinor), cur), color = if (inc) t.ok else t.neg, style = MaterialTheme.typography.titleLarge)
                     }

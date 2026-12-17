@@ -38,6 +38,9 @@ private val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
     }
 }
 
+/** Alerts for the same payment that arrive within this long of each other are treated as one. */
+internal const val DUP_WINDOW = 20 * 60_000L
+
 class Repository(ctx: Context, val prefs: Prefs) {
     val db: PursioDb
     val dao: PursioDao
@@ -243,6 +246,7 @@ class Repository(ctx: Context, val prefs: Prefs) {
         dao.put(ChatMsgE(chatId = chat.id, fromUser = fromUser, text = text, at = now)); dao.put(chat.copy(updatedAt = now))
     }
     suspend fun renameChat(c: ChatE, title: String) = dao.put(c.copy(title = title))
+    suspend fun updateChatMsg(m: ChatMsgE) = dao.put(m)
     suspend fun deleteChat(id: String) { dao.deleteMsgsOf(id); dao.deleteChat(id) }
     suspend fun saveCategory(c: CategoryE) = dao.put(c)
 
@@ -271,6 +275,36 @@ class Repository(ctx: Context, val prefs: Prefs) {
             categoryId = categoryId ?: if (income) "c-oinc" else null, merchant = r.merchant, occurredAt = r.receivedAt, source = r.source))
         dao.deleteReview(r.id)
     }
+    /** Groups of captured payments that look like one payment seen several times (same direction and amount, close in time). */
+    suspend fun duplicateGroups(window: Long = 4 * 3_600_000L): List<List<TxnE>> {
+        val auto = dao.allTxnE().filter { it.source in setOf("sms", "notification", "email") && (it.kind == "expense" || it.kind == "income") }.sortedBy { it.occurredAt }
+        val out = ArrayList<List<TxnE>>()
+        auto.groupBy { it.kind to it.amountMinor }.values.forEach { same ->
+            var cluster = ArrayList<TxnE>()
+            fun flush() { if (cluster.size > 1) out += cluster; cluster = ArrayList() }
+            same.forEach { t -> if (cluster.isNotEmpty() && t.occurredAt - cluster.last().occurredAt > window) flush(); cluster.add(t) }
+            flush()
+        }
+        return out.sortedByDescending { it.last().occurredAt }
+    }
+    /** Removes every entry of [group] except [keepId]. When [name] is given the kept entry takes that merchant name. */
+    suspend fun mergeGroup(group: List<TxnE>, keepId: String, name: String? = null): Int {
+        var n = 0
+        group.filter { it.id != keepId }.forEach { dao.deleteTxn(it.id); n++ }
+        if (name != null) group.firstOrNull { it.id == keepId }?.let { dao.put(it.copy(merchant = name)) }
+        return n
+    }
+    /** Keeps one entry per group (the one with a merchant name, else the earliest) and removes the rest. Returns how many were removed. */
+    suspend fun mergeGroups(groups: List<List<TxnE>>): Int {
+        var n = 0
+        groups.forEach { g ->
+            val generic = Regex("payment|successful|transaction|received|debited|credited|alert", RegexOption.IGNORE_CASE)
+            val keep = g.firstOrNull { !it.merchant.equals("Unknown", true) && !generic.containsMatchIn(it.merchant) }
+                ?: g.firstOrNull { !it.merchant.equals("Unknown", true) } ?: g.first()
+            g.filter { it.id != keep.id }.forEach { dao.deleteTxn(it.id); n++ }
+        }
+        return n
+    }
     enum class Captured { ADDED, REVIEW, DUPLICATE, IGNORED }
 
     /**
@@ -278,13 +312,21 @@ class Repository(ctx: Context, val prefs: Prefs) {
      * only a confident match in the app's own currency is added directly, and only if the user allows it.
      */
     suspend fun capture(text: String, source: String, now: Long = System.currentTimeMillis()): Captured {
+        if (com.jinatra.pursio.capture.Blocklist.blockedText(text)) return Captured.IGNORED
         val p = com.jinatra.pursio.engine.MessageParser.parse(text) ?: return Captured.IGNORED
         if (!prefs.onboarded) return Captured.IGNORED
         val signed = if (p.credit) -p.amountMinor else p.amountMinor
-        val window = now - 10 * 60_000L
+        val window = now - DUP_WINDOW
         val merchant = p.merchant.ifBlank { "Unknown" }
-        if (dao.txnsSince(window).any { it.amountMinor == p.amountMinor && it.merchant.equals(merchant, true) && it.source != "manual" } ||
-            dao.reviewsSince(window).any { it.amountMinor == signed && it.merchant.equals(merchant, true) }) return Captured.DUPLICATE
+        // One payment often arrives several times: the SMS, the same SMS in Truecaller or Messages, and an email alert.
+        // Same direction, same amount, close in time means the same payment, whatever the wording or the merchant.
+        val kind = if (p.credit) "income" else "expense"
+        val twin = dao.txnsSince(window).firstOrNull { it.kind == kind && it.amountMinor == p.amountMinor && kotlin.math.abs(it.occurredAt - now) <= DUP_WINDOW }
+        if (twin != null) {
+            if (twin.source != "manual" && twin.merchant.equals("Unknown", true) && merchant != "Unknown") dao.put(twin.copy(merchant = merchant))
+            return Captured.DUPLICATE
+        }
+        if (dao.reviewsSince(window).any { it.amountMinor == signed }) return Captured.DUPLICATE
         val account = dao.accountsNow().let { l -> l.firstOrNull { it.currency == (p.currency ?: prefs.currency) } ?: l.firstOrNull() }
         val sameCurrency = p.currency == null || p.currency == prefs.currency
         if (prefs.autoAdd && account != null && sameCurrency && p.confidence >= com.jinatra.pursio.engine.MessageParser.CONFIDENT) {

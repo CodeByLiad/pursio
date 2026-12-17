@@ -25,13 +25,22 @@ private fun record(app: PursioApp, source: String, r: Result<com.jinatra.pursio.
     app.prefs.setLastCapture(source, "$time, $what")
 }
 
+/** Alerts the app must never read: chat apps, crypto exchanges and crypto wallets. */
+object Blocklist {
+    private val packages = listOf("telegram", "challegram", "binance", "bitget", "bybit", "okx", "okex", "okinc", "kucoin", "coinbase", "kraken", "bitfinex", "huobi", "htx.", "gateio", "gate.io", "mexc", "bingx",
+        "bitstamp", "bitpanda", "bitmart", "phemex", "coinex", "uphold", "nexo", "paxful", "crypto", "bitcoin", "blockchain", "metamask", "trustapp", "trustwallet", "exodus", "phantom", "ledger", "trezor", "coinomi", "atomic", "defi", "web3", "tonkeeper", "wallet.crypto")
+    private val words = Regex("\\b(binance|bitget|bybit|okx|kucoin|coinbase|kraken|mexc|bingx|huobi|htx|usdt|btc|bitcoin|ethereum|crypto|cryptocurrency|metamask|trust wallet|telegram)\\b", RegexOption.IGNORE_CASE)
+    fun blockedPackage(pkg: String): Boolean { val p = pkg.lowercase(); return packages.any { it in p } }
+    fun blockedText(text: String): Boolean = words.containsMatchIn(text)
+}
+
 private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
 /** Reads payment notifications. Only runs once the user turns it on in Android's own settings and in Pursio. */
 class PaymentNotificationListener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val app = application as PursioApp
-        if (!app.prefs.captureNotif || sbn.packageName == packageName || sbn.isOngoing) return
+        if (!app.prefs.captureNotif || sbn.packageName == packageName || sbn.isOngoing || Blocklist.blockedPackage(sbn.packageName)) return
         val e = sbn.notification.extras
         val text = listOfNotNull(e.getCharSequence(Notification.EXTRA_TITLE), e.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: e.getCharSequence(Notification.EXTRA_TEXT))
             .joinToString(". ") { it.toString() }

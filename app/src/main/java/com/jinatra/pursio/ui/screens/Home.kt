@@ -146,7 +146,7 @@ fun TxnRow(tx: TxnE, vm: MainVm, cats: List<com.jinatra.pursio.data.CategoryE>, 
     val cat = cats.firstOrNull { it.id == tx.categoryId }
     val cur = vm.settings.value.currency
     val income = tx.kind == "income" || tx.kind == "transfer_in"
-    val day = Dates.toDate(tx.occurredAt).let { d -> when (d) { Dates.today() -> "Today"; Dates.today().minusDays(1) -> "Yesterday"; else -> d.format(java.time.format.DateTimeFormatter.ofPattern(if (d.year == Dates.today().year) "d MMM" else "d MMM yyyy")) } }
+    val day = Dates.label(tx.occurredAt)
     val inRow = if (tx.kind == "transfer_out") vm.allTxns.value.firstOrNull { it.id == tx.id + "-in" } else null
     val isTransfer = inRow != null
     val accts = vm.accounts.value

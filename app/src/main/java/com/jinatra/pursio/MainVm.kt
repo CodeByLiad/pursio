@@ -3,6 +3,7 @@ package com.jinatra.pursio
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.jinatra.pursio.ai.applyAiAction
 import com.jinatra.pursio.core.Dates
 import com.jinatra.pursio.core.Money
 import com.jinatra.pursio.data.*
@@ -85,6 +86,51 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     fun openChat(id: String) { prefs.lastChatId = id; currentChat.value = id }
     fun startBlankChat() = openChat("")
     fun addChatMsg(c: ChatE, fromUser: Boolean, text: String) = viewModelScope.launch { repo.addChatMsg(c, fromUser, text) }
+    val chatBusy = MutableStateFlow(false)
+    /** Sends one chat message. Runs in the view model, so leaving the screen or turning the phone never loses the reply. */
+    fun sendChat(text: String) {
+        val msg = text.trim()
+        if (msg.isBlank() || chatBusy.value) return
+        chatBusy.value = true
+        viewModelScope.launch {
+            var chat: ChatE? = null
+            try {
+                chat = chats.first().firstOrNull { it.id == currentChat.value }
+                    ?: repo.newChat(msg.take(40).let { if (msg.length > 40) "$it\u2026" else it }).also { openChat(it.id) }
+                val past = chatMsgs.first().filter { it.chatId == chat.id }.map { com.jinatra.pursio.ai.ChatMsg(it.fromUser, com.jinatra.pursio.ai.AiActions.visible(it.text)) }
+                repo.addChatMsg(chat, true, msg)
+                val summary = com.jinatra.pursio.ui.screens.planSummary(this@MainVm) + "\nCurrency: " + settings.value.currency
+                val history = past + com.jinatra.pursio.ai.ChatMsg(true, msg)
+                val st = settings.value
+                val reply = kotlinx.coroutines.withTimeout(90_000) {
+                    when (st.aiMode) {
+                        "api" -> {
+                            val pr = com.jinatra.pursio.ai.AiProviders.byId(st.aiProvider)
+                            val extra = com.jinatra.pursio.ai.AiActions.help(st.currency, categories.value.filter { it.kind == "expense" }.map { it.name })
+                            com.jinatra.pursio.ai.AiClient.ask(pr.protocol, st.aiBaseUrl, secrets.apiKey().orEmpty(), st.aiModel, summary, history, extra)
+                                .fold({ it }, { "I could not reach the AI. ${it.message}" })
+                        }
+                        "local" -> when {
+                            summary.startsWith("No monthly budget") -> "You have not set a monthly budget yet, so I have no figures to work from. Open Plan, set a budget, and ask again."
+                            Regex("spend|limit|today|left|pace", RegexOption.IGNORE_CASE).containsMatchIn(msg) && msg.length < 60 -> com.jinatra.pursio.ai.AiClient.rulesAnswer(msg, summary)
+                            else -> com.jinatra.pursio.ui.screens.localReply(this@MainVm, summary, history)
+                        }
+                        else -> com.jinatra.pursio.ai.AiClient.rulesAnswer(msg, summary)
+                    }
+                }
+                repo.addChatMsg(chat, false, reply)
+            } catch (e: Throwable) {
+                val why = if (e is kotlinx.coroutines.TimeoutCancellationException) "It took too long (over 90 seconds). Check your connection and try again." else (e.message ?: e.javaClass.simpleName)
+                chat?.let { runCatching { repo.addChatMsg(it, false, "I could not reach the AI. $why") } }
+            } finally { chatBusy.value = false }
+        }
+    }
+    fun applyChatAction(m: ChatMsgE, index: Int) = viewModelScope.launch {
+        val a = com.jinatra.pursio.ai.AiActions.parse(m.text).getOrNull(index) ?: return@launch
+        val err = applyAiAction(a)
+        if (err == null) repo.updateChatMsg(m.copy(text = com.jinatra.pursio.ai.AiActions.markDone(m.text, index))) else actionError.value = err
+    }
+    val actionError = MutableStateFlow<String?>(null)
     fun renameChat(c: ChatE, title: String) = viewModelScope.launch { repo.renameChat(c, title) }
     fun deleteChat(id: String) = viewModelScope.launch { repo.deleteChat(id); if (currentChat.value == id) openChat("") }
 /** Emits when the date changes, so "today" figures refresh after midnight and when the app returns. */
@@ -136,6 +182,9 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     }
     fun saveTxn(t: TxnE) = viewModelScope.launch { repo.addTxn(t) }
     fun transfer(from: String, to: String, minor: Long, note: String, at: Long) = viewModelScope.launch { repo.transfer(from, to, minor, note, at) }
+    fun findDuplicates(done: (List<List<TxnE>>) -> Unit) { viewModelScope.launch { done(repo.duplicateGroups()) } }
+    fun mergeGroup(g: List<TxnE>, keepId: String, name: String?, done: (Int) -> Unit) { viewModelScope.launch { done(repo.mergeGroup(g, keepId, name)) } }
+    fun mergeGroups(g: List<List<TxnE>>, done: (Int) -> Unit) { viewModelScope.launch { done(repo.mergeGroups(g)) } }
     fun deleteTxn(id: String) = viewModelScope.launch { repo.deleteTxn(id) }
     fun undoDelete(t: TxnE) = viewModelScope.launch { repo.addTxn(t) }
     fun setBudget(minor: Long) = viewModelScope.launch { repo.setOverallBudget(minor, budgets.value) }

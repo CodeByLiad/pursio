@@ -36,7 +36,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(vm: MainVm, onBack: () -> Unit, onPin: () -> Unit, onAi: () -> Unit, onPrivacy: () -> Unit, onSupport: () -> Unit) {
+fun SettingsScreen(vm: MainVm, onBack: () -> Unit, onPin: () -> Unit, onAi: () -> Unit, onPrivacy: () -> Unit, onSupport: () -> Unit, onDuplicates: () -> Unit) {
     val t = PT.c
     val st by vm.settings.collectAsState()
     val ctx = LocalContext.current
@@ -107,7 +107,7 @@ fun SettingsScreen(vm: MainVm, onBack: () -> Unit, onPin: () -> Unit, onAi: () -
                     }
                 }
             }
-            CapturePanel(vm, st)
+            CapturePanel(vm, st, onDuplicates)
             RemindersPanel(vm, st)
             PCard {
                 Text("AI", color = t.tx, style = MaterialTheme.typography.titleMedium)
@@ -127,7 +127,7 @@ fun SettingsScreen(vm: MainVm, onBack: () -> Unit, onPin: () -> Unit, onAi: () -
                 Text("About", color = t.tx, style = MaterialTheme.typography.titleMedium)
                 NavRow(Icons.Rounded.Favorite, "Support Pursio", "Free and open source", onSupport)
             }
-            Text("Pursio 0.2.0 \u00B7 by Jinatra \u00B7 GPLv3", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(4.dp))
+            Text("Pursio 0.2.1 \u00B7 by Jinatra \u00B7 GPLv3", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(4.dp))
         }
     }
     if (backupAsk) {
@@ -234,7 +234,7 @@ fun LockScreen(vm: MainVm, onUnlock: () -> Unit, onBiometric: (() -> Unit)?) {
 }
 
 @Composable
-private fun CapturePanel(vm: MainVm, st: com.jinatra.pursio.Settings) {
+private fun CapturePanel(vm: MainVm, st: com.jinatra.pursio.Settings, onDuplicates: () -> Unit) {
     val t = PT.c
     val ctx = LocalContext.current
     val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
@@ -270,6 +270,8 @@ private fun CapturePanel(vm: MainVm, st: com.jinatra.pursio.Settings) {
             TextAction("Open App info") { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + ctx.packageName))) }
         }
         ToggleRow("Add confident matches for me", "Others wait in Needs review. Every captured item can be undone.", st.autoAdd) { v -> vm.edit { autoAdd = v } }
+        GhostButton("Review duplicate captures", onDuplicates, Modifier.fillMaxWidth())
+        Text("Chat apps (such as Telegram), crypto exchanges and crypto wallets are never read.", color = t.mut, style = MaterialTheme.typography.bodySmall)
         var sample by rememberSaveable { mutableStateOf("") }
         Field(sample, { sample = it }, "Try a bank message", singleLine = false, supporting = "Paste one to see how Pursio reads it. Nothing is saved.")
         if (sample.isNotBlank()) {

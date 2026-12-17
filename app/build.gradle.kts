@@ -14,8 +14,8 @@ android {
         applicationId = "com.jinatra.pursio"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.2.1"
     }
     // Release signing reads keystore.properties (never committed). Without it the release build stays unsigned,
     // which is what F-Droid and anyone building from source get.
@@ -67,4 +67,5 @@ dependencies {
     // On-device language model runtime (optional feature, downloads a model only when the user asks).
     implementation("com.google.mediapipe:tasks-genai:0.10.35")
     testImplementation(libs.junit)
+    testImplementation("org.json:json:20240303")
 }

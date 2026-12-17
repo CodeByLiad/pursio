@@ -15,6 +15,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -105,15 +111,28 @@ private fun AppRoot(vm: MainVm) {
         Tab.Bills -> when (seg) { 0 -> "bill/new" to "New bill"; 1 -> "repeat/new" to "New repeating item"; else -> "debt/new" to "New debt or loan" }
         else -> "add" to "Add transaction"
     }
-    Box(Modifier.fillMaxSize()) {
+    val isTab = { r: String? -> r == "home" || r == "plan" || r == "bills" || r == "more" }
+    // The tab bar lives inside each tab screen so it moves with it; the fixed bar never leaves the screen while scrolling.
+    @Composable fun TabFrame(which: Tab, content: @Composable () -> Unit) {
+        val ttl = when (which) { Tab.Home -> "Pursio"; Tab.Plan -> "Plan"; Tab.Bills -> "Bills"; Tab.More -> "More" }
         Column(Modifier.fillMaxSize()) {
-            if (tab != null) AppTopBar(title, tab == Tab.Home, rev.size, { go("review") }, { go("settings") })
-            Box(Modifier.weight(1f)) {
-        NavHost(nav, startDestination = "home") {
-            composable("home") { HomeScreen(vm, onReview = { go("review") }, onTxns = { go("txns") }, onSettings = { go("settings") }, onNotifications = { go("review") }, onBudget = { go("budget") }, onEdit = { go("tx/$it") }) }
-            composable("plan") { PlanScreen(vm, onGoal = { go("goal/${it ?: "new"}") }, onBudget = { go("budget") }, onAi = { go("ai") }, onCategories = { go("categories") }) }
-            composable("bills") { BillsScreen(vm, onBill = { go("bill/${it ?: "new"}") }, onRepeat = { go("repeat/${it ?: "new"}") }, onDebt = { go("debt/$it") }) }
-            composable("more") { MoreScreen(vm) { go(it) } }
+            AppTopBar(ttl, which == Tab.Home, rev.size, { go("review") }, { go("settings") })
+            Box(Modifier.weight(1f)) { content() }
+        }
+    }
+    var lastTab by remember { mutableStateOf(Tab.Home) }
+    if (tab != null) lastTab = tab
+    val ease = androidx.compose.animation.core.FastOutSlowInEasing
+    Box(Modifier.fillMaxSize()) {
+        NavHost(nav, startDestination = "home",
+            enterTransition = { fadeIn(tween(140)) + slideInHorizontally(tween(280, easing = ease)) { it / 10 } },
+            exitTransition = { fadeOut(tween(110)) },
+            popEnterTransition = { fadeIn(tween(160)) },
+            popExitTransition = { fadeOut(tween(120)) + slideOutHorizontally(tween(240, easing = ease)) { it / 10 } }) {
+            composable("home", enterTransition = { fadeIn(tween(140)) }, exitTransition = { fadeOut(tween(100)) }, popEnterTransition = { fadeIn(tween(140)) }, popExitTransition = { fadeOut(tween(100)) }) { TabFrame(Tab.Home) { HomeScreen(vm, onReview = { go("review") }, onTxns = { go("txns") }, onSettings = { go("settings") }, onNotifications = { go("review") }, onBudget = { go("budget") }, onEdit = { go("tx/$it") }) } }
+            composable("plan", enterTransition = { fadeIn(tween(140)) }, exitTransition = { fadeOut(tween(100)) }, popEnterTransition = { fadeIn(tween(140)) }, popExitTransition = { fadeOut(tween(100)) }) { TabFrame(Tab.Plan) { PlanScreen(vm, onGoal = { go("goal/${it ?: "new"}") }, onBudget = { go("budget") }, onAi = { go("ai") }, onCategories = { go("categories") }) } }
+            composable("bills", enterTransition = { fadeIn(tween(140)) }, exitTransition = { fadeOut(tween(100)) }, popEnterTransition = { fadeIn(tween(140)) }, popExitTransition = { fadeOut(tween(100)) }) { TabFrame(Tab.Bills) { BillsScreen(vm, onBill = { go("bill/${it ?: "new"}") }, onRepeat = { go("repeat/${it ?: "new"}") }, onDebt = { go("debt/$it") }) } }
+            composable("more", enterTransition = { fadeIn(tween(140)) }, exitTransition = { fadeOut(tween(100)) }, popEnterTransition = { fadeIn(tween(140)) }, popExitTransition = { fadeOut(tween(100)) }) { TabFrame(Tab.More) { MoreScreen(vm) { go(it) } } }
             composable("add") { AddTxnScreen(vm, null, { go("cat/new") }) { back() } }
             composable("tx/{id}") { AddTxnScreen(vm, it.arguments?.getString("id"), { go("cat/new") }) { back() } }
             composable("txns") { TxnsScreen(vm, { back() }) { go("tx/$it") } }
@@ -130,18 +149,19 @@ private fun AppRoot(vm: MainVm) {
             composable("group/{id}") { GroupScreen(vm, it.arguments?.getString("id") ?: "", { back() }) { g -> go("splitadd/$g") } }
             composable("splitadd/{id}") { SplitAddScreen(vm, it.arguments?.getString("id") ?: "") { back() } }
             composable("reports") { ReportsScreen(vm) { back() } }
-            composable("settings") { SettingsScreen(vm, { back() }, { go("pin") }, { go("ai") }, { go("privacy") }, { go("support") }) }
+            composable("settings") { SettingsScreen(vm, { back() }, { go("pin") }, { go("ai") }, { go("privacy") }, { go("support") }, { go("duplicates") }) }
+            composable("duplicates") { DuplicatesScreen(vm) { back() } }
             composable("pin") { PinSetupScreen(vm) { back() } }
             composable("ai") { AiScreen(vm, { back() }) { go("aichats") } }
             composable("aichats") { AiHistoryScreen(vm, { back() }) { back() } }
             composable("privacy") { PrivacyScreen { back() } }
             composable("support") { SupportScreen { back() } }
         }
+        AnimatedVisibility(tab != null, Modifier.fillMaxSize(), enter = fadeIn(tween(160)), exit = fadeOut(tween(100))) {
+            Box(Modifier.fillMaxSize()) {
+                BentoNav(tab ?: lastTab, { goTab(it.name.lowercase()) }, { go(addTarget) }, addLabel, Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
+                AiButton({ go("ai") }, st.let { vm.prefs.aiButtonSide }, vm.prefs.aiButtonY, { side, y -> vm.prefs.aiButtonSide = side; vm.prefs.aiButtonY = y }, Modifier.fillMaxSize())
             }
-        }
-        if (tab != null) {
-            BentoNav(tab, { goTab(it.name.lowercase()) }, { go(addTarget) }, addLabel, Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
-            AiButton({ go("ai") }, st.let { vm.prefs.aiButtonSide }, vm.prefs.aiButtonY, { side, y -> vm.prefs.aiButtonSide = side; vm.prefs.aiButtonY = y }, Modifier.fillMaxSize())
         }
     }
 }

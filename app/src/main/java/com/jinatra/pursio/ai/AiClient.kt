@@ -35,12 +35,22 @@ object AiClient {
         "Be brief and concrete. Use only the figures you are given. You may suggest changes, " +
         "but never claim to have changed anything: the app's rules apply changes only after the user approves."
 
-    suspend fun ask(protocol: String, baseUrl: String, apiKey: String, model: String, summary: String, history: List<ChatMsg>): Result<String> =
+    private class Busy(msg: String) : Exception(msg)
+
+    /** Asks up to three times when the service says it is busy (500, 502, 503, 504), waiting a little between tries. */
+    suspend fun ask(protocol: String, baseUrl: String, apiKey: String, model: String, summary: String, history: List<ChatMsg>, extra: String = ""): Result<String> {
+        var r = askOnce(protocol, baseUrl, apiKey, model, summary, history, extra)
+        var tries = 1
+        while (r.exceptionOrNull() is Busy && tries < 3) { kotlinx.coroutines.delay(2000L * tries); r = askOnce(protocol, baseUrl, apiKey, model, summary, history, extra); tries++ }
+        return r.recoverCatching { if (it is Busy) error("${it.message} Pursio tried $tries times. Wait a minute and try again, or open Change AI and pick another model name.") else throw it }
+    }
+
+    private suspend fun askOnce(protocol: String, baseUrl: String, apiKey: String, model: String, summary: String, history: List<ChatMsg>, extra: String): Result<String> =
         withContext(Dispatchers.IO) {
             runCatching {
                 require(baseUrl.trim().startsWith("https://")) { "The service address must start with https://" }
                 val turns = history.filter { !(it.text.startsWith("I could not reach the AI")) }.takeLast(12)
-                val system = SYSTEM + "\n\nCurrent figures:\n" + summary
+                val system = SYSTEM + extra + "\n\nCurrent figures:\n" + summary
                 val anthropic = protocol == "anthropic"
                 val body: String
                 if (anthropic) {
@@ -57,24 +67,66 @@ object AiClient {
                 }
                 val url = URL(baseUrl.trim().trimEnd('/') + if (anthropic) "/messages" else "/chat/completions")
                 val c = (url.openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"; connectTimeout = 15_000; readTimeout = 60_000; doOutput = true
+                    requestMethod = "POST"; connectTimeout = 10_000; readTimeout = 45_000; doOutput = true
                     setRequestProperty("Content-Type", "application/json")
                     if (anthropic) { setRequestProperty("x-api-key", apiKey); setRequestProperty("anthropic-version", "2023-06-01") }
                     else if (apiKey.isNotBlank()) setRequestProperty("Authorization", "Bearer $apiKey")
                 }
-                c.outputStream.use { it.write(body.toByteArray()) }
-                val code = c.responseCode
-                val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.readText().orEmpty()
-                if (code !in 200..299) error(when (code) {
-                    401, 403 -> "The service rejected the key (error $code). Check that you pasted the whole key."
-                    404 -> "The service did not recognise the address or model name (error 404)."
-                    429 -> "Too many requests, or the key has no credit left (error 429)."
-                    else -> "The AI service answered $code. Check the address, model name and key."
-                })
+                val host = url.host
+                try { c.connect() } catch (e: java.net.SocketTimeoutException) { error("Could not open a connection to $host within 10 seconds. Check Wi-Fi or mobile data, a VPN, or Private DNS.") }
+                catch (e: java.net.UnknownHostException) { error("Could not find $host. Check the internet connection or Private DNS.") }
+                catch (e: javax.net.ssl.SSLException) { error("The secure connection to $host failed (${e.javaClass.simpleName}: ${e.message}).") }
+                val code: Int; val text: String
+                try {
+                    c.outputStream.use { it.write(body.toByteArray()) }
+                    code = c.responseCode
+                    text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.readText().orEmpty()
+                } catch (e: java.net.SocketTimeoutException) { error("Connected to $host, but it did not answer within 45 seconds.") }
+                if (code !in 200..299) {
+                    val detail = Regex("\"message\"\\s*:\\s*\"([^\"]{1,200})").find(text)?.groupValues?.get(1)?.let { " The service says: $it" }.orEmpty()
+                    error(when (code) {
+                        401, 403 -> "The service rejected the key (error $code). Check that you pasted the whole key and that the key is allowed to use this model."
+                        400 -> "The service refused the request (error 400)."
+                        404 -> "The service did not recognise the address or model name (error 404). Open Change AI and pick another model name."
+                        429 -> "Too many requests, or the key has no credit left (error 429)."
+                        500, 502, 503, 504 -> throw Busy("The AI service is busy or having trouble (error $code).$detail")
+                        else -> "The AI service answered $code. Check the address, model name and key."
+                    } + detail)
+                }
                 if (anthropic) JSONObject(text).getJSONArray("content").getJSONObject(0).getString("text").trim()
                 else JSONObject(text).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content").trim()
             }
         }
+
+    fun rank(s: String) = when { Regex("lite|nano|(?<![a-z])mini|haiku|small|instant|8b", RegexOption.IGNORE_CASE).containsMatchIn(s) -> 0; Regex("flash|sonnet|medium|turbo", RegexOption.IGNORE_CASE).containsMatchIn(s) -> 1; else -> 2 }
+
+    /** Asks the provider which models this key can use. Smaller, cheaper models are listed first. */
+    suspend fun listModels(protocol: String, baseUrl: String, apiKey: String): Result<List<String>> = withContext(Dispatchers.IO) {
+        runCatching {
+            require(baseUrl.trim().startsWith("https://")) { "The service address must start with https://" }
+            val anthropic = protocol == "anthropic"
+            val c = (URL(baseUrl.trim().trimEnd('/') + "/models" + if (anthropic) "?limit=100" else "").openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10_000; readTimeout = 20_000
+                if (anthropic) { setRequestProperty("x-api-key", apiKey); setRequestProperty("anthropic-version", "2023-06-01") }
+                else if (apiKey.isNotBlank()) setRequestProperty("Authorization", "Bearer $apiKey")
+            }
+            val code = c.responseCode
+            val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.readText().orEmpty()
+            if (code !in 200..299) error(if (code == 401 || code == 403) "The service rejected the key (error $code)." else "The service answered $code.")
+            val arr = JSONObject(text).getJSONArray("data")
+            val skip = Regex("embed|tts|imagen|veo|image|aqa|audio|live|vision|moderation|whisper|dall|transcribe|realtime|search|robotics|computer-use", RegexOption.IGNORE_CASE)
+            val ids = (0 until arr.length()).map { arr.getJSONObject(it).optString("id").removePrefix("models/") }.filter { it.isNotBlank() && !skip.containsMatchIn(it) }.distinct()
+            ids.sortedWith(compareBy({ rank(it) }, { it }))
+        }
+    }
+
+    /** One tiny request so the user can see whether the setup works and how long the service takes. */
+    suspend fun test(protocol: String, baseUrl: String, apiKey: String, model: String): String {
+        val t0 = System.currentTimeMillis()
+        val r = ask(protocol, baseUrl, apiKey, model, "No figures.", listOf(ChatMsg(true, "Reply with the single word: ok")))
+        val s = (System.currentTimeMillis() - t0) / 1000.0
+        return r.fold({ "Works. The service answered in ${"%.1f".format(s)} seconds." }, { "Failed after ${"%.1f".format(s)} seconds. ${it.message}" })
+    }
 
     /** Plain-language fallback when no AI is set up: the rules engine answers the common questions. */
     fun rulesAnswer(q: String, summary: String): String {

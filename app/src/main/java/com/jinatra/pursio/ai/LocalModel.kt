@@ -129,7 +129,7 @@ object LocalLlm {
                 "Reply in one to three short plain sentences, in your own words. Do not list the figures back. Do not invent numbers. If the figures cannot answer it, say so."
             val figures = summary.lines().filter { it.isNotBlank() }.joinToString("; ").take(1200)
             val out = engine(ctx, modelPath).generateResponse(prompt(system, figures, turns))
-            out.substringBefore("<|im_end|>").trim().ifBlank { "I do not have an answer for that." }
+            out.substringBefore("<|im_end|>").replace("\\n", "\n").replace(Regex("\\s*\\|\\s*(?=\\n|$)"), "").replace(Regex("[*#`]+"), "").replace(Regex("\\n{3,}"), "\n\n").trim().ifBlank { "I do not have an answer for that." }
         }
     }
 }

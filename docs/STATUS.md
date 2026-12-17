@@ -125,3 +125,18 @@ Not tested: repeating-item edit and delete, category edit and delete, account ed
 Known gaps: Mark paid and Accept review always use the first account; the Split screen cannot edit an expense, rename a group or remove a member; auto-capture only matches the built-in categories; reminders cover bills only; recording a debt payment does not create an account transaction.
 
 The on-phone model runtime (MediaPipe tasks-genai) is a prebuilt binary, which F-Droid may not accept. GitHub and IzzyOnDroid releases are not affected.
+
+## 0.2.1 (17 December 2026)
+
+Driven on the Pixel 10 Pro (arm64 build), no emulator.
+
+| Area | Result |
+|---|---|
+| Gemini chat | Reproduced a 60 second hang. Cause: Gemini answered 503 "high demand" for the chosen model, and the old app waited. Now retries, explains, and has Test connection. Provider's model list loads |
+| On-phone model (Qwen 2.5 Small, 547 MB) | Downloaded and checksum-verified on the phone, loaded, answered in about 6 seconds. Quality is poor: it invented figures when no budget existed, so the app now answers budget questions from the rules and refuses to guess without a budget |
+| Navigation | 1,002 frames over tab hops and screen pushes, 1.0 percent janky, 99th percentile 16 ms. Headings share the same position and height on every screen |
+| Transaction time | Shown on Home, lists and Needs review |
+| Duplicate captures | Four copies of one payment (SMS and notification, spanning 3 hours) were found as one group |
+| Blocklist | Unit-tested for Telegram and crypto apps and words; not seen with a real notification |
+
+Not tested: Apply cards with a real Gemini reply, the new model sheet, chat rename, the new Duplicate captures screen with real groups, chat delete, in-chat search. The phone was in use during testing, so some steps were stopped.

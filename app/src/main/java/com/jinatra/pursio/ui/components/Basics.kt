@@ -61,14 +61,24 @@ fun CatBubble(cat: CategoryE?, size: Int = 44) {
 private fun Color.darken() = Color(red * .55f, green * .55f, blue * .55f, alpha)
 private fun Modifier.clip12() = this.clip(SmallShape)
 
+/** Every screen's header is this tall and every heading is set the same, so moving between screens never shifts anything. */
+val HeaderHeight = 64.dp
+
+@Composable
+fun HeaderTitle(text: String, modifier: Modifier = Modifier, brand: Boolean = false) {
+    Text(text, color = PT.c.tx, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        style = MaterialTheme.typography.headlineSmall.copy(fontSize = 26.sp, lineHeight = 32.sp, fontWeight = if (brand) FontWeight.ExtraBold else FontWeight.Bold, letterSpacing = if (brand) (-0.5).sp else 0.sp),
+        modifier = modifier.semantics { heading() })
+}
+
 @Composable
 fun ScreenScaffold(title: String, onBack: (() -> Unit)?, actions: @Composable RowScope.() -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
     val t = PT.c
     Column(Modifier.fillMaxSize().background(t.bg).statusBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(HeaderHeight).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) IconButton(onClick = onBack, Modifier.size(48.dp)) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = t.tx) }
-            else Spacer(Modifier.width(12.dp))
-            Text(title, color = t.tx, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).semantics { contentDescription = title })
+            else Spacer(Modifier.width(14.dp))
+            HeaderTitle(title, Modifier.weight(1f))
             actions()
         }
         content()
@@ -209,9 +219,8 @@ fun Dropdown(label: String, options: List<Pair<String, String>>, selected: Strin
 @Composable
 fun AppTopBar(title: String, big: Boolean, reviewCount: Int, onBell: () -> Unit, onSettings: () -> Unit) {
     val t = PT.c
-    Row(Modifier.fillMaxWidth().background(t.bg).statusBarsPadding().padding(start = 22.dp, end = 20.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, color = t.tx, modifier = Modifier.weight(1f).semantics { heading() },
-            style = if (big) MaterialTheme.typography.headlineMedium.copy(fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp) else MaterialTheme.typography.headlineMedium)
+    Row(Modifier.fillMaxWidth().background(t.bg).statusBarsPadding().height(HeaderHeight).padding(start = 22.dp, end = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+        HeaderTitle(title, Modifier.weight(1f), brand = big)
         BarIcon(Icons.Rounded.Notifications, if (reviewCount > 0) "Notifications, $reviewCount to review" else "Notifications", onBell, badge = reviewCount > 0)
         Spacer(Modifier.width(8.dp))
         BarIcon(Icons.Rounded.Settings, "Settings", onSettings)

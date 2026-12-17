@@ -1,0 +1,6 @@
+Fix: AI chat no longer hangs. It retries when a model is busy, explains errors, and has a Test connection button.
+New: pick a model from your provider's list, in setup or straight from the chat. Rename chats.
+New: the AI can suggest budgets, limits, goals, bills, repeating items and debts. You tap Apply on each.
+New: transactions show the time. The same payment seen by SMS, Truecaller and email alerts is merged, and a Duplicate captures screen lets you review old copies.
+New: chat apps (Telegram) and crypto exchanges and wallets are never read.
+Better: smoother screen changes and matching headings and top bars on every screen.
