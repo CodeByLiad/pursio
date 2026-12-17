@@ -29,6 +29,7 @@ import com.aevonex.pursio.MainVm
 import com.aevonex.pursio.core.Dates
 import com.aevonex.pursio.core.Money
 import com.aevonex.pursio.data.TxnE
+import com.aevonex.pursio.data.AccountE
 import com.aevonex.pursio.ui.components.*
 import com.aevonex.pursio.ui.theme.CardShape
 import com.aevonex.pursio.ui.theme.PT
@@ -37,13 +38,14 @@ import com.aevonex.pursio.ui.theme.SmallShape
 import java.time.YearMonth
 
 @Composable
-fun HomeScreen(vm: MainVm, onReview: () -> Unit, onTxns: () -> Unit, onSettings: () -> Unit, onNotifications: () -> Unit, onBudget: () -> Unit, onEdit: (String) -> Unit) {
+fun HomeScreen(vm: MainVm, onReview: () -> Unit, onTxns: () -> Unit, onSettings: () -> Unit, onNotifications: () -> Unit, onBudget: () -> Unit, onEdit: (String) -> Unit, onAccounts: () -> Unit = {}) {
     val t = PT.c
     val h by vm.homeShown.collectAsState()
     val cats by vm.categories.collectAsState()
     val cur = h.currency
     var table by rememberSaveable { mutableStateOf(false) }
     val p = h.plan
+    val accts by vm.accounts.collectAsState(); val bal by vm.balances.collectAsState()
     LazyColumn(Modifier.fillMaxSize().background(t.bg), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 130.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (p == null) {
             item {
@@ -72,6 +74,7 @@ fun HomeScreen(vm: MainVm, onReview: () -> Unit, onTxns: () -> Unit, onSettings:
                 }
             }
         }
+        item { TotalMoney(vm, accts, bal, onAccounts) }
         if (h.reviewCount > 0) item {
             Row(Modifier.fillMaxWidth().clip(SmallShape).background(t.snackBg).clickable(role = Role.Button, onClick = onReview).heightIn(min = 52.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Warning, null, tint = t.snackTx, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(10.dp))
@@ -94,6 +97,26 @@ fun HomeScreen(vm: MainVm, onReview: () -> Unit, onTxns: () -> Unit, onSettings:
     val t = PT.c
     Box(Modifier.size(48.dp).clip(SmallShape).background(t.surf).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = desc }, contentAlignment = Alignment.Center) {
         Icon(icon, null, tint = t.tx, modifier = Modifier.size(22.dp))
+    }
+}
+
+/** All the money you hold, across accounts, in the home currency. Foreign accounts count only once a rate is set. */
+@Composable
+private fun TotalMoney(vm: MainVm, accts: List<AccountE>, bal: Map<String, Long>, onClick: () -> Unit) {
+    val t = PT.c
+    val home = vm.settings.value.currency
+    val rates = com.aevonex.pursio.engine.Rates.parse(vm.prefs.rates)
+    val live = accts.filter { !it.archived }
+    fun conv(a: AccountE) = com.aevonex.pursio.engine.Rates.convert(bal[a.id] ?: 0L, a.currency, home, Money.digits(a.currency), Money.digits(home), rates)
+    val total = live.sumOf { conv(it) ?: 0L }
+    val missing = live.count { conv(it) == null }
+    Row(Modifier.fillMaxWidth().clip(SmallShape).background(t.surf).clickable(role = Role.Button, onClick = onClick).heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Total money", color = t.mut, style = MaterialTheme.typography.labelLarge)
+            Text(if (live.isEmpty()) "No accounts yet" else "${live.size} ${if (live.size == 1) "account" else "accounts"}" + if (missing > 0) " \u00B7 $missing without a rate" else "", color = t.mut, style = MaterialTheme.typography.bodySmall)
+        }
+        Text(Money.format(total, home), color = if (total < 0) t.neg else t.tx, style = MaterialTheme.typography.titleLarge, maxLines = 1)
+        Icon(Icons.Rounded.ChevronRight, null, tint = t.mut)
     }
 }
 

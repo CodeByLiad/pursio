@@ -80,9 +80,10 @@ fun TxnsScreen(vm: MainVm, onBack: () -> Unit, onEdit: (String) -> Unit) {
 
 // ---------------------------------------------------------------- Plan: budget + goals
 @Composable
-fun PlanScreen(vm: MainVm, onGoal: (String?) -> Unit, onBudget: () -> Unit, onAi: () -> Unit, onCategories: () -> Unit, onRepeating: () -> Unit = {}) {
+fun PlanScreen(vm: MainVm, onGoal: (String?) -> Unit, onBudget: () -> Unit, onAi: () -> Unit, onCategories: () -> Unit, onRepeating: () -> Unit = {}, onBills: () -> Unit = {}) {
     val t = PT.c
     val cur = vm.settings.value.currency
+    val bills by vm.bills.collectAsState()
     val budgets by vm.budgets.collectAsState(); val cats by vm.categories.collectAsState()
     val txns by vm.thisMonthTxns.collectAsState(); val goals by vm.goals.collectAsState()
     val st by vm.settings.collectAsState()
@@ -102,37 +103,24 @@ fun PlanScreen(vm: MainVm, onGoal: (String?) -> Unit, onBudget: () -> Unit, onAi
                 }
             }
         }
-        // Income against outgoings in one place. Monthly income lives on this screen and the
-        // repeating expenses live under Bills, so without this the two halves of the month were
-        // never visible together -- and a plan you cannot see both sides of is not a plan.
+        // Two tiles, as Rocket Money and Copilot do: what comes in, and what still has to go out.
+        // Each one opens the place where you change it. The first used to be one wide card that
+        // repeated the Repeating tab's own summary, so the same numbers sat on two screens.
         item {
             val incomeSum = repeats.filter { it.kind == "income" }.sumOf { it.amountMinor }
-            val outSum = repeats.filter { it.kind != "income" }.sumOf { it.amountMinor }
-            PCard(onClick = onRepeating, gap = 6.dp) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Every month", color = t.mut, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                    Icon(Icons.Rounded.ChevronRight, null, tint = t.mut)
+            val key = Dates.ymKey(Dates.today())
+            val due = bills.filter { it.lastPaidMonth != key }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                PCard(Modifier.weight(1f), onClick = onRepeating, gap = 4.dp) {
+                    Text("Coming in", color = t.mut, style = MaterialTheme.typography.labelLarge)
+                    Text(Money.format(incomeSum, cur), color = t.ok, style = MaterialTheme.typography.titleLarge, maxLines = 1)
+                    Text(if (incomeSum == 0L) "Add your salary" else "every month", color = t.mut, style = MaterialTheme.typography.bodySmall)
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Coming in", color = t.mut, style = MaterialTheme.typography.bodySmall)
-                        Text(Money.format(incomeSum, cur), color = t.ok, style = MaterialTheme.typography.titleMedium)
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text("Going out", color = t.mut, style = MaterialTheme.typography.bodySmall)
-                        Text(Money.format(outSum, cur), color = t.tx, style = MaterialTheme.typography.titleMedium)
-                    }
+                PCard(Modifier.weight(1f), onClick = onBills, gap = 4.dp) {
+                    Text("Bills to pay", color = t.mut, style = MaterialTheme.typography.labelLarge)
+                    Text(Money.format(due.sumOf { it.amountMinor }, cur), color = t.tx, style = MaterialTheme.typography.titleLarge, maxLines = 1)
+                    Text(if (bills.isEmpty()) "No bills yet" else if (due.isEmpty()) "All paid" else "${due.size} still due", color = t.mut, style = MaterialTheme.typography.bodySmall)
                 }
-                HorizontalDivider(color = t.line)
-                val left = incomeSum - outSum
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (left >= 0) "Left to budget" else "Short this month", color = t.mut, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                    Text(Money.format(kotlin.math.abs(left), cur), color = if (left >= 0) t.ok else t.neg, style = MaterialTheme.typography.titleMedium)
-                }
-                if (incomeSum == 0L && outSum == 0L) Text(
-                    "Nothing repeating yet. Add your salary and your monthly costs under Bills, Repeating.",
-                    color = t.mut, style = MaterialTheme.typography.bodySmall,
-                )
             }
         }
         item { VioletButton("Ask AI to plan my month", onAi) }
@@ -153,8 +141,7 @@ fun PlanScreen(vm: MainVm, onGoal: (String?) -> Unit, onBudget: () -> Unit, onAi
             val spent = spentBy[c.id] ?: 0L
             CatBudgetRow(c, spent, lim, cur) { amt -> vm.setCategoryBudget(c.id, amt) }
         }
-        item { SectionLabel("Savings goals") }
-        item { PrimaryButton("Add a goal", { onGoal(null) }) }
+        item { Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { SectionLabel("Savings goals") }; TextAction("Add a goal") { onGoal(null) } } }
         if (goals.isEmpty()) item { EmptyState("No goals yet", "Save for a laptop, a trip, or a rainy day.") }
         items(goals, key = { it.id }) { g ->
             PCard(onClick = { onGoal(g.id) }) {

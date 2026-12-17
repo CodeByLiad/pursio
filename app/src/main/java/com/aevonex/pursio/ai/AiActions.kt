@@ -164,13 +164,18 @@ suspend fun MainVm.applyAiAction(a: JSONObject): String? {
             if (nm.isBlank()) return "The goal has no name."
             val m = amt("target") ?: return "The amount is not valid."
             val months = a.optInt("months", 0).takeIf { it in 1..240 }
-            repo.saveGoal(GoalE(name = nm, targetMinor = m, deadline = months?.let { Dates.startOfDay(Dates.today().plusMonths(it.toLong())) })); null
+            // Applying the same suggestion twice must not add a second copy: an item with the
+            // same name is updated in place, keeping what is already saved in it.
+            val dl = months?.let { Dates.startOfDay(Dates.today().plusMonths(it.toLong())) }
+            val old = goals.value.firstOrNull { it.name.equals(nm, true) }
+            repo.saveGoal(old?.copy(targetMinor = m, deadline = dl ?: old.deadline) ?: GoalE(name = nm, targetMinor = m, deadline = dl)); null
         }
         "bill" -> {
             if (nm.isBlank()) return "The bill has no name."
             val m = amt() ?: return "The amount is not valid."
             if (day !in 1..28) return "The due day must be 1 to 28."
-            repo.saveBill(BillE(name = nm, amountMinor = m, dueDay = day)); null
+            val old = bills.value.firstOrNull { it.name.equals(nm, true) }
+            repo.saveBill(old?.copy(amountMinor = m, dueDay = day) ?: BillE(name = nm, amountMinor = m, dueDay = day)); null
         }
         "repeat" -> {
             if (nm.isBlank()) return "It has no name."
@@ -178,7 +183,8 @@ suspend fun MainVm.applyAiAction(a: JSONObject): String? {
             if (day !in 1..28) return "The day must be 1 to 28."
             val kind = if (a.optString("kind") == "income") "income" else "expense"
             val acct = accounts.value.firstOrNull() ?: return "Add an account first."
-            repo.saveRecurring(RecurringE(accountId = acct.id, kind = kind, amountMinor = m, categoryId = null, merchant = nm, dayOfMonth = day)); null
+            val old = recurring.value.firstOrNull { it.merchant.equals(nm, true) && it.kind == kind }
+            repo.saveRecurring(old?.copy(amountMinor = m, dayOfMonth = day) ?: RecurringE(accountId = acct.id, kind = kind, amountMinor = m, categoryId = null, merchant = nm, dayOfMonth = day)); null
         }
         "debt" -> {
             val who = a.optString("person").trim().take(40).ifBlank { return "No person given." }
