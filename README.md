@@ -11,13 +11,16 @@ Pursio tells you one thing every day: **how much you can spend today.** Set a mo
   <img src="docs/screenshots/s09-split.png" width="23%" alt="Split expenses with a group">
 </p>
 
-> **Status: early release (0.2.0).** The core app is built and tested on an Android 15 emulator; 0.1.0 was also tried on a Pixel 10 Pro. Some planned features are not built yet, listed under [What is not built yet](#what-is-not-built-yet). The screenshots use made-up sample data.
+> **Status: early release (0.3.0).** The core app is built and has been used and tested on a Pixel 10 Pro (Android 16) as well as an Android 15 emulator. Some planned features are not built yet, listed under [What is not built yet](#what-is-not-built-yet). The screenshots use made-up sample data and predate 0.3.0: the new Home top bar, Currency, Instalment plans and Net worth screens are not in them yet.
 
 ## Features
 
 - **Safe to spend today.** One number, a daily chart and your ideal pace.
 - **Budget and goals.** Monthly budget, optional category limits, several savings goals with a monthly target.
-- **Accounts and currencies.** Cash, bank, card and wallet accounts in any currency. Transfers work between accounts in the same currency.
+- **Accounts and currencies.** Cash, bank, card and wallet accounts in any currency, with real currency signs (৳, $, €, ₹). Change your main currency in Settings. Transfers work between accounts in the same currency.
+- **Net worth.** All accounts in one total. For other currencies you type your own exchange rate; Pursio never looks rates up.
+- **Instalment plans.** Track an EMI or loan (what is left to pay), a DPS (monthly deposits) or an FDR (one deposit), with progress and an estimated maturity value. Marking an EMI paid adds the expense. Estimates only: check your bank's sheet.
+- **Profile.** Your name and an optional profile picture, with a greeting on Home. The picture stays on the phone.
 - **Bills, repeating items and debts.** One Bills tab with three parts: bills with reminders, repeating items (rent, subscriptions, salary) and debts and loans with payments and progress. The + button follows the tab you are on.
 - **Categories you control.** Add, rename, recolour, pick an icon, or delete (existing transactions become Uncategorised).
 - **Split expenses.** Groups of friends or flatmates. Split equally, by exact amounts, percent or shares, then settle up. Only your own share counts as your spending. Everything stays on your phone.
@@ -25,7 +28,7 @@ Pursio tells you one thing every day: **how much you can spend today.** Set a mo
 - **Reports.** Spending and income by month and category.
 - **Your data.** Encrypted backup file, CSV export and import, erase everything.
 - **Lock.** Your own PIN with lockout after wrong tries, plus fingerprint, face or the phone's screen lock. Screenshots are blocked while the lock is on.
-- **Themes.** Porcelain, Matcha and Lagoon, each in light and dark.
+- **Themes.** Porcelain, Matcha, Lagoon, Orange, Red, Purple and Pink, each in light and dark, or follow the phone.
 - **Optional AI helper.** Pick a provider (OpenAI, Gemini, Claude, OpenRouter, Groq, Mistral, DeepSeek or any OpenAI-compatible service), follow the link to get a key and paste it. It receives a short summary of plan figures, never your transactions. Chats are saved on the phone with history, search and a New chat button. Or download a small model (Qwen 2.5, Apache-2.0) and run it fully on the phone. Without either, a built-in rules mode answers.
 
 ## Screenshots
@@ -73,10 +76,10 @@ Stack: Kotlin, Jetpack Compose and Material 3, Room on SQLCipher, WorkManager, A
 
 ## What is not built yet
 
-- The on-phone AI model is new and has been run on an emulator only; speed and quality on real phones are unverified. Bring-your-own-key chat has not been tried against a live provider.
-- Email (IMAP) capture, sync through WebDAV or a folder, currency conversion, translations, community parser packs.
+- The on-phone AI model (Qwen 2.5 0.5B) was run on a Pixel 10 Pro and answered in about 6 seconds; quality is basic. Gemini chat works; the one-tap Apply cards for AI suggestions have not been tried against a live reply.
+- Email (IMAP) capture, sync through WebDAV or a folder, automatic currency conversion, translations, community parser packs.
 - Per-app and per-sender allow-lists for capture.
-- Tested on an emulator and one phone only. No TalkBack pass, no instrumented tests.
+- Tested on one phone and one emulator only. No TalkBack pass, no instrumented tests.
 
 Full list and test notes: [docs/STATUS.md](docs/STATUS.md).
 

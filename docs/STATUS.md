@@ -1,6 +1,6 @@
 # Build status
 
-Updated 2026-12-17. Version 0.1.0 (debug build only).
+Updated 2026-12-17. Version 0.3.0.
 
 ## Build it
 
@@ -150,3 +150,12 @@ Not tested: Apply cards with a real Gemini reply (the key had to be re-entered b
 Settings is now a short list. Profile, Theme, Pursio AI, Auto-capture, Bill reminders, Privacy policy and Your data open their own screens; the auto-adjust switch and App lock sit inline. Four new themes (Orange, Red, Purple, Pink), each in light and dark. The status bar icons now follow the app's theme. The model list is a plain panel that no longer closes on an upward scroll. Bill reminders take a custom number of days (0 to 30) and a time of day. Buttons such as Review duplicate captures have a tinted fill. The bottom tabs lose the oval behind the icon. Two-line text stacks get a 4 dp gap and the type scale uses 4 dp line heights.
 
 Checked on the phone by reading screen text and element bounds (screenshots are black here): the Settings list, Theme screen, Bill reminders options, and the gap between a transaction's name and its subtitle (4 dp). Not checked visually: colours of the four new themes, the AI setup layout, the Auto-capture layout and the custom day dialog.
+
+
+## 0.3.0 test notes (2026-12-17)
+
+New: Settings > Currency, Instalment plans (EMI, DPS, FDR), Net worth with your own rates, Room schema 5 (new InstalmentE table, included in backup and erase).
+
+Checked on a Pixel 10 Pro (release build): Home, Plan, Bills, More, Accounts, Transactions, Needs review, Reports, Categories, Split, AI setup, Settings and Currency open without errors and no crash in the log; sample data loads; adding an EMI, marking a month paid (adds the expense) and net worth (accounts minus what is left on EMIs, checked by hand) are correct; switching to USD flags accounts without a rate and switching back works; the amount field now accepts only digits, comma and dot; the Home figure no longer wraps. Unit tests pass, including the plan and exchange-rate maths.
+
+Not checked: DPS and FDR screens on the phone, entering an exchange rate on screen, restoring a backup that contains plans, Duplicates with real groups, the Apply cards against a live Gemini reply, light-mode and the four new themes on every screen. A Messenger call overlay on the phone made screenshots unusable for the README, so its screenshots were not refreshed.

@@ -46,7 +46,7 @@ fun AmountHero(value: String, onChange: (String) -> Unit, currency: String, labe
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.Center) {
             Text(currency, color = t.mut, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(end = 8.dp, bottom = 10.dp))
-            BasicTextField(value, onChange, singleLine = true,
+            BasicTextField(value, { v -> onChange(v.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(14)) }, singleLine = true,
                 textStyle = TextStyle(color = tint, fontSize = 48.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Start, letterSpacing = (-1).sp),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), cursorBrush = SolidColor(tint),
                 modifier = Modifier.widthIn(min = 90.dp, max = 240.dp).semantics { contentDescription = "$label in $currency" },
