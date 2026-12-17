@@ -116,7 +116,8 @@ private fun AppRoot(vm: MainVm) {
     @Composable fun TabFrame(which: Tab, content: @Composable () -> Unit) {
         val ttl = when (which) { Tab.Home -> "Pursio"; Tab.Plan -> "Plan"; Tab.Bills -> "Bills"; Tab.More -> "More" }
         Column(Modifier.fillMaxSize()) {
-            AppTopBar(ttl, which == Tab.Home, rev.size, { go("review") }, { go("settings") })
+            val me by vm.settings.collectAsState()
+            AppTopBar(ttl, which == Tab.Home, rev.size, { go("review") }, { go("settings") }, me.profileName, me.avatarVersion, { go("settings/profile") })
             Box(Modifier.weight(1f)) { content() }
         }
     }
@@ -130,7 +131,7 @@ private fun AppRoot(vm: MainVm) {
             popEnterTransition = { fadeIn(tween(160)) },
             popExitTransition = { fadeOut(tween(120)) + slideOutHorizontally(tween(240, easing = ease)) { it / 10 } }) {
             composable("home", enterTransition = { fadeIn(tween(140)) }, exitTransition = { fadeOut(tween(100)) }, popEnterTransition = { fadeIn(tween(140)) }, popExitTransition = { fadeOut(tween(100)) }) { TabFrame(Tab.Home) { HomeScreen(vm, onReview = { go("review") }, onTxns = { go("txns") }, onSettings = { go("settings") }, onNotifications = { go("review") }, onBudget = { go("budget") }, onEdit = { go("tx/$it") }) } }
-            composable("plan", enterTransition = { fadeIn(tween(140)) }, exitTransition = { fadeOut(tween(100)) }, popEnterTransition = { fadeIn(tween(140)) }, popExitTransition = { fadeOut(tween(100)) }) { TabFrame(Tab.Plan) { PlanScreen(vm, onGoal = { go("goal/${it ?: "new"}") }, onBudget = { go("budget") }, onAi = { go("ai") }, onCategories = { go("categories") }) } }
+            composable("plan", enterTransition = { fadeIn(tween(140)) }, exitTransition = { fadeOut(tween(100)) }, popEnterTransition = { fadeIn(tween(140)) }, popExitTransition = { fadeOut(tween(100)) }) { TabFrame(Tab.Plan) { PlanScreen(vm, onGoal = { go("goal/${it ?: "new"}") }, onBudget = { go("budget") }, onAi = { go("ai") }, onCategories = { go("categories") }, onIncome = { go("repeat/new") }) } }
             composable("bills", enterTransition = { fadeIn(tween(140)) }, exitTransition = { fadeOut(tween(100)) }, popEnterTransition = { fadeIn(tween(140)) }, popExitTransition = { fadeOut(tween(100)) }) { TabFrame(Tab.Bills) { BillsScreen(vm, onBill = { go("bill/${it ?: "new"}") }, onRepeat = { go("repeat/${it ?: "new"}") }, onDebt = { go("debt/$it") }) } }
             composable("more", enterTransition = { fadeIn(tween(140)) }, exitTransition = { fadeOut(tween(100)) }, popEnterTransition = { fadeIn(tween(140)) }, popExitTransition = { fadeOut(tween(100)) }) { TabFrame(Tab.More) { MoreScreen(vm) { go(it) } } }
             composable("add") { AddTxnScreen(vm, null, { go("cat/new") }) { back() } }

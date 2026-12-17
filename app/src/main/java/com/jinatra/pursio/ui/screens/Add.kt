@@ -154,6 +154,10 @@ fun GoalEditScreen(vm: MainVm, id: String?, onDone: () -> Unit) {
             if (g != null) FormCard("Saved so far") {
                 Text("${Money.format(g.savedMinor, cur)} of ${Money.format(g.targetMinor, cur)}", color = t.tx, style = MaterialTheme.typography.titleMedium)
                 Meter(g.savedMinor, g.targetMinor, good = true)
+                if (g.targetMinor > 0 && g.savedMinor >= g.targetMinor) Row(Modifier.fillMaxWidth().clip(SmallShape).background(t.ok.copy(alpha = .14f)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.CheckCircle, null, tint = t.ok); Spacer(Modifier.width(10.dp))
+                    Text("Goal reached. You saved ${Money.format(g.savedMinor, cur)} for a target of ${Money.format(g.targetMinor, cur)}.", color = t.tx, style = MaterialTheme.typography.bodyMedium)
+                } else Text("${Money.format(g.targetMinor - g.savedMinor, cur)} still to save.", color = t.mut, style = MaterialTheme.typography.bodyMedium)
                 Field(add, { add = it; added = null }, "Add to savings ($cur)", keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), isError = add.isNotEmpty() && av == null, leading = Icons.Rounded.Savings)
                 TonalButton("Add to savings", Icons.Rounded.Add, { vm.contribute(g, av!!); added = Money.format(av, cur); add = "" }, enabled = av != null && av > 0)
                 added?.let { Text("Added $it", color = t.ok, style = MaterialTheme.typography.bodyMedium) }

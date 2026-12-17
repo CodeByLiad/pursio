@@ -44,20 +44,7 @@ fun HomeScreen(vm: MainVm, onReview: () -> Unit, onTxns: () -> Unit, onSettings:
     val cur = h.currency
     var table by rememberSaveable { mutableStateOf(false) }
     val p = h.plan
-    val st by vm.settings.collectAsState()
     LazyColumn(Modifier.fillMaxSize().background(t.bg), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 130.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item {
-            val hour = java.time.LocalTime.now().hour
-            val hello = when (hour) { in 5..11 -> "Good morning"; in 12..16 -> "Good afternoon"; in 17..21 -> "Good evening"; else -> "Hello" }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Avatar(st.profileName, st.avatarVersion, 48.dp)
-                Spacer(Modifier.width(16.dp))
-                Column {
-                    Text(hello, color = t.mut, style = MaterialTheme.typography.bodyMedium)
-                    Text(st.profileName.ifBlank { "User" }, color = t.tx, style = MaterialTheme.typography.titleLarge, maxLines = 1)
-                }
-            }
-        }
         if (p == null) {
             item {
                 PCard {

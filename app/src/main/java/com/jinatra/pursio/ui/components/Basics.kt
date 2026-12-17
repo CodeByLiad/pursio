@@ -219,10 +219,23 @@ fun Dropdown(label: String, options: List<Pair<String, String>>, selected: Strin
 
 /** Fixed header for the four tab screens: it stays put while the content below scrolls. */
 @Composable
-fun AppTopBar(title: String, big: Boolean, reviewCount: Int, onBell: () -> Unit, onSettings: () -> Unit) {
+fun AppTopBar(title: String, big: Boolean, reviewCount: Int, onBell: () -> Unit, onSettings: () -> Unit, name: String = "", avatarVersion: Long = 0L, onProfile: () -> Unit = {}) {
     val t = PT.c
     Row(Modifier.fillMaxWidth().background(t.bg).statusBarsPadding().height(HeaderHeight).padding(start = 22.dp, end = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-        HeaderTitle(title, Modifier.weight(1f), brand = big)
+        if (big) {
+            // Home: the profile picture and greeting take the place of the app name, inside the same 64 dp bar.
+            val hour = java.time.LocalTime.now().hour
+            val hello = when (hour) { in 5..11 -> "Good morning"; in 12..16 -> "Good afternoon"; in 17..21 -> "Good evening"; else -> "Hello" }
+            Row(Modifier.weight(1f).heightIn(min = 48.dp).clip(SmallShape).clickable(role = Role.Button, onClick = onProfile)
+                .semantics { contentDescription = "$hello, ${name.ifBlank { "User" }}. Open profile" }, verticalAlignment = Alignment.CenterVertically) {
+                Avatar(name, avatarVersion, 40.dp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(hello, color = t.mut, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                    Text(name.ifBlank { "User" }, color = t.tx, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
+            }
+        } else HeaderTitle(title, Modifier.weight(1f), brand = false)
         BarIcon(Icons.Rounded.Notifications, if (reviewCount > 0) "Notifications, $reviewCount to review" else "Notifications", onBell, badge = reviewCount > 0)
         Spacer(Modifier.width(8.dp))
         BarIcon(Icons.Rounded.Settings, "Settings", onSettings)

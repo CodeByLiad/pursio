@@ -79,7 +79,7 @@ fun TxnsScreen(vm: MainVm, onBack: () -> Unit, onEdit: (String) -> Unit) {
 
 // ---------------------------------------------------------------- Plan: budget + goals
 @Composable
-fun PlanScreen(vm: MainVm, onGoal: (String?) -> Unit, onBudget: () -> Unit, onAi: () -> Unit, onCategories: () -> Unit) {
+fun PlanScreen(vm: MainVm, onGoal: (String?) -> Unit, onBudget: () -> Unit, onAi: () -> Unit, onCategories: () -> Unit, onIncome: () -> Unit = {}) {
     val t = PT.c
     val cur = vm.settings.value.currency
     val budgets by vm.budgets.collectAsState(); val cats by vm.categories.collectAsState()
@@ -101,6 +101,17 @@ fun PlanScreen(vm: MainVm, onGoal: (String?) -> Unit, onBudget: () -> Unit, onAi
             }
         }
         item { VioletButton("Ask AI to plan my month", onAi) }
+        item {
+            PCard(onClick = onIncome, gap = 4.dp) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Monthly income", color = t.tx, style = MaterialTheme.typography.titleMedium)
+                        Text("Add your salary or allowance once. Pursio adds it every month and you can edit it any time under Bills, Repeating.", color = t.mut, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Icon(Icons.Rounded.ChevronRight, null, tint = t.mut)
+                }
+            }
+        }
         item {
             PCard {
                 ToggleRow("Auto-adjust my daily limit", "Changes stay within 20% a day. Nothing changes until you approve your first plan.", st.autoAdjust) { v -> vm.edit { autoAdjust = v } }
@@ -124,7 +135,11 @@ fun PlanScreen(vm: MainVm, onGoal: (String?) -> Unit, onBudget: () -> Unit, onAi
                     Text("${Money.format(g.savedMinor, cur)} / ${Money.format(g.targetMinor, cur)}", color = t.mut, style = MaterialTheme.typography.bodyMedium)
                 }
                 Spacer(Modifier.height(8.dp)); Meter(g.savedMinor, g.targetMinor, good = true)
-                g.deadline?.let { d ->
+                val done = g.targetMinor > 0 && g.savedMinor >= g.targetMinor
+                Spacer(Modifier.height(8.dp))
+                if (done) Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.CheckCircle, null, tint = t.ok, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Goal reached", color = t.ok, style = MaterialTheme.typography.labelLarge) }
+                else Text("${Money.format(g.targetMinor - g.savedMinor, cur)} to go", color = t.mut, style = MaterialTheme.typography.bodySmall)
+                if (!done) g.deadline?.let { d ->
                     val months = ChronoUnit.MONTHS.between(Dates.today(), Dates.toDate(d)).toInt().coerceAtLeast(1)
                     val per = BudgetEngine.monthlyForGoal(g.targetMinor, g.savedMinor, months)
                     Text(if (per == 0L) "Reached" else "Save ${Money.format(per, cur)} a month to reach it by ${Dates.toDate(d).format(java.time.format.DateTimeFormatter.ofPattern("MMM yyyy"))}", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
