@@ -22,7 +22,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background as bg2
 import androidx.compose.foundation.clickable
@@ -36,7 +38,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(vm: MainVm, onBack: () -> Unit, onPin: () -> Unit, onAi: () -> Unit, onPrivacy: () -> Unit, onSupport: () -> Unit, onDuplicates: () -> Unit) {
+fun SettingsScreen(vm: MainVm, section: String?, onOpen: (String) -> Unit, onBack: () -> Unit, onPin: () -> Unit, onAi: () -> Unit, onPrivacy: () -> Unit, onSupport: () -> Unit, onDuplicates: () -> Unit) {
     val t = PT.c
     val st by vm.settings.collectAsState()
     val ctx = LocalContext.current
@@ -64,56 +66,81 @@ fun SettingsScreen(vm: MainVm, onBack: () -> Unit, onPin: () -> Unit, onAi: () -
     val restorePick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) restoreBlob = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }
     }
-    ScreenScaffold("Settings", onBack) {
+    val titles = mapOf("profile" to "Profile", "theme" to "Theme", "capture" to "Auto-capture", "reminders" to "Bill reminders", "data" to "Your data")
+    ScreenScaffold(titles[section] ?: "Settings", onBack) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            PCard {
+            if (section == null) {
+                PCard(gap = 4.dp) {
+                    NavRow(Icons.Rounded.Person, "Profile", st.profileName.ifBlank { "Your name" }) { onOpen("profile") }
+                    NavRow(Icons.Rounded.Palette, "Theme", Themes.label(st.themeFamily) + ", " + st.themeMode) { onOpen("theme") }
+                    NavRow(Icons.Rounded.AutoAwesome, "Pursio AI", when (st.aiMode) { "api" -> "Using your ${com.jinatra.pursio.ai.AiProviders.byId(st.aiProvider).label} key"; "local" -> "Model on this phone"; "rules" -> "Built-in rules only"; else -> "Not set up" }, onAi)
+                }
+                PCard(gap = 4.dp) {
+                    ToggleRow("Auto-adjust my daily limit", "Within 20% a day, after you approve your first plan", st.autoAdjust) { v -> vm.edit { autoAdjust = v } }
+                }
+                PCard(gap = 4.dp) {
+                    NavRow(Icons.Rounded.Sms, "Auto-capture", if (st.captureNotif || st.captureSms) "Reads payment alerts you allow" else "Off") { onOpen("capture") }
+                    NavRow(Icons.Rounded.Notifications, "Bill reminders", if (st.billReminders) (if (st.reminderDays == 0) "On the day" else "${st.reminderDays} day${if (st.reminderDays == 1) "" else "s"} before") + " at " + java.time.LocalTime.of(st.reminderMinute / 60, st.reminderMinute % 60).format(java.time.format.DateTimeFormatter.ofPattern("h:mm a")) else "Off") { onOpen("reminders") }
+                }
+                PCard(gap = 4.dp) {
+                    ToggleRow("App lock", if (st.lockEnabled) "PIN is set" else "Ask for a PIN when the app opens", st.lockEnabled) { v -> if (v) onPin() else vm.edit { clearPin() } }
+                    if (st.lockEnabled) {
+                        ToggleRow("Use fingerprint, face or phone screen lock", "Your Pursio PIN always works too", st.biometric) { v -> vm.edit { biometric = v } }
+                        Text("Lock after", color = t.mut, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp, bottom = 6.dp))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(0 to "At once", 30 to "30 s", 300 to "5 min").forEach { (sec, l) -> Chip(st.lockAfterSec == sec, { vm.edit { lockAfterSec = sec } }, { Text(l) }, Modifier.heightIn(min = 48.dp)) }
+                        }
+                    }
+                }
+                PCard(gap = 4.dp) {
+                    NavRow(Icons.Rounded.PrivacyTip, "Privacy policy", "What Pursio stores, reads and sends", onPrivacy)
+                    NavRow(Icons.Rounded.Storage, "Your data", "Backup, restore, export, erase") { onOpen("data") }
+                }
+                PCard { NavRow(Icons.Rounded.Favorite, "Support Pursio", "Free and open source", onSupport) }
+                Text("Pursio 0.2.1 \u00B7 by Jinatra \u00B7 GPLv3", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(4.dp))
+            }
+            if (section == "profile") PCard {
                 Text("Profile", color = t.tx, style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(10.dp))
                 var nm by rememberSaveable { mutableStateOf(st.profileName) }
                 Field(nm, { nm = it.take(30); vm.edit { profileName = nm } }, "Your name", leading = Icons.Rounded.Person, supporting = "Shown on Home. Stays on this phone.")
             }
-            PCard {
-                Text("Theme", color = t.tx, style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Themes.families.forEach { f ->
-                        val tk = Themes.tokens(f, false); val on = st.themeFamily == f
-                        Column(Modifier.weight(1f).clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).clickable { vm.edit { themeFamily = f } }
-                            .background(if (on) t.pri.copy(alpha = .18f) else t.bg).padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { Dot(tk.pri, 16); Dot(tk.acc, 16) }
-                            Spacer(Modifier.height(6.dp))
-                            Text(Themes.label(f), color = t.tx, style = MaterialTheme.typography.labelMedium)
+            if (section == "theme") {
+                PCard(gap = 12.dp) {
+                    Text("Appearance", color = t.tx, style = MaterialTheme.typography.titleMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        listOf("system" to "Auto (system default)", "light" to "Light", "dark" to "Dark").forEach { (k, l) -> Chip(st.themeMode == k, { vm.edit { themeMode = k } }, { Text(l) }, Modifier.weight(1f).heightIn(min = 48.dp)) }
+                    }
+                }
+                Text("Colour", color = t.mut, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
+                Themes.families.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                        pair.forEach { f ->
+                            val tk = Themes.tokens(f, t.dark); val on = st.themeFamily == f
+                            val shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
+                            Column(Modifier.weight(1f).clip(shape).background(t.surf).border(if (on) 2.dp else 0.dp, if (on) tk.pri else Color.Transparent, shape)
+                                .clickable(role = androidx.compose.ui.semantics.Role.RadioButton) { vm.edit { themeFamily = f } }.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Box(Modifier.fillMaxWidth().height(92.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).background(tk.bg).padding(10.dp)) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Box(Modifier.width(54.dp).height(8.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).background(tk.tx.copy(alpha = .75f)))
+                                        Box(Modifier.fillMaxWidth().height(24.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).background(tk.surf))
+                                        Box(Modifier.width(40.dp).height(14.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(7.dp)).background(tk.pri))
+                                    }
+                                    Box(Modifier.align(Alignment.BottomEnd).size(24.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).background(tk.acc))
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(Themes.label(f), color = t.tx, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                                    if (on) Icon(Icons.Rounded.CheckCircle, "Selected", tint = tk.pri, modifier = Modifier.size(22.dp))
+                                }
+                            }
                         }
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("system" to "System", "light" to "Light", "dark" to "Dark").forEach { (k, l) -> Chip(st.themeMode == k, { vm.edit { themeMode = k } }, { Text(l) }, Modifier.heightIn(min = 48.dp)) }
-                }
-            }
-            PCard {
-                Text("Budget", color = t.tx, style = MaterialTheme.typography.titleMedium)
-                ToggleRow("Auto-adjust my daily limit", "Within 20% a day, after you approve your first plan", st.autoAdjust) { v -> vm.edit { autoAdjust = v } }
-            }
-            PCard {
-                Text("Privacy and lock", color = t.tx, style = MaterialTheme.typography.titleMedium)
-                NavRow(Icons.Rounded.PrivacyTip, "Privacy policy", "What Pursio stores, reads and sends", onPrivacy)
-                ToggleRow("App lock", if (st.lockEnabled) "PIN is set" else "Ask for a PIN when the app opens", st.lockEnabled) { v -> if (v) onPin() else vm.edit { clearPin() } }
-                if (st.lockEnabled) {
-                    ToggleRow("Use fingerprint, face or phone screen lock", "Your Pursio PIN always works too", st.biometric) { v -> vm.edit { biometric = v } }
-                    Text("Lock after", color = t.mut, style = MaterialTheme.typography.labelLarge)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(0 to "At once", 30 to "30 s", 300 to "5 min").forEach { (s, l) -> Chip(st.lockAfterSec == s, { vm.edit { lockAfterSec = s } }, { Text(l) }, Modifier.heightIn(min = 48.dp)) }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
             }
-            CapturePanel(vm, st, onDuplicates)
-            RemindersPanel(vm, st)
-            PCard {
-                Text("AI", color = t.tx, style = MaterialTheme.typography.titleMedium)
-                NavRow(Icons.Rounded.AutoAwesome, "Pursio AI", when (st.aiMode) { "api" -> "Using your ${com.jinatra.pursio.ai.AiProviders.byId(st.aiProvider).label} key"; "local" -> "Model on this phone"; "rules" -> "Built-in rules only"; else -> "Not set up" }, onAi)
-            }
-            PCard {
+            if (section == "capture") CapturePanel(vm, st, onDuplicates)
+            if (section == "reminders") RemindersPanel(vm, st)
+            if (section == "data") PCard {
                 Text("Your data", color = t.tx, style = MaterialTheme.typography.titleMedium)
                 NavRow(Icons.Rounded.Lock, "Encrypted backup", "A password-protected file you keep safe") { backupAsk = true }
                 NavRow(Icons.Rounded.Restore, "Restore from backup", "Replaces what is on this phone") { restorePick.launch(arrayOf("*/*")) }
@@ -123,11 +150,6 @@ fun SettingsScreen(vm: MainVm, onBack: () -> Unit, onPin: () -> Unit, onAi: () -
                 NavRow(Icons.Rounded.DeleteForever, "Erase everything", "Cannot be undone") { confirmWipe = true }
                 msg?.let { Text(it, color = t.ok, style = MaterialTheme.typography.bodyMedium) }
             }
-            PCard {
-                Text("About", color = t.tx, style = MaterialTheme.typography.titleMedium)
-                NavRow(Icons.Rounded.Favorite, "Support Pursio", "Free and open source", onSupport)
-            }
-            Text("Pursio 0.2.1 \u00B7 by Jinatra \u00B7 GPLv3", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(4.dp))
         }
     }
     if (backupAsk) {
@@ -165,6 +187,7 @@ fun PrivacyScreen(onBack: () -> Unit) {
     ScreenScaffold("Privacy policy", onBack) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("Pursio by Jinatra \u00B7 Version 0.2 \u00B7 Updated 17 December 2026", color = t.mut, style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(4.dp))
             Text("The short version: your money data stays on your phone. Jinatra has no server, no accounts and no analytics for Pursio, so we cannot see your data.", color = t.tx, style = MaterialTheme.typography.bodyLarge)
             listOf(
                 "What Pursio stores" to "Your name if you enter one, accounts, transactions, budgets, goals, bills, debts and their payments, repeating items, split groups and your AI chats. They live in a database on this phone, encrypted with a key that is kept in the Android Keystore. Settings such as your theme and currency are stored on the phone too. Android backup is switched off for Pursio, so this data is not copied to your Google account.",
@@ -249,15 +272,14 @@ private fun CapturePanel(vm: MainVm, st: com.jinatra.pursio.Settings, onDuplicat
     }
     var smsDenied by remember { mutableStateOf(false) }
     val smsAsk = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> smsGranted = ok; smsDenied = !ok; vm.edit { captureSms = ok } }
-    PCard {
-        Text("Auto-capture", color = t.tx, style = MaterialTheme.typography.titleMedium)
-        Text("Add spending from payment alerts. Everything is read on this phone and nothing is sent anywhere.", color = t.mut, style = MaterialTheme.typography.bodyMedium)
-        var last by remember { mutableStateOf(listOf(vm.prefs.lastCapture("SMS"), vm.prefs.lastCapture("Notification"))) }
-        DisposableEffect(owner) {
-            val ob = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) last = listOf(vm.prefs.lastCapture("SMS"), vm.prefs.lastCapture("Notification")) }
-            owner.lifecycle.addObserver(ob); onDispose { owner.lifecycle.removeObserver(ob) }
-        }
-        Text("Last SMS: " + last[0].ifBlank { "none seen yet" } + "\nLast notification: " + last[1].ifBlank { "none seen yet" }, color = t.mut, style = MaterialTheme.typography.bodySmall)
+    var last by remember { mutableStateOf(listOf(vm.prefs.lastCapture("SMS"), vm.prefs.lastCapture("Notification"))) }
+    DisposableEffect(owner) {
+        val ob = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) last = listOf(vm.prefs.lastCapture("SMS"), vm.prefs.lastCapture("Notification")) }
+        owner.lifecycle.addObserver(ob); onDispose { owner.lifecycle.removeObserver(ob) }
+    }
+    Text("Add spending from payment alerts. Everything is read on this phone and nothing is sent anywhere. Chat apps such as Telegram, crypto exchanges and crypto wallets are never read.", color = t.mut, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 4.dp))
+    PCard(gap = 4.dp) {
+        Text("Where to read from", color = t.mut, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(bottom = 4.dp))
         ToggleRow("Payment notifications", if (listener) "Allowed in Android settings" else "Needs access in Android settings", st.captureNotif && listener) { v ->
             if (v && !listener) ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             vm.edit { captureNotif = v }
@@ -266,14 +288,28 @@ private fun CapturePanel(vm: MainVm, st: com.jinatra.pursio.Settings, onDuplicat
             if (v && !smsGranted) smsAsk.launch(android.Manifest.permission.RECEIVE_SMS) else vm.edit { captureSms = v }
         }
         if (st.captureSms && !smsGranted || (!smsGranted && smsDenied)) {
-            Text("Android may be blocking the SMS permission for apps installed outside a store. Open App info, tap the three dots, choose Allow restricted settings, then turn this on again.", color = t.mut, style = MaterialTheme.typography.bodySmall)
+            Text("Android may be blocking the SMS permission for apps installed outside a store. Open App info, tap the three dots, choose Allow restricted settings, then turn this on again.", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
             TextAction("Open App info") { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + ctx.packageName))) }
         }
+    }
+    PCard(gap = 4.dp) {
+        Text("What happens next", color = t.mut, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(bottom = 4.dp))
         ToggleRow("Add confident matches for me", "Others wait in Needs review. Every captured item can be undone.", st.autoAdd) { v -> vm.edit { autoAdd = v } }
+    }
+    PCard(gap = 10.dp) {
+        Text("Last seen", color = t.mut, style = MaterialTheme.typography.labelLarge)
+        Text("SMS: " + last[0].ifBlank { "none seen yet" }, color = t.tx, style = MaterialTheme.typography.bodyMedium)
+        Text("Notification: " + last[1].ifBlank { "none seen yet" }, color = t.tx, style = MaterialTheme.typography.bodyMedium)
+    }
+    PCard(gap = 12.dp) {
+        Text("Tidy up", color = t.mut, style = MaterialTheme.typography.labelLarge)
+        Text("The same payment can arrive as an SMS, again in Truecaller or Messages, and as an email alert. Review them side by side and keep one.", color = t.mut, style = MaterialTheme.typography.bodySmall)
         GhostButton("Review duplicate captures", onDuplicates, Modifier.fillMaxWidth())
-        Text("Chat apps (such as Telegram), crypto exchanges and crypto wallets are never read.", color = t.mut, style = MaterialTheme.typography.bodySmall)
+    }
+    PCard(gap = 12.dp) {
+        Text("Try a bank message", color = t.mut, style = MaterialTheme.typography.labelLarge)
         var sample by rememberSaveable { mutableStateOf("") }
-        Field(sample, { sample = it }, "Try a bank message", singleLine = false, supporting = "Paste one to see how Pursio reads it. Nothing is saved.")
+        Field(sample, { sample = it }, "Paste a message", singleLine = false, supporting = "Pursio shows how it reads it. Nothing is saved.")
         if (sample.isNotBlank()) {
             val r = com.jinatra.pursio.engine.MessageParser.parse(sample)
             Text(if (r == null) "Ignored: this does not look like a payment." else (if (r.credit) "Income " else "Expense ") + Money.format(r.amountMinor, r.currency ?: st.currency) + (if (r.merchant.isNotBlank()) " at ${r.merchant}" else "") + if (r.currency != null && r.currency != st.currency) ". Different currency from your app (${st.currency}), so it would go to Needs review." else if (r.confidence >= com.jinatra.pursio.engine.MessageParser.CONFIDENT) ". Would be added." else ". Would go to Needs review.",
@@ -282,15 +318,64 @@ private fun CapturePanel(vm: MainVm, st: com.jinatra.pursio.Settings, onDuplicat
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun RemindersPanel(vm: MainVm, st: com.jinatra.pursio.Settings) {
     val t = PT.c
     val ctx = LocalContext.current
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> vm.edit { billReminders = ok }; if (ok) com.jinatra.pursio.capture.Reminders.checkNow(ctx) }
+    fun label(m: Int) = java.time.LocalTime.of(m / 60, m % 60).format(java.time.format.DateTimeFormatter.ofPattern("h:mm a"))
+    fun setTime(m: Int) { vm.edit { reminderMinute = m }; com.jinatra.pursio.capture.Reminders.schedule(ctx, m, replace = true) }
+    var picking by remember { mutableStateOf(false) }
+    var pickingDays by remember { mutableStateOf(false) }
     PCard {
-        Text("Reminders", color = t.tx, style = MaterialTheme.typography.titleMedium)
-        ToggleRow("Bill reminders", "A notice up to 2 days before a bill is due", st.billReminders) { v ->
+        ToggleRow("Bill reminders", "A notice before a bill is due", st.billReminders) { v ->
             if (v && !com.jinatra.pursio.capture.Reminders.canNotify(ctx)) ask.launch(android.Manifest.permission.POST_NOTIFICATIONS) else { vm.edit { billReminders = v }; if (v) com.jinatra.pursio.capture.Reminders.checkNow(ctx) }
         }
+    }
+    if (st.billReminders) {
+        PCard {
+            Text("How early", color = t.tx, style = MaterialTheme.typography.titleMedium)
+            Text("Remind me this many days before the due date.", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 8.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val dayPresets = listOf(0 to "On the day", 1 to "1 day", 2 to "2 days", 3 to "3 days", 5 to "5 days", 7 to "1 week")
+                dayPresets.forEach { (d, l) ->
+                    Chip(st.reminderDays == d, { vm.edit { reminderDays = d }; com.jinatra.pursio.capture.Reminders.checkNow(ctx) }, { Text(l) }, Modifier.heightIn(min = 48.dp))
+                }
+                val customDays = dayPresets.none { it.first == st.reminderDays }
+                Chip(customDays, { pickingDays = true }, { Text(if (customDays) "${st.reminderDays} days" else "Custom") }, Modifier.heightIn(min = 48.dp))
+            }
+        }
+        PCard {
+            Text("What time", color = t.tx, style = MaterialTheme.typography.titleMedium)
+            Text("The notice arrives at about this time each day it applies.", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 8.dp))
+            val presets = listOf(8 * 60 to "8:00 AM", 12 * 60 to "12:00 PM", 18 * 60 to "6:00 PM", 21 * 60 to "9:00 PM")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                presets.forEach { (m, l) -> Chip(st.reminderMinute == m, { setTime(m) }, { Text(l) }, Modifier.heightIn(min = 48.dp)) }
+                val custom = presets.none { it.first == st.reminderMinute }
+                Chip(custom, { picking = true }, { Text(if (custom) label(st.reminderMinute) else "Pick a time") }, Modifier.heightIn(min = 48.dp))
+            }
+        }
+    }
+    if (pickingDays) {
+        var n by remember { mutableIntStateOf(st.reminderDays.coerceAtLeast(1)) }
+        AlertDialog(onDismissRequest = { pickingDays = false }, title = { Text("Days before the due date") }, text = {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                FilledTonalIconButton({ if (n > 0) n-- }, Modifier.size(52.dp)) { Icon(Icons.Rounded.Remove, "One day less") }
+                Column(Modifier.width(120.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("$n", color = t.tx, style = MaterialTheme.typography.displayLarge.copy(fontSize = 44.sp, lineHeight = 48.sp))
+                    Spacer(Modifier.height(4.dp))
+                    Text(if (n == 0) "on the day" else if (n == 1) "day before" else "days before", color = t.mut, style = MaterialTheme.typography.bodyMedium)
+                }
+                FilledTonalIconButton({ if (n < 30) n++ }, Modifier.size(52.dp)) { Icon(Icons.Rounded.Add, "One day more") }
+            }
+        }, confirmButton = { TextButton({ vm.edit { reminderDays = n }; com.jinatra.pursio.capture.Reminders.checkNow(ctx); pickingDays = false }) { Text("Set") } },
+            dismissButton = { TextButton({ pickingDays = false }) { Text("Cancel") } })
+    }
+    if (picking) {
+        val ts = rememberTimePickerState(st.reminderMinute / 60, st.reminderMinute % 60, false)
+        AlertDialog(onDismissRequest = { picking = false }, title = { Text("Reminder time") }, text = { TimePicker(ts) },
+            confirmButton = { TextButton({ setTime(ts.hour * 60 + ts.minute); picking = false }) { Text("Set") } },
+            dismissButton = { TextButton({ picking = false }) { Text("Cancel") } })
     }
 }

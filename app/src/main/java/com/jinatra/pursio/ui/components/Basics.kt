@@ -86,11 +86,11 @@ fun ScreenScaffold(title: String, onBack: (() -> Unit)?, actions: @Composable Ro
 }
 
 @Composable
-fun PCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+fun PCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, gap: androidx.compose.ui.unit.Dp = 0.dp, content: @Composable ColumnScope.() -> Unit) {
     val t = PT.c
     val m = modifier.fillMaxWidth().clip(CardShape).background(t.surf)
         .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-    Column(m.padding(16.dp), content = content)
+    Column(m.padding(16.dp), verticalArrangement = Arrangement.spacedBy(gap), content = content)
 }
 
 @Composable
@@ -119,8 +119,8 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
 @Composable
 fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val t = PT.c
-    OutlinedButton(onClick, modifier.heightIn(min = 48.dp), enabled = enabled, shape = SmallShape, border = BorderStroke(1.dp, t.line),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = t.tx)) { Text(text, style = MaterialTheme.typography.labelLarge) }
+    FilledTonalButton(onClick, modifier.heightIn(min = 48.dp), enabled = enabled, shape = SmallShape,
+        colors = ButtonDefaults.filledTonalButtonColors(containerColor = t.pri.copy(alpha = .16f), contentColor = t.priText, disabledContainerColor = t.line.copy(alpha = .4f), disabledContentColor = t.mut)) { Text(text, style = MaterialTheme.typography.labelLarge) }
 }
 
 @Composable
@@ -147,6 +147,7 @@ fun ToggleRow(title: String, sub: String?, checked: Boolean, onChange: (Boolean)
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Switch) { onChange(!checked) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, color = t.tx, style = MaterialTheme.typography.bodyLarge)
+            Spacer(Modifier.height(4.dp))
             if (sub != null) Text(sub, color = t.mut, style = MaterialTheme.typography.bodySmall)
         }
         Switch(checked, null, colors = SwitchDefaults.colors(checkedTrackColor = t.pri, checkedThumbColor = t.onPri, uncheckedTrackColor = t.line, uncheckedThumbColor = t.mut, uncheckedBorderColor = t.line))
@@ -161,6 +162,7 @@ fun NavRow(icon: ImageVector, title: String, sub: String? = null, onClick: () ->
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(title, color = t.tx, style = MaterialTheme.typography.bodyLarge)
+            Spacer(Modifier.height(4.dp))
             if (sub != null) Text(sub, color = t.mut, style = MaterialTheme.typography.bodySmall)
         }
         Icon(Icons.Rounded.ChevronRight, null, tint = t.mut)

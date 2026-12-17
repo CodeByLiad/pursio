@@ -60,9 +60,8 @@ fun BentoNav(current: Tab, onSelect: (Tab) -> Unit, onAdd: () -> Unit, addLabel:
                 Column(Modifier.weight(1f).height(56.dp).clickable(role = Role.Tab) { onSelect(tab) }
                     .semantics { contentDescription = tab.label + if (on) ", selected" else "" },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Box(Modifier.height(30.dp).width(52.dp).clip(RoundedCornerShape(15.dp)).background(if (on) t.pri.copy(alpha = .2f) else Color.Transparent), contentAlignment = Alignment.Center) {
-                        Icon(tab.icon, null, tint = if (on) t.priText else t.mut, modifier = Modifier.size(22.dp))
-                    }
+                    Icon(tab.icon, null, tint = if (on) t.priText else t.mut, modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.height(3.dp))
                     Text(tab.label, color = if (on) t.priText else t.mut, fontSize = 11.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium)
                 }
             }

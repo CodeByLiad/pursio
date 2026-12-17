@@ -144,3 +144,9 @@ Also tested on the phone: the model picker sheet (lists small models first, save
 Bug found by that testing and fixed: Save and open chat overwrote the stored API key with an empty one when the key field was left blank. It now keeps the stored key.
 
 Not tested: Apply cards with a real Gemini reply (the key had to be re-entered by the owner), the Duplicate captures screen with real groups, the Blocklist on a live notification, account and repeating-item edit or delete, backup restore of the new tables. The phone was in use during testing, so some steps were stopped.
+
+### Round 2 changes (17 December 2026)
+
+Settings is now a short list. Profile, Theme, Pursio AI, Auto-capture, Bill reminders, Privacy policy and Your data open their own screens; the auto-adjust switch and App lock sit inline. Four new themes (Orange, Red, Purple, Pink), each in light and dark. The status bar icons now follow the app's theme. The model list is a plain panel that no longer closes on an upward scroll. Bill reminders take a custom number of days (0 to 30) and a time of day. Buttons such as Review duplicate captures have a tinted fill. The bottom tabs lose the oval behind the icon. Two-line text stacks get a 4 dp gap and the type scale uses 4 dp line heights.
+
+Checked on the phone by reading screen text and element bounds (screenshots are black here): the Settings list, Theme screen, Bill reminders options, and the gap between a transaction's name and its subtitle (4 dp). Not checked visually: colours of the four new themes, the AI setup layout, the Auto-capture layout and the custom day dialog.

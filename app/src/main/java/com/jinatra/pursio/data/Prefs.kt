@@ -33,6 +33,9 @@ class Prefs(ctx: Context) {
     /** Add confident matches straight to the list (with Undo) instead of asking first. */
     var autoAdd: Boolean get() = p.getBoolean("autoAdd", true); set(v) = p.edit().putBoolean("autoAdd", v).apply()
     var billReminders: Boolean get() = p.getBoolean("billRem", false); set(v) = p.edit().putBoolean("billRem", v).apply()
+    var reminderDays: Int get() = p.getInt("remDays", 2); set(v) = p.edit().putInt("remDays", v.coerceIn(0, 30)).apply()
+    /** Minutes after midnight when the bill reminder is sent. */
+    var reminderMinute: Int get() = p.getInt("remMin", 9 * 60); set(v) = p.edit().putInt("remMin", v.coerceIn(0, 1439)).apply()
     var profileName: String get() = p.getString("profileName", "") ?: ""; set(v) = p.edit().putString("profileName", v.trim().take(30)).apply()
     var localModel: String get() = p.getString("localModel", "") ?: ""; set(v) = p.edit().putString("localModel", v).apply()
     var aiProvider: String get() = p.getString("aiProvider", "openai") ?: "openai"; set(v) = p.edit().putString("aiProvider", v).apply()

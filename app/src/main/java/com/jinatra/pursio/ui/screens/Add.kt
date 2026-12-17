@@ -194,7 +194,7 @@ fun BillEditScreen(vm: MainVm, id: String?, onNewCategory: () -> Unit, onDone: (
                 DayGrid(day) { day = it }
                 Row(Modifier.fillMaxWidth().clip(SmallShape).background(t.pri.copy(alpha = .12f)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.EventRepeat, null, tint = t.priText); Spacer(Modifier.width(10.dp))
-                    Text("Due on the ${Dates.ordinal(day)} of every month. Pursio reminds you 2 days before if reminders are on.", color = t.tx, style = MaterialTheme.typography.bodyMedium)
+                    Text("Due on the ${Dates.ordinal(day)} of every month. If bill reminders are on, Pursio reminds you ahead of time (set the days and time in Settings, Bill reminders).", color = t.tx, style = MaterialTheme.typography.bodyMedium)
                 }
                 Text("Days run 1 to 28 so the bill falls due in every month, including February.", color = t.mut, style = MaterialTheme.typography.bodySmall)
             }

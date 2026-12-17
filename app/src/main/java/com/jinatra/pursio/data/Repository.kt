@@ -108,7 +108,7 @@ class Repository(ctx: Context, val prefs: Prefs) {
     /** Bills due within [ahead] days, or overdue, that are not paid this month. */
     suspend fun billsNeedingReminder(today: LocalDate = Dates.today(), ahead: Int = 2): List<BillE> {
         val key = Dates.ymKey(today)
-        return dao.billsNow().filter { it.lastPaidMonth != key && it.dueDay - today.dayOfMonth <= ahead }
+        return dao.billsNow().filter { it.lastPaidMonth != key && it.dueDay - today.dayOfMonth <= ahead.coerceIn(0, 30) }
     }
 
     val groups get() = dao.groups()

@@ -103,6 +103,7 @@ private fun Headline(h: HomeState, vm: MainVm) {
     val under = -p.paceDeltaMinor
     Column {
         Text(vm.settings.value.profileName.let { if (it.isBlank()) "You can spend today" else "Hi $it, you can spend today" }, color = t.mut, style = MaterialTheme.typography.bodyLarge)
+        Spacer(Modifier.height(4.dp))
         Text(Money.format(h.canSpendMinor, cur), color = t.tx, style = MaterialTheme.typography.displayLarge,
             modifier = Modifier.semantics { contentDescription = "You can spend ${Money.format(h.canSpendMinor, cur)} today" })
         Spacer(Modifier.height(6.dp))
@@ -123,6 +124,7 @@ private fun LowerNote(from: String, body: String) {
     val t = PT.c
     Column(Modifier.fillMaxWidth().clip(SmallShape).background(t.surf).padding(14.dp)) {
         Text("Limit lowered from $from", color = t.tx, style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(4.dp))
         Text(body, color = t.mut, style = MaterialTheme.typography.bodyMedium)
     }
 }
@@ -152,14 +154,15 @@ fun TxnRow(tx: TxnE, vm: MainVm, cats: List<com.jinatra.pursio.data.CategoryE>, 
     val accts = vm.accounts.value
     val route = if (isTransfer) "${accts.firstOrNull { it.id == tx.accountId }?.name ?: "?"} \u2192 ${accts.firstOrNull { it.id == inRow!!.accountId }?.name ?: "?"}" else null
     Row(Modifier.fillMaxWidth().clip(SmallShape).background(t.surf).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-        .heightIn(min = 64.dp).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        .heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         CatBubble(cat)
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(tx.merchant.ifBlank { if (tx.kind.startsWith("transfer")) "Transfer" else cat?.name ?: "Transaction" }, color = t.tx, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            Spacer(Modifier.height(4.dp))
             Text("${route ?: cat?.name ?: "Uncategorised"} \u00B7 $day", color = t.mut, style = MaterialTheme.typography.bodySmall)
         }
-        Column(horizontalAlignment = Alignment.End) {
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(if (isTransfer) Money.format(tx.amountMinor, cur) else Money.format(if (income) tx.amountMinor else -tx.amountMinor, cur, signed = income), color = if (isTransfer) t.tx else if (income) t.ok else t.neg, style = MaterialTheme.typography.titleMedium)
             val src = when (tx.source) { "notification" -> "Notif" to Icons.Rounded.Notifications; "sms" -> "SMS" to Icons.Rounded.Sms; "ai" -> "AI" to Icons.Rounded.AutoAwesome
                 "email" -> "Email" to Icons.Rounded.Mail; "recurring" -> "Repeat" to Icons.Rounded.Repeat; "split" -> "Split" to Icons.Rounded.Group; "import" -> "Import" to Icons.Rounded.FileDownload; else -> if (isTransfer) "Transfer" to Icons.Rounded.SwapHoriz else "Manual" to null }

@@ -28,7 +28,7 @@ class DailyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
         if (!app.prefs.onboarded) return Result.success()
         runCatching { app.repo.runRecurring() }
         if (app.prefs.billReminders) runCatching {
-            val due = app.repo.billsNeedingReminder()
+            val due = app.repo.billsNeedingReminder(ahead = app.prefs.reminderDays)
             if (due.isNotEmpty()) Reminders.notifyBills(applicationContext, due.map { it.name to it.amountMinor }, app.prefs.currency)
         }
         return Result.success()
@@ -37,9 +37,14 @@ class DailyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
 
 object Reminders {
     private const val CHANNEL = "bills"
-    fun schedule(ctx: Context) {
-        WorkManager.getInstance(ctx).enqueueUniquePeriodicWork("daily", ExistingPeriodicWorkPolicy.KEEP,
-            PeriodicWorkRequestBuilder<DailyWorker>(1, TimeUnit.DAYS).build())
+    /** Runs once a day, starting at the time of day the user chose for reminders. */
+    fun schedule(ctx: Context, minuteOfDay: Int = (ctx.applicationContext as PursioApp).prefs.reminderMinute, replace: Boolean = false) {
+        val now = java.time.LocalDateTime.now()
+        var first = now.toLocalDate().atTime(minuteOfDay / 60, minuteOfDay % 60)
+        if (!first.isAfter(now)) first = first.plusDays(1)
+        val delay = java.time.Duration.between(now, first).toMinutes().coerceAtLeast(1)
+        WorkManager.getInstance(ctx).enqueueUniquePeriodicWork("daily", if (replace) ExistingPeriodicWorkPolicy.UPDATE else ExistingPeriodicWorkPolicy.KEEP,
+            PeriodicWorkRequestBuilder<DailyWorker>(1, TimeUnit.DAYS).setInitialDelay(delay, TimeUnit.MINUTES).build())
     }
 
     /** Looks at the bills straight away, so turning reminders on does not wait up to a day for the first notice. */

@@ -100,11 +100,13 @@ fun ReviewScreen(vm: MainVm, onBack: () -> Unit) {
                     Row(verticalAlignment = Alignment.Top) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(r.merchant.ifBlank { "Unknown" }, color = t.tx, style = MaterialTheme.typography.titleLarge)
+                            Spacer(Modifier.height(4.dp))
                             Text("From ${if (r.source == "sms") "an SMS" else "a notification"} \u00B7 ${Dates.label(r.receivedAt)}", color = t.mut, style = MaterialTheme.typography.bodySmall)
                         }
                         Text((if (inc) "+" else "\u2212") + Money.format(kotlin.math.abs(r.amountMinor), cur), color = if (inc) t.ok else t.neg, style = MaterialTheme.typography.titleLarge)
                     }
                     Text("\u201C${r.rawText}\u201D", color = t.mut, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth().clip(SmallShape).background(t.bg).padding(12.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text("Category", color = t.mut, style = MaterialTheme.typography.labelLarge)
                     @OptIn(ExperimentalLayoutApi::class)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -132,6 +132,7 @@ fun GroupScreen(vm: MainVm, id: String, onBack: () -> Unit, onAdd: (String) -> U
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(e.title, color = t.tx, style = MaterialTheme.typography.titleMedium)
+                            Spacer(Modifier.height(4.dp))
                             Text("${v.name(e.paidBy)} paid \u00B7 ${Dates.toDate(e.occurredAt)} \u00B7 your share ${Money.format(mine, cur)}", color = t.mut, style = MaterialTheme.typography.bodySmall)
                         }
                         Text(Money.format(e.totalMinor, cur), color = t.tx, style = MaterialTheme.typography.titleMedium)

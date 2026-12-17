@@ -153,6 +153,7 @@ private fun CatBudgetRow(c: CategoryE, spent: Long, limit: Long?, cur: String, o
             CatBubble(c, 40); Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(c.name, color = t.tx, style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(4.dp))
                 Text(if (limit == null) "${Money.format(spent, cur)} spent \u00B7 no limit" else "${Money.format(spent, cur)} of ${Money.format(limit, cur)}", color = t.mut, style = MaterialTheme.typography.bodySmall)
             }
         }

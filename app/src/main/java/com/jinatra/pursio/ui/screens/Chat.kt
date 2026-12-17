@@ -60,27 +60,33 @@ fun AiSetup(vm: MainVm, onBack: () -> Unit) {
     var key by remember { mutableStateOf("") }
     val urlOk = url.trim().startsWith("https://") && url.trim().length > 12
     ScreenScaffold("Set up AI", onBack) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 4.dp, bottom = 16.dp).imePadding(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 4.dp, bottom = 24.dp).imePadding(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Text("Pursio AI needs a model to think with. Nothing is sent anywhere until you choose, and the app's rules always check what it suggests.", color = t.mut, style = MaterialTheme.typography.bodyLarge)
-            FormCard("Use your own API key") {
+            FormCard("1. Choose a service") {
                 Dropdown("Provider", AiProviders.all.map { it.id to it.label }, provider, { id ->
                     provider = id; val np = AiProviders.byId(id); url = np.baseUrl; model = np.model
                 })
                 if (p.keyUrl.isNotBlank()) Row(Modifier.fillMaxWidth().clip(SmallShape).background(AiViolet.copy(alpha = .12f)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Key, null, tint = AiViolet); Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Get your ${p.label} key: sign in there, create a key, copy it and paste it below.", color = t.tx, style = MaterialTheme.typography.bodyMedium)
+                    Icon(Icons.Rounded.Key, null, tint = AiViolet); Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Sign in at ${p.label}, create a key and copy it.", color = t.tx, style = MaterialTheme.typography.bodyMedium)
                         TextAction("Open ${p.keyUrl.removePrefix("https://").substringBefore('/')}") { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(p.keyUrl))) } }
                     }
                 } else Text("Enter the address and model of any service that follows the OpenAI chat format, including one you host yourself.", color = t.mut, style = MaterialTheme.typography.bodyMedium)
-                Field(key, { key = it }, "API key", visual = true, supporting = "Stored encrypted on this phone. Pursio sends a short summary of your plan figures, never your transactions.", leading = Icons.Rounded.Key)
-                Field(model, { model = it }, "Model name", supporting = "Providers retire models now and then. If you get a 404, change this.")
-                if (key.isNotBlank() || st.hasApiKey) TextAction("Pick from the provider's list") { pickModelSetup = true }
-                Field(url, { url = it }, "Service address", isError = url.isNotBlank() && !urlOk, supporting = if (url.isNotBlank() && !urlOk) "Must start with https:// so your key is not sent in the open" else null)
-                PrimaryButton("Save and open chat", {
-                    if (key.isNotBlank()) vm.secrets.putApiKey(key.trim()); vm.edit { aiMode = "api"; aiProvider = provider; aiBaseUrl = url.trim(); aiModel = model.trim() }
-                }, enabled = urlOk && model.isNotBlank() && (key.isNotBlank() || st.hasApiKey))
             }
+            FormCard("2. Paste your key") {
+                Field(key, { key = it }, "API key", visual = true, supporting = if (st.hasApiKey) "A key is already stored. Leave this blank to keep it." else "Stored encrypted on this phone. Pursio sends a short summary of your plan figures, never your transactions.", leading = Icons.Rounded.Key)
+            }
+            var advanced by rememberSaveable { mutableStateOf(false) }
+            FormCard("3. Pick a model") {
+                Field(model, { model = it }, "Model name", supporting = "Providers retire models now and then. If you get a 404, change this.")
+                if (key.isNotBlank() || st.hasApiKey) TonalButton("Pick from the provider's list", Icons.Rounded.ArrowDropDown, { pickModelSetup = true }, Modifier.fillMaxWidth())
+                TextAction(if (advanced) "Hide service address" else "Change service address") { advanced = !advanced }
+                if (advanced) Field(url, { url = it }, "Service address", isError = url.isNotBlank() && !urlOk, supporting = if (url.isNotBlank() && !urlOk) "Must start with https:// so your key is not sent in the open" else null)
+            }
+            PrimaryButton("Save and open chat", {
+                if (key.isNotBlank()) vm.secrets.putApiKey(key.trim()); vm.edit { aiMode = "api"; aiProvider = provider; aiBaseUrl = url.trim(); aiModel = model.trim() }
+            }, enabled = urlOk && model.isNotBlank() && (key.isNotBlank() || st.hasApiKey))
             if (pickModelSetup) ModelPickerSheet(p.protocol, url.trim(), key.trim().ifBlank { vm.secrets.apiKey().orEmpty() }, model, { model = it; pickModelSetup = false }, { pickModelSetup = false })
             var testing by remember { mutableStateOf(false) }; var testMsg by remember { mutableStateOf<String?>(null) }
             val testScope = rememberCoroutineScope()
@@ -197,9 +203,11 @@ fun ModelPickerSheet(protocol: String, baseUrl: String, apiKey: String, current:
         }
     }
     fun tag(m: String) = when (AiClient.rank(m)) { 0 -> "Small and fast"; 1 -> "Balanced"; else -> "Largest" }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = t.bg) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+      Box(Modifier.fillMaxSize().clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { onDismiss() }.background(Color.Black.copy(alpha = .4f)), contentAlignment = Alignment.BottomCenter) {
+       Surface(Modifier.fillMaxWidth().heightIn(max = 640.dp).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {}, color = t.bg, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Choose a model", color = t.tx, style = MaterialTheme.typography.titleLarge)
+            Row(verticalAlignment = Alignment.CenterVertically) { Text("Choose a model", color = t.tx, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).padding(top = 16.dp)); TextAction("Close") { onDismiss() } }
             Text("Pursio tries the model once before keeping it. If one is busy or retired, pick another.", color = t.mut, style = MaterialTheme.typography.bodyMedium)
             failure?.let { Text(it, color = t.warn, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth().clip(SmallShape).background(t.warn.copy(alpha = .12f)).padding(12.dp)) }
             when {
@@ -213,6 +221,7 @@ fun ModelPickerSheet(protocol: String, baseUrl: String, apiKey: String, current:
                         verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(m, color = t.tx, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Spacer(Modifier.height(4.dp))
                             Text(tag(m), color = t.mut, style = MaterialTheme.typography.bodySmall)
                         }
                         when {
@@ -229,6 +238,8 @@ fun ModelPickerSheet(protocol: String, baseUrl: String, apiKey: String, current:
                 Button({ choose(custom) }, Modifier.heightIn(min = 52.dp), enabled = custom.isNotBlank() && checking == null, shape = SmallShape, colors = ButtonDefaults.buttonColors(containerColor = AiViolet)) { Text("Use") }
             }
         }
+       }
+      }
     }
 }
 
@@ -263,7 +274,9 @@ fun AiHistoryScreen(vm: MainVm, onBack: () -> Unit, onOpened: () -> Unit) {
                         Row(verticalAlignment = Alignment.Top) {
                             Column(Modifier.weight(1f)) {
                                 Text(c.title, color = t.tx, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                Spacer(Modifier.height(4.dp))
                                 Text((hit ?: mine.lastOrNull())?.text.orEmpty().replace('\n', ' '), color = t.mut, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                                Spacer(Modifier.height(4.dp))
                                 Text(Dates.toDate(c.updatedAt).format(DateTimeFormatter.ofPattern("d MMM yyyy")) + " \u00B7 ${mine.size} messages", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
                             }
                             IconButton({ ren = c }, Modifier.size(40.dp)) { Icon(Icons.Rounded.Edit, "Rename chat", tint = t.mut) }

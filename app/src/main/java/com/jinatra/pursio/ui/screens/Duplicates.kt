@@ -61,6 +61,7 @@ fun DuplicatesScreen(vm: MainVm, onBack: () -> Unit) {
                                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) t.pri.copy(alpha = .14f) else t.bg).clickable { keep = e.id }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
                                         Text(e.merchant.ifBlank { "No name" }, color = t.tx, style = MaterialTheme.typography.titleMedium)
+                                        Spacer(Modifier.height(4.dp))
                                         Text(Dates.label(e.occurredAt) + " \u00B7 " + sourceLabel(e.source), color = t.mut, style = MaterialTheme.typography.bodySmall)
                                     }
                                     Icon(if (on) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked, if (on) "Keeping this one" else "Remove this one", tint = if (on) t.priText else t.line)

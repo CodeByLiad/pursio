@@ -41,6 +41,7 @@ fun LocalAiCard(vm: MainVm) {
             val active = st.aiMode == "local" && vm.prefs.localModel == m.id
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(t.bg).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(m.label, color = t.tx, style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(4.dp))
                 Text(m.note, color = t.mut, style = MaterialTheme.typography.bodySmall)
                 when {
                     s is DlState.Running -> {

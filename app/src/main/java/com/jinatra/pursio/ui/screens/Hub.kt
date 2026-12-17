@@ -64,6 +64,7 @@ private fun BillsPane(vm: MainVm, onEdit: (String?) -> Unit) {
                     IconBadge(Icons.Rounded.Receipt, if (late) t.warn else t.priText); Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(b.name, color = t.tx, style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(4.dp))
                         Text(if (late) "Was due on the ${Dates.ordinal(b.dueDay)}" else "Due on the ${Dates.ordinal(b.dueDay)}", color = if (late) t.warn else t.mut, style = MaterialTheme.typography.bodySmall)
                     }
                     Text(Money.format(b.amountMinor, cur), color = t.tx, style = MaterialTheme.typography.titleMedium)
@@ -102,6 +103,7 @@ private fun RepeatPane(vm: MainVm, onEdit: (String?) -> Unit) {
                     IconBadge(Icons.Rounded.Repeat, if (inc) t.ok else t.neg); Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(r.merchant.ifBlank { if (inc) "Income" else "Expense" }, color = t.tx, style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(4.dp))
                         Text("Every month on the ${Dates.ordinal(r.dayOfMonth)}", color = t.mut, style = MaterialTheme.typography.bodySmall)
                     }
                     Text(Money.format(if (inc) r.amountMinor else -r.amountMinor, cur, signed = inc), color = if (inc) t.ok else t.neg, style = MaterialTheme.typography.titleMedium)
@@ -132,6 +134,7 @@ private fun DebtsPane(vm: MainVm, onOpen: (String) -> Unit) {
                     IconBadge(if (lent) Icons.Rounded.CallMade else Icons.Rounded.CallReceived, if (lent) t.ok else t.neg); Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(d.person, color = t.tx, style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(4.dp))
                         Text((if (lent) "You lent" else "You borrowed") + (d.dueDate?.let { " \u00B7 back by ${shortDate(Dates.toDate(it))}" } ?: "") + if (d.settled) " \u00B7 settled" else "", color = t.mut, style = MaterialTheme.typography.bodySmall)
                     }
                     Text(Money.format(rem, cur), color = if (d.settled) t.mut else if (lent) t.ok else t.neg, style = MaterialTheme.typography.titleMedium)

@@ -149,7 +149,8 @@ private fun AppRoot(vm: MainVm) {
             composable("group/{id}") { GroupScreen(vm, it.arguments?.getString("id") ?: "", { back() }) { g -> go("splitadd/$g") } }
             composable("splitadd/{id}") { SplitAddScreen(vm, it.arguments?.getString("id") ?: "") { back() } }
             composable("reports") { ReportsScreen(vm) { back() } }
-            composable("settings") { SettingsScreen(vm, { back() }, { go("pin") }, { go("ai") }, { go("privacy") }, { go("support") }, { go("duplicates") }) }
+            composable("settings") { SettingsScreen(vm, null, { go("settings/$it") }, { back() }, { go("pin") }, { go("ai") }, { go("privacy") }, { go("support") }, { go("duplicates") }) }
+            composable("settings/{s}") { e -> SettingsScreen(vm, e.arguments?.getString("s"), { go("settings/$it") }, { back() }, { go("pin") }, { go("ai") }, { go("privacy") }, { go("support") }, { go("duplicates") }) }
             composable("duplicates") { DuplicatesScreen(vm) { back() } }
             composable("pin") { PinSetupScreen(vm) { back() } }
             composable("ai") { AiScreen(vm, { back() }) { go("aichats") } }

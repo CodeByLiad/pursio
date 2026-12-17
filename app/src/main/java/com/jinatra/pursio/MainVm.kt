@@ -20,7 +20,7 @@ data class Settings(
     val aiMode: String, val aiBaseUrl: String, val aiModel: String, val hasApiKey: Boolean,
     val lockEnabled: Boolean, val biometric: Boolean, val lockAfterSec: Int,
     val captureNotif: Boolean = false, val captureSms: Boolean = false, val autoAdd: Boolean = true, val billReminders: Boolean = false,
-    val profileName: String = "", val aiProvider: String = "openai",
+    val profileName: String = "", val aiProvider: String = "openai", val reminderDays: Int = 2, val reminderMinute: Int = 540,
 )
 
 data class HomeState(
@@ -40,7 +40,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     private fun read() = Settings(
         prefs.onboarded, prefs.currency, prefs.themeFamily, prefs.themeMode, prefs.autoAdjust, prefs.planApproved,
         prefs.demoData, prefs.aiMode, prefs.aiBaseUrl, prefs.aiModel, secrets.hasApiKey(), prefs.lockEnabled, prefs.biometric, prefs.lockAfterSec, prefs.captureNotif, prefs.captureSms, prefs.autoAdd, prefs.billReminders,
-        prefs.profileName, prefs.aiProvider,
+        prefs.profileName, prefs.aiProvider, prefs.reminderDays, prefs.reminderMinute,
     )
     fun refreshSettings() { _settings.value = read() }
     fun edit(block: Prefs.() -> Unit) { prefs.block(); refreshSettings() }
