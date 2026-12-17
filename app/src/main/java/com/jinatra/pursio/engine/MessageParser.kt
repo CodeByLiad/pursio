@@ -18,7 +18,7 @@ object MessageParser {
     const val CONFIDENT = 0.75
 
     private val noise = Regex("""(?i)\b(otp|one[- ]time (password|code)|verification code|verify|login code|passcode|do not share|never share|promo(tion)?|% off|discount code|win |lottery|click here|http[s]?://\S*offer)\b""")
-    private val debitWords = Regex("""(?i)\b(spent|debited|debit(?! card)|paid|payment of|payment(?! received)|purchase|purchased|withdrawn|withdrawal|sent|charged|pos|cash out|transfer(red)? to)\b""")
+    private val debitWords = Regex("""(?i)\b(spent|spend|debited|debit(?! card)|paid|payment of|payment(?! received)|purchase|purchased|withdrawn|withdrawal|sent|charged|pos|cash out|transfer(red)? to)\b""")
     private val creditWords = Regex("""(?i)\b(credited|credit(?! card)|received|deposited|deposit|refund(ed)?|cash in|salary|transfer(red)? from)\b""")
 
     private val symbolMap = mapOf("$" to "USD", "£" to "GBP", "€" to "EUR", "₹" to "INR", "৳" to "BDT", "¥" to "JPY", "₦" to "NGN", "₱" to "PHP", "₨" to "PKR")
