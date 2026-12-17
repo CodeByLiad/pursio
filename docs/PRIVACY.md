@@ -4,7 +4,7 @@ Draft 0.2, 2026-12-17. The in-app Privacy policy (Settings, Privacy and lock) is
 
 ## The short version
 
-Pursio keeps your financial data **on your phone**. Jinatra has no server, no accounts and no analytics for Pursio, so Jinatra cannot see your data.
+Pursio keeps your financial data **on your phone**. Aevonex has no server, no accounts and no analytics for Pursio, so Aevonex cannot see your data.
 
 ## What Pursio stores
 
@@ -40,7 +40,7 @@ With everything off, the app makes **no network requests**. A Privacy ledger lis
 
 ## Your control
 
-Export everything, wipe everything, delete the app, and nothing remains elsewhere. Backups are encrypted with a passphrase only you know. If you lose the passphrase, Jinatra cannot recover your data.
+Export everything, wipe everything, delete the app, and nothing remains elsewhere. Backups are encrypted with a passphrase only you know. If you lose the passphrase, Aevonex cannot recover your data.
 
 ## Contact
 

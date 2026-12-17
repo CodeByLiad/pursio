@@ -6,8 +6,8 @@ Decisions made during the discovery interview, 2026-12-16. Each one can be revis
 
 | Topic | Decision |
 |---|---|
-| Name | **Pursio** (*Pursio by Jinatra*) |
-| Positioning | A consumer personal-finance app for everyday people and students. Jinatra is the publisher brand, not the user. |
+| Name | **Pursio** (*Pursio by Aevonex*) |
+| Positioning | A consumer personal-finance app for everyday people and students. Aevonex is the publisher brand, not the user. |
 | Name check | No finance product found named Pursio on the web, the iOS App Store or GitHub. F-Droid, Google Play and trademark registers still need a manual check before release. |
 | Rejected names | Coinly (Koinly and two existing apps), Pocketly, Budgio, Cashio, Pursely, Coinio (existing finance apps or repos). |
 

@@ -1,0 +1,26 @@
+# F-Droid build recipe for fdroiddata/metadata/com.aevonex.pursio.yml (merge request on gitlab.com/fdroid/fdroiddata).
+# Needs a GitLab account to submit; see docs/PUBLISHING.md.
+Categories:
+  - Money
+License: GPL-3.0-only
+AuthorName: Aevonex
+WebSite: https://github.com/CodeByLiad/pursio
+SourceCode: https://github.com/CodeByLiad/pursio
+IssueTracker: https://github.com/CodeByLiad/pursio/issues
+AutoName: Pursio
+
+RepoType: git
+Repo: https://github.com/CodeByLiad/pursio.git
+
+Builds:
+  - versionName: 0.4.0
+    versionCode: 7
+    commit: v0.4.0
+    subdir: app
+    gradle:
+      - foss
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 0.4.0
+CurrentVersionCode: 7

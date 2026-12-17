@@ -40,7 +40,7 @@ Phone, one-handed, in short moments (after a purchase, at a till, checking befor
 
 ## Brand Commitments
 
-Name: Pursio, published as "Pursio by Jinatra". Jinatra is the publisher brand. The icon concept is a minimal rounded purse or pouch. No other visual commitments have been made. The name carries no regional or cultural reference.
+Name: Pursio, published as "Pursio by Aevonex". Aevonex is the publisher brand. The icon concept is a minimal rounded purse or pouch. No other visual commitments have been made. The name carries no regional or cultural reference.
 
 ## Evidence on Hand
 

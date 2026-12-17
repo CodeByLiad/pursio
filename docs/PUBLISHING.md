@@ -7,7 +7,7 @@ State on 17 December 2026: the repository is public and release v0.3.1 has signe
 - Signed release APK (`pursio-<version>-<abi>.apk`, one per chip type, SHA-256 in `SHA256SUMS`), built with `./gradlew :app:assembleRelease` and `keystore.properties`.
 - Store listing: `fastlane/metadata/android/en-US/` (title, short and full description, changelog, icon, 8 screenshots). F-Droid and IzzyOnDroid read this folder.
 - Licence: GPLv3. No Google Play Services, Firebase, analytics or ad SDKs.
-- Draft F-Droid recipe: `docs/store/com.jinatra.pursio.yml`.
+- Draft F-Droid recipe: `docs/store/com.aevonex.pursio.yml`.
 
 ## Signing key
 
@@ -25,8 +25,8 @@ F-Droid builds from source and signs with its own key unless the build is reprod
 ## F-Droid
 
 1. Fork `gitlab.com/fdroid/fdroiddata`.
-2. Add `metadata/com.jinatra.pursio.yml` from `docs/store/com.jinatra.pursio.yml`.
-3. Run `fdroid lint` and `fdroid build com.jinatra.pursio` locally if possible, then open a merge request.
+2. Add `metadata/com.aevonex.pursio.yml` from `docs/store/com.aevonex.pursio.yml`.
+3. Run `fdroid lint` and `fdroid build com.aevonex.pursio` locally if possible, then open a merge request.
 4. Expect review questions. Known points to be ready for:
    - SQLCipher (`net.zetetic:sqlcipher-android`) ships prebuilt native libraries from Maven Central. F-Droid may ask for it to be built from source. This is the likeliest blocker.
    - The app can read SMS and notifications (user opt-in) and calls a user-configured AI service. Describe both in the merge request; neither is on by default.
@@ -44,7 +44,7 @@ Obtainium (users add the GitHub repository directly) needs nothing from us excep
 
 ### IzzyOnDroid (new issue on gitlab.com/IzzyOnDroid/repo, "App inclusion request")
 
-Title: `Pursio (com.jinatra.pursio)`
+Title: `Pursio (com.aevonex.pursio)`
 
 Body:
 ```
@@ -58,7 +58,7 @@ fastlane metadata is in the repository (fastlane/metadata/android/en-US).
 
 ### F-Droid (merge request to gitlab.com/fdroid/fdroiddata)
 
-Add `docs/store/com.jinatra.pursio.yml` as `metadata/com.jinatra.pursio.yml`. Likely review points:
+Add `docs/store/com.aevonex.pursio.yml` as `metadata/com.aevonex.pursio.yml`. Likely review points:
 
 - `net.zetetic:sqlcipher-android` ships prebuilt native libraries. F-Droid may ask for a source build or accept it on its list of known binaries.
 - The on-device model runtime (`com.google.mediapipe:tasks-genai`, a prebuilt Google library) is **not** in the F-Droid build. The recipe builds the `foss` flavour (`gradle: - foss`), which leaves it out; the `full` flavour on GitHub and IzzyOnDroid includes it.

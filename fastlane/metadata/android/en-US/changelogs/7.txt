@@ -1,0 +1,1 @@
+Pursio now comes from Aevonex and has a new app ID (com.aevonex.pursio). This installs as a separate app: export a backup from the old one and restore it here.

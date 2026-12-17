@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| Product | Pursio by Jinatra |
+| Product | Pursio by Aevonex |
 | Version | 0.2 (self-reviewed, see section 15) |
 | Date | 2026-12-16 |
-| Owner | Liad (Jinatra) |
+| Owner | Liad (Aevonex) |
 | Status | Draft for review. Wireframes and implementation have not started. |
 
 Supporting documents: [DECISIONS](DECISIONS.md) (interview record), [RESEARCH](RESEARCH.md) (UI research), [ARCHITECTURE](ARCHITECTURE.md) (technical design).
