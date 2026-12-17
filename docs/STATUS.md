@@ -139,4 +139,8 @@ Driven on the Pixel 10 Pro (arm64 build), no emulator.
 | Duplicate captures | Four copies of one payment (SMS and notification, spanning 3 hours) were found as one group |
 | Blocklist | Unit-tested for Telegram and crypto apps and words; not seen with a real notification |
 
-Not tested: Apply cards with a real Gemini reply, the new model sheet, chat rename, the new Duplicate captures screen with real groups, chat delete, in-chat search. The phone was in use during testing, so some steps were stopped.
+Also tested on the phone: the model picker sheet (lists small models first, saved gemini-3.1-flash-lite after a check, Test connection answered in 1.7 s), chat rename and delete from History, search across chats, category create, edit and delete.
+
+Bug found by that testing and fixed: Save and open chat overwrote the stored API key with an empty one when the key field was left blank. It now keeps the stored key.
+
+Not tested: Apply cards with a real Gemini reply (the key had to be re-entered by the owner), the Duplicate captures screen with real groups, the Blocklist on a live notification, account and repeating-item edit or delete, backup restore of the new tables. The phone was in use during testing, so some steps were stopped.

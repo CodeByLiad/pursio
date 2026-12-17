@@ -78,7 +78,7 @@ fun AiSetup(vm: MainVm, onBack: () -> Unit) {
                 if (key.isNotBlank() || st.hasApiKey) TextAction("Pick from the provider's list") { pickModelSetup = true }
                 Field(url, { url = it }, "Service address", isError = url.isNotBlank() && !urlOk, supporting = if (url.isNotBlank() && !urlOk) "Must start with https:// so your key is not sent in the open" else null)
                 PrimaryButton("Save and open chat", {
-                    vm.secrets.putApiKey(key.trim()); vm.edit { aiMode = "api"; aiProvider = provider; aiBaseUrl = url.trim(); aiModel = model.trim() }
+                    if (key.isNotBlank()) vm.secrets.putApiKey(key.trim()); vm.edit { aiMode = "api"; aiProvider = provider; aiBaseUrl = url.trim(); aiModel = model.trim() }
                 }, enabled = urlOk && model.isNotBlank() && (key.isNotBlank() || st.hasApiKey))
             }
             if (pickModelSetup) ModelPickerSheet(p.protocol, url.trim(), key.trim().ifBlank { vm.secrets.apiKey().orEmpty() }, model, { model = it; pickModelSetup = false }, { pickModelSetup = false })
