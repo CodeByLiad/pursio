@@ -140,8 +140,9 @@ fun SettingsScreen(vm: MainVm, section: String?, onOpen: (String) -> Unit, onBac
             if (section == "theme") {
                 PCard(gap = 12.dp) {
                     Text("Appearance", color = t.tx, style = MaterialTheme.typography.titleMedium)
+                    Text("Auto follows your phone: system default.", color = t.mut, style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        listOf("system" to "Auto (system default)", "light" to "Light", "dark" to "Dark").forEach { (k, l) -> Chip(st.themeMode == k, { vm.edit { themeMode = k } }, { Text(l) }, Modifier.weight(1f).heightIn(min = 48.dp)) }
+                        listOf("system" to "Auto", "light" to "Light", "dark" to "Dark").forEach { (k, l) -> Chip(st.themeMode == k, { vm.edit { themeMode = k } }, { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Text(l) } }, Modifier.weight(1f).heightIn(min = 48.dp)) }
                     }
                 }
                 Text("Colour", color = t.mut, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 4.dp, top = 4.dp))

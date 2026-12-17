@@ -177,8 +177,8 @@ fun NetWorthScreen(vm: MainVm, onBack: () -> Unit) {
             }
             if (plans.isNotEmpty()) PCard(gap = 12.dp) {
                 Text("Plans", color = t.mut, style = MaterialTheme.typography.labelLarge)
-                if (deposits > 0) Row { Text("Saved in DPS and FDR", color = t.tx, modifier = Modifier.weight(1f)); Text(Money.format(deposits, home), color = t.ok, style = MaterialTheme.typography.titleMedium) }
-                if (owed > 0) Row { Text("Left to pay on EMIs", color = t.tx, modifier = Modifier.weight(1f)); Text("\u2212" + Money.format(owed, home), color = t.neg, style = MaterialTheme.typography.titleMedium) }
+                if (deposits > 0) Row(verticalAlignment = Alignment.CenterVertically) { Text("Saved in DPS and FDR", color = t.tx, modifier = Modifier.weight(1f)); Text(Money.format(deposits, home), color = t.ok, style = MaterialTheme.typography.titleMedium) }
+                if (owed > 0) Row(verticalAlignment = Alignment.CenterVertically) { Text("Left to pay on EMIs", color = t.tx, modifier = Modifier.weight(1f)); Text("\u2212" + Money.format(owed, home), color = t.neg, style = MaterialTheme.typography.titleMedium) }
             }
             if (foreign.isNotEmpty()) PCard(gap = 12.dp) {
                 Text("Exchange rates", color = t.mut, style = MaterialTheme.typography.labelLarge)

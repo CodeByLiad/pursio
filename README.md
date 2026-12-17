@@ -5,13 +5,13 @@
 Pursio tells you one thing every day: **how much you can spend today.** Set a monthly budget and it spreads the money over the days left, then adjusts as you spend.
 
 <p align="center">
-  <img src="docs/screenshots/s01-home.png" width="23%" alt="Home: you can spend today, daily chart, recent transactions">
-  <img src="docs/screenshots/s02-plan.png" width="23%" alt="Plan: monthly budget, category limits, goals">
-  <img src="docs/screenshots/s04-add.png" width="23%" alt="Add transaction">
-  <img src="docs/screenshots/s09-split.png" width="23%" alt="Split expenses with a group">
+  <img src="docs/screenshots/s20-home.png" width="23%" alt="Home: you can spend today, daily chart, recent transactions">
+  <img src="docs/screenshots/s21-plan.png" width="23%" alt="Plan: monthly budget, category limits, goals">
+  <img src="docs/screenshots/s24-plans.png" width="23%" alt="Instalment plans">
+  <img src="docs/screenshots/s23-networth.png" width="23%" alt="Net worth">
 </p>
 
-> **Status: early release (0.3.0).** The core app is built and has been used and tested on a Pixel 10 Pro (Android 16) as well as an Android 15 emulator. Some planned features are not built yet, listed under [What is not built yet](#what-is-not-built-yet). The screenshots use made-up sample data and predate 0.3.0: the new Home top bar, Currency, Instalment plans and Net worth screens are not in them yet.
+> **Status: early release (0.3.0).** The core app is built and has been used and tested on a Pixel 10 Pro (Android 16) as well as an Android 15 emulator. Some planned features are not built yet, listed under [What is not built yet](#what-is-not-built-yet). The screenshots use made-up sample data.
 
 ## Features
 
@@ -35,10 +35,8 @@ Pursio tells you one thing every day: **how much you can spend today.** Set a mo
 
 | | | | |
 |---|---|---|---|
-| ![Bills](docs/screenshots/s03-bills.png) | ![Reports](docs/screenshots/s06-reports.png) | ![Needs review](docs/screenshots/s07-review.png) | ![More](docs/screenshots/s05-more.png) |
-| ![Debts](docs/screenshots/s10-debts.png) | ![AI setup](docs/screenshots/s08-ai-setup.png) | ![Settings](docs/screenshots/s12-settings.png) | ![Privacy policy](docs/screenshots/s11-privacy.png) |
-| ![Local AI](docs/screenshots/s17-local-ai.png) | ![Chat history](docs/screenshots/s18-chat-history.png) | ![New category](docs/screenshots/s19-new-category.png) | |
-| ![Dark home](docs/screenshots/s13-home-dark.png) | ![Dark plan](docs/screenshots/s14-plan-dark.png) | ![Matcha dark](docs/screenshots/s15-home-matcha-dark.png) | ![Lagoon](docs/screenshots/s16-home-lagoon.png) |
+| ![Home, dark](docs/screenshots/s28-home-dark.png) | ![More](docs/screenshots/s22-more.png) | ![Settings](docs/screenshots/s26-settings.png) | ![Currency](docs/screenshots/s25-currency.png) |
+| ![Theme](docs/screenshots/s27-theme.png) | ![Bills](docs/screenshots/s03-bills.png) | ![Reports](docs/screenshots/s06-reports.png) | ![Needs review](docs/screenshots/s07-review.png) |
 
 ## Install
 
