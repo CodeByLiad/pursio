@@ -46,7 +46,7 @@ Pursio tells you one thing every day: **how much you can spend today.** Set a mo
 
 Requires Android 8.0 (API 26) or newer. Verify the download against `SHA256SUMS-0.4.1` in the release.
 
-To get updates automatically, add `https://github.com/CodeByLiad/pursio` to [Obtainium](https://obtainium.imranr.dev/). F-Droid and IzzyOnDroid listings have been requested but are not live yet.
+To get updates automatically, add `https://github.com/CodeByLiad/pursio` to [Obtainium](https://obtainium.imranr.dev/), or [open it in Obtainium directly](obtainium://add/https://github.com/CodeByLiad/pursio) on a phone that has it. Obtainium may ask which APK to follow: pick the one for your phone (`arm64-v8a` for nearly every modern phone). You can also add the Aevonex F-Droid repository to F-Droid, Droid-ify or Neo Store: `https://codebyliad.github.io/pursio/repo?fingerprint=67245396E5427B8BFDE6A222A71883F03FBF22BEC1789B2F6BC523562A8DB662` (the fingerprint is the repository's signing key, so check it matches). Apps from this repository are the same APKs as the GitHub release. A listing in the main F-Droid repository has been requested but is not live yet.
 
 If SMS or notification capture will not turn on for an app installed from a file, Android may be blocking it: open **App info → ⋮ → Allow restricted settings**, then try again.
 
