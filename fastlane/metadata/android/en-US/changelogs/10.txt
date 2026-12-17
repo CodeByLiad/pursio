@@ -1,0 +1,1 @@
+Fixed the Plan tab opening Bills. Home now shows your total money. Plan and Bills were redone: two summary tiles on Plan, and a date-ordered list on Bills with one-tap Mark paid. Applying the same AI suggestion twice no longer adds duplicates.
