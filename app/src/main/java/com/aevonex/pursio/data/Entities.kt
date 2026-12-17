@@ -13,6 +13,8 @@ import java.util.UUID
     @PrimaryKey val id: String = newId(),
     val kind: String, val name: String, val amountMinor: Long, val months: Int, val paid: Int = 0,
     val dayOfMonth: Int = 1, val rateBp: Int = 0, val startAt: Long = System.currentTimeMillis(),
+    /** yyyymm of the month whose instalment was last marked paid, 0 if none. */
+    val lastPaidMonth: Int = 0,
 )
 
 fun newId(): String = UUID.randomUUID().toString()
@@ -53,7 +55,15 @@ data class TxnE(
     @PrimaryKey val id: String = newId(),
     val name: String, val amountMinor: Long, val dueDay: Int,
     val categoryId: String? = null, val lastPaidMonth: Int = 0,
+    /** yyyymm of the one month this bill belongs to, or 0 when it repeats every month. */
+    val onceMonth: Int = 0,
 )
+
+/** True when this bill still needs paying or skipping in month [key]. A one-off bill stays due (overdue) until it is dealt with, and is not due before its month. */
+fun BillE.dueIn(key: Int): Boolean = if (onceMonth == 0) lastPaidMonth != key else lastPaidMonth == 0 && onceMonth <= key
+
+/** True when this bill was paid or skipped in month [key]. */
+fun BillE.doneIn(key: Int): Boolean = lastPaidMonth == key
 
 /** One month of one bill: paid, or deliberately skipped. monthKey is yyyymm. */
 @Entity(indices = [androidx.room.Index("billId")]) data class BillEventE(

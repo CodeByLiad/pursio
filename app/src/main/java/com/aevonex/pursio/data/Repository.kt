@@ -53,6 +53,13 @@ private val MIGRATION_5_6 = object : androidx.room.migration.Migration(5, 6) {
     }
 }
 
+private val MIGRATION_6_7 = object : androidx.room.migration.Migration(6, 7) {
+    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `BillE` ADD COLUMN `onceMonth` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `InstalmentE` ADD COLUMN `lastPaidMonth` INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
 /** Alerts for the same payment that arrive within this long of each other are treated as one. */
 internal const val DUP_WINDOW = 20 * 60_000L
 
@@ -63,7 +70,7 @@ class Repository(ctx: Context, val prefs: Prefs) {
     init {
         System.loadLibrary("sqlcipher")
         val factory = SupportOpenHelperFactory(Keys.databaseKey(ctx))
-        db = Room.databaseBuilder(ctx, PursioDb::class.java, "pursio.db").openHelperFactory(factory).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build()
+        db = Room.databaseBuilder(ctx, PursioDb::class.java, "pursio.db").openHelperFactory(factory).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build()
         dao = db.dao()
     }
 
@@ -123,7 +130,7 @@ class Repository(ctx: Context, val prefs: Prefs) {
     /** Bills due within [ahead] days, or overdue, that are not paid this month. */
     suspend fun billsNeedingReminder(today: LocalDate = Dates.today(), ahead: Int = 2): List<BillE> {
         val key = Dates.ymKey(today)
-        return dao.billsNow().filter { it.lastPaidMonth != key && it.dueDay - today.dayOfMonth <= ahead.coerceIn(0, 30) }
+        return dao.billsNow().filter { it.dueIn(key) && (it.onceMonth in 1 until key || it.dueDay - today.dayOfMonth <= ahead.coerceIn(0, 30)) }
     }
 
     val instalments get() = dao.instalments()

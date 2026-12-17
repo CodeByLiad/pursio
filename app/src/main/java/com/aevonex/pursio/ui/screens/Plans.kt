@@ -1,6 +1,7 @@
 package com.aevonex.pursio.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -145,6 +146,8 @@ fun NetWorthScreen(vm: MainVm, onBack: () -> Unit) {
     val home = vm.settings.value.currency
     val accts by vm.accounts.collectAsState(); val bal by vm.balances.collectAsState(); val plans by vm.instalments.collectAsState()
     var rates by remember { mutableStateOf(Rates.parse(vm.prefs.rates)) }
+    var addAcct by rememberSaveable { mutableStateOf(false) }
+    var editAcctId by rememberSaveable { mutableStateOf<String?>(null) }
     val live = accts.filter { !it.archived }
     val foreign = live.map { it.currency }.filter { it != home }.distinct()
     fun conv(minor: Long, cur: String) = Rates.convert(minor, cur, home, Money.digits(cur), Money.digits(home), rates)
@@ -153,20 +156,26 @@ fun NetWorthScreen(vm: MainVm, onBack: () -> Unit) {
     val deposits = plans.filter { it.kind != "emi" }.sumOf { if (it.kind == "fdr") it.amountMinor else it.amountMinor * it.paid }
     val owed = plans.filter { it.kind == "emi" }.sumOf { Instalments.remaining(it.amountMinor, it.months, it.paid) }
     val net = accountsTotal + deposits - owed
+    val editingAcct = live.firstOrNull { it.id == editAcctId }
+    if (addAcct || editingAcct != null) AccountDialog(home, editingAcct, canArchive = live.size > 1, { addAcct = false; editAcctId = null }, { vm.archiveAccount(it.id); editAcctId = null }) { vm.saveAccount(it); addAcct = false; editAcctId = null }
     ScreenScaffold("Net worth", onBack) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 4.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             PCard(gap = 4.dp) {
                 Text("You are worth", color = t.mut, style = MaterialTheme.typography.labelLarge)
-                Text(Money.format(net, home), color = if (net < 0) t.neg else t.tx, style = MaterialTheme.typography.displayLarge.copy(fontSize = androidx.compose.ui.unit.TextUnit(40f, androidx.compose.ui.unit.TextUnitType.Sp), lineHeight = androidx.compose.ui.unit.TextUnit(48f, androidx.compose.ui.unit.TextUnitType.Sp)))
+                val netText = Money.format(net, home)
+                // One line always: a long amount shrinks instead of dropping its last digit onto a second line.
+                val netSp = when { netText.length <= 10 -> 38f; netText.length <= 13 -> 32f; netText.length <= 16 -> 26f; else -> 22f }
+                Text(netText, color = if (net < 0) t.neg else t.tx, maxLines = 1, softWrap = false,
+                    style = MaterialTheme.typography.displayLarge.copy(fontSize = androidx.compose.ui.unit.TextUnit(netSp, androidx.compose.ui.unit.TextUnitType.Sp), lineHeight = androidx.compose.ui.unit.TextUnit(netSp + 8f, androidx.compose.ui.unit.TextUnitType.Sp)))
                 Text("In $home. Accounts, plus what you have put into DPS and FDR plans, minus what is left on EMIs.", color = t.mut, style = MaterialTheme.typography.bodySmall)
             }
             if (missing.isNotEmpty()) Text("${missing.joinToString { it.name }} ${if (missing.size == 1) "is" else "are"} not counted yet. Add a rate for ${missing.map { it.currency }.distinct().joinToString()} below.", color = t.warn, style = MaterialTheme.typography.bodyMedium)
             PCard(gap = 12.dp) {
-                Text("Accounts", color = t.mut, style = MaterialTheme.typography.labelLarge)
+                Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { Text("Accounts", color = t.mut, style = MaterialTheme.typography.labelLarge) }; TextAction("Add an account") { addAcct = true } }
                 if (live.isEmpty()) Text("No accounts yet.", color = t.mut)
                 live.forEach { a ->
                     val b = bal[a.id] ?: 0L; val c = conv(b, a.currency)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().clip(SmallShape).clickable(role = androidx.compose.ui.semantics.Role.Button) { editAcctId = a.id }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(a.name, color = t.tx, style = MaterialTheme.typography.bodyLarge)
                             if (a.currency != home) Text(Money.format(b, a.currency), color = t.mut, style = MaterialTheme.typography.bodySmall)

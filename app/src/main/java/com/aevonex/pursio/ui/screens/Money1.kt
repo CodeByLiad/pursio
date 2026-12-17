@@ -80,7 +80,7 @@ fun TxnsScreen(vm: MainVm, onBack: () -> Unit, onEdit: (String) -> Unit) {
 
 // ---------------------------------------------------------------- Plan: budget + goals
 @Composable
-fun PlanScreen(vm: MainVm, onGoal: (String?) -> Unit, onBudget: () -> Unit, onAi: () -> Unit, onCategories: () -> Unit, onRepeating: () -> Unit = {}, onBills: () -> Unit = {}) {
+fun PlanScreen(vm: MainVm, onGoal: (String?) -> Unit, onBudget: () -> Unit, onAi: () -> Unit, onCategories: () -> Unit, onRepeating: () -> Unit = {}, onBills: () -> Unit = {}, onCategory: (String) -> Unit = {}) {
     val t = PT.c
     val cur = vm.settings.value.currency
     val bills by vm.bills.collectAsState()
@@ -109,7 +109,7 @@ fun PlanScreen(vm: MainVm, onGoal: (String?) -> Unit, onBudget: () -> Unit, onAi
         item {
             val incomeSum = repeats.filter { it.kind == "income" }.sumOf { it.amountMinor }
             val key = Dates.ymKey(Dates.today())
-            val due = bills.filter { it.lastPaidMonth != key }
+            val due = bills.filter { it.dueIn(key) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 PCard(Modifier.weight(1f), onClick = onRepeating, gap = 4.dp) {
                     Text("Coming in", color = t.mut, style = MaterialTheme.typography.labelLarge)
@@ -139,7 +139,7 @@ fun PlanScreen(vm: MainVm, onGoal: (String?) -> Unit, onBudget: () -> Unit, onAi
         items(planCats, key = { it.id }) { c ->
             val lim = budgets.firstOrNull { it.categoryId == c.id }?.limitMinor
             val spent = spentBy[c.id] ?: 0L
-            CatBudgetRow(c, spent, lim, cur) { amt -> vm.setCategoryBudget(c.id, amt) }
+            CatBudgetRow(c, spent, lim, cur, { onCategory(c.id) }) { amt -> vm.setCategoryBudget(c.id, amt) }
         }
         item { Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { SectionLabel("Savings goals") }; TextAction("Add a goal") { onGoal(null) } } }
         if (goals.isEmpty()) item { EmptyState("No goals yet", "Save for a laptop, a trip, or a rainy day.") }
@@ -175,7 +175,7 @@ fun Meter(value: Long, max: Long, good: Boolean = false) {
 }
 
 @Composable
-private fun CatBudgetRow(c: CategoryE, spent: Long, limit: Long?, cur: String, onSet: (Long) -> Unit) {
+private fun CatBudgetRow(c: CategoryE, spent: Long, limit: Long?, cur: String, onEditCategory: () -> Unit, onSet: (Long) -> Unit) {
     val t = PT.c
     var edit by rememberSaveable { mutableStateOf(false) }
     PCard(onClick = { edit = true }) {
@@ -186,6 +186,8 @@ private fun CatBudgetRow(c: CategoryE, spent: Long, limit: Long?, cur: String, o
                 Spacer(Modifier.height(4.dp))
                 Text(if (limit == null) "${Money.format(spent, cur)} spent \u00B7 no limit" else "${Money.format(spent, cur)} of ${Money.format(limit, cur)}", color = t.mut, style = MaterialTheme.typography.bodySmall)
             }
+            // Edit or delete the category itself; tapping the card sets its monthly limit.
+            IconButton(onEditCategory, Modifier.size(44.dp)) { Icon(Icons.Rounded.Edit, "Edit ${c.name}", tint = t.mut) }
         }
         if (limit != null) { Spacer(Modifier.height(8.dp)); Meter(spent, limit) }
     }

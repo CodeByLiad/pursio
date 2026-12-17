@@ -188,26 +188,37 @@ fun BillEditScreen(vm: MainVm, id: String?, onNewCategory: () -> Unit, onDone: (
     var amt by rememberSaveable { mutableStateOf(b?.let { Money.plain(it.amountMinor, cur) } ?: "") }
     var day by rememberSaveable { mutableStateOf(b?.dueDay ?: Dates.today().dayOfMonth.coerceAtMost(28)) }
     var cat by rememberSaveable { mutableStateOf(b?.categoryId ?: "c-bills") }
+    var once by rememberSaveable { mutableStateOf((b?.onceMonth ?: 0) != 0) }
+    var onceKey by rememberSaveable { mutableStateOf(b?.onceMonth?.takeIf { it != 0 } ?: Dates.ymKey(Dates.today())) }
     var confirmDel by rememberSaveable { mutableStateOf(false) }
     val av = Money.parse(amt, cur)
+    val onceYm = java.time.YearMonth.of(onceKey / 100, onceKey % 100)
+    val onceLabel = onceYm.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault()) + " " + onceYm.year
     ScreenScaffold(if (b == null) "New bill" else b.name, onDone) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            AmountHero(amt, { amt = it }, cur, "Amount each month", t.neg, error = if (amt.isNotEmpty() && (av == null || av <= 0)) "Use a positive number" else null)
+            SegPills(listOf("m" to "Every month", "o" to "Just once"), if (once) "o" else "m") { once = it == "o" }
+            AmountHero(amt, { amt = it }, cur, if (once) "Amount" else "Amount each month", t.neg, error = if (amt.isNotEmpty() && (av == null || av <= 0)) "Use a positive number" else null)
             FormCard("Name") { Field(name, { name = it }, "For example Rent, Internet or Netflix", leading = Icons.Rounded.Receipt) }
-            FormCard("Due day each month") {
+            FormCard(if (once) "Due on" else "Due day each month") {
+                if (once) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton({ val p = onceYm.minusMonths(1); onceKey = p.year * 100 + p.monthValue }) { Icon(Icons.Rounded.ChevronLeft, "Earlier month") }
+                    Text(onceLabel, color = t.tx, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    IconButton({ val p = onceYm.plusMonths(1); onceKey = p.year * 100 + p.monthValue }) { Icon(Icons.Rounded.ChevronRight, "Later month") }
+                }
                 DayGrid(day) { day = it }
                 Row(Modifier.fillMaxWidth().clip(SmallShape).background(t.pri.copy(alpha = .12f)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.EventRepeat, null, tint = t.priText); Spacer(Modifier.width(10.dp))
-                    Text("Due on the ${Dates.ordinal(day)} of every month. If bill reminders are on, Pursio reminds you ahead of time (set the days and time in Settings, Bill reminders).", color = t.tx, style = MaterialTheme.typography.bodyMedium)
+                    Icon(if (once) Icons.Rounded.Event else Icons.Rounded.EventRepeat, null, tint = t.priText); Spacer(Modifier.width(10.dp))
+                    Text(if (once) "Due once, on the ${Dates.ordinal(day)} of $onceLabel. It shows on Bills in that month and is gone once you pay it."
+                        else "Due on the ${Dates.ordinal(day)} of every month. If bill reminders are on, Pursio reminds you ahead of time (set the days and time in Settings, Bill reminders).", color = t.tx, style = MaterialTheme.typography.bodyMedium)
                 }
-                Text("Days run 1 to 28 so the bill falls due in every month, including February.", color = t.mut, style = MaterialTheme.typography.bodySmall)
+                if (!once) Text("Days run 1 to 28 so the bill falls due in every month, including February.", color = t.mut, style = MaterialTheme.typography.bodySmall)
             }
             FormCard("Category") { CategoryGrid(cats.filter { it.kind == "expense" }, cat, { cat = it ?: "c-bills" }, onNewCategory) }
-            if (b != null) BillHistoryCard(vm, b, cur)
+            if (b != null && !once) BillHistoryCard(vm, b, cur)
             if (b != null) TextAction("Delete bill") { confirmDel = true }
         }
         Box(Modifier.padding(horizontal = 20.dp, vertical = 12.dp).navigationBarsPadding().imePadding()) {
-            PrimaryButton(if (b == null) "Add bill" else "Save changes", { vm.saveBill((b ?: BillE(name = "", amountMinor = 0, dueDay = 1)).copy(name = name.trim(), amountMinor = av!!, dueDay = day, categoryId = cat)); onDone() },
+            PrimaryButton(if (b == null) "Add bill" else "Save changes", { vm.saveBill((b ?: BillE(name = "", amountMinor = 0, dueDay = 1)).copy(name = name.trim(), amountMinor = av!!, dueDay = day, categoryId = cat, onceMonth = if (once) onceKey else 0)); onDone() },
                 enabled = name.isNotBlank() && av != null && av > 0)
         }
     }

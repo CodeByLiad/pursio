@@ -84,29 +84,28 @@ fun FormCard(title: String? = null, content: @Composable ColumnScope.() -> Unit)
     }
 }
 
-/** Category picker as a grid of icon tiles, four to a row, with an optional "New" tile. */
+/** Category picker as small pills that wrap, each a little icon and a name, with an optional "New" pill. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CategoryGrid(cats: List<CategoryE>, selected: String?, onSelect: (String?) -> Unit, onNew: (() -> Unit)?) {
     val t = PT.c
-    val tiles: List<CategoryE?> = cats + if (onNew != null) listOf(null) else emptyList()
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        tiles.chunked(4).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { c ->
-                    val on = c != null && c.id == selected
-                    Column(Modifier.weight(1f).clip(SmallShape).background(if (on) t.pri.copy(alpha = .14f) else t.bg)
-                        .border(if (on) 2.dp else 1.dp, if (on) t.pri else t.line, SmallShape)
-                        .clickable(role = Role.Button) { if (c == null) onNew?.invoke() else onSelect(if (on) null else c.id) }
-                        .semantics { contentDescription = (c?.name ?: "New category") + if (on) ", selected" else "" }
-                        .padding(vertical = 10.dp, horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        if (c == null) Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(t.surf), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Add, null, tint = t.priText) }
-                        else CatBubble(c, 40)
-                        Spacer(Modifier.height(6.dp))
-                        Text(c?.name ?: "New", color = if (on) t.priText else t.tx, fontSize = 12.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                    }
-                }
-                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+    val pill = RoundedCornerShape(50)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        cats.forEach { c ->
+            val on = c.id == selected
+            Row(Modifier.heightIn(min = 36.dp).clip(pill).background(if (on) t.pri.copy(alpha = .14f) else t.bg)
+                .border(if (on) 2.dp else 1.dp, if (on) t.pri else t.line, pill)
+                .clickable(role = Role.Button) { onSelect(if (on) null else c.id) }
+                .semantics { contentDescription = c.name + if (on) ", selected" else "" }
+                .padding(start = 8.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                CatBubble(c, 22); Spacer(Modifier.width(6.dp))
+                Text(c.name, color = if (on) t.priText else t.tx, fontSize = 13.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
             }
+        }
+        if (onNew != null) Row(Modifier.heightIn(min = 36.dp).clip(pill).border(1.dp, t.line, pill).clickable(role = Role.Button, onClick = onNew)
+            .semantics { contentDescription = "New category" }.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Add, null, tint = t.priText, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(4.dp))
+            Text("New", color = t.priText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
         }
     }
 }

@@ -36,28 +36,46 @@ private fun shortDate(d: java.time.LocalDate) = d.format(DateTimeFormatter.ofPat
 
 // ---------------------------------------------------------------- Bills hub: bills, repeating items, debts
 @Composable
-fun BillsScreen(vm: MainVm, onBill: (String?) -> Unit, onRepeat: (String?, String) -> Unit, onDebt: (String) -> Unit) {
+fun BillsScreen(vm: MainVm, onBill: (String?) -> Unit, onPlan: (String?) -> Unit, onRepeat: (String?, String) -> Unit, onDebt: (String) -> Unit) {
     val t = PT.c
     val seg by vm.billsSeg.collectAsState()
     Column(Modifier.fillMaxSize().background(t.bg)) {
         SegPills(listOf("0" to "This month", "1" to "Repeating", "2" to "Debts"), seg.toString(), Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) { vm.billsSeg.value = it.toInt() }
-        when (seg) { 0 -> BillsPane(vm, onBill); 1 -> RepeatPane(vm, onRepeat); else -> DebtsPane(vm, onDebt) }
+        when (seg) { 0 -> BillsPane(vm, onBill, onPlan); 1 -> RepeatPane(vm, onRepeat); else -> DebtsPane(vm, onDebt) }
     }
 }
 
+/** One line of the month: a bill, a one-off bill, or this month's EMI instalment, treated alike. */
+private class DueRow(
+    val key: String, val name: String, val amount: Long, val date: java.time.LocalDate, val tag: String,
+    val bill: BillE?, val plan: InstalmentE?, val skipped: Boolean,
+)
+
 @Composable
-private fun BillsPane(vm: MainVm, onEdit: (String?) -> Unit) {
+private fun BillsPane(vm: MainVm, onEdit: (String?) -> Unit, onPlan: (String?) -> Unit) {
     val t = PT.c
     val cur = vm.settings.value.currency
     val bills by vm.bills.collectAsState()
+    val plans by vm.instalments.collectAsState()
     val events by vm.billEvents.collectAsState()
-    val key = Dates.ymKey(Dates.today())
-    val today = Dates.today().dayOfMonth
-    val due = bills.filter { it.lastPaidMonth != key }.sortedBy { it.dueDay }
-    val done = bills.filter { it.lastPaidMonth == key }.sortedBy { it.dueDay }
+    val today = Dates.today()
+    val key = Dates.ymKey(today)
+    val ym = java.time.YearMonth.from(today)
     fun skipped(b: BillE) = events.any { it.billId == b.id && it.monthKey == key && it.status == "skipped" }
-    val paidSum = done.filter { !skipped(it) }.sumOf { it.amountMinor }
-    val leftSum = due.sumOf { it.amountMinor }
+    val dueRows = mutableListOf<DueRow>(); val doneRows = mutableListOf<DueRow>()
+    bills.forEach { b ->
+        val month = if (b.onceMonth != 0) java.time.YearMonth.of(b.onceMonth / 100, b.onceMonth % 100) else ym
+        val r = DueRow("b" + b.id, b.name, b.amountMinor, month.atDay(b.dueDay.coerceIn(1, 28)), if (b.onceMonth != 0) " \u00B7 One time" else "", b, null, skipped(b))
+        if (b.dueIn(key)) dueRows += r else if (b.doneIn(key)) doneRows += r
+    }
+    plans.filter { it.kind == "emi" && it.paid < it.months || it.kind == "emi" && it.lastPaidMonth == key }.forEach { p ->
+        val r = DueRow("p" + p.id, p.name, p.amountMinor, ym.atDay(p.dayOfMonth.coerceIn(1, 28)), " \u00B7 EMI ${(if (p.lastPaidMonth == key) p.paid else p.paid + 1).coerceAtMost(p.months)} of ${p.months}", null, p, false)
+        if (p.lastPaidMonth == key) doneRows += r else dueRows += r
+    }
+    dueRows.sortBy { it.date }; doneRows.sortBy { it.date }
+    val total = dueRows.size + doneRows.size
+    val paidSum = doneRows.filter { !it.skipped }.sumOf { it.amount }
+    val leftSum = dueRows.sumOf { it.amount }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp, 12.dp, 20.dp, 130.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // Left to pay and paid so far, side by side with one bar under them (Copilot, Plum).
         item {
@@ -72,60 +90,59 @@ private fun BillsPane(vm: MainVm, onEdit: (String?) -> Unit) {
                         Text(Money.format(paidSum, cur), color = t.ok, style = MaterialTheme.typography.titleLarge, maxLines = 1)
                     }
                 }
-                if (bills.isNotEmpty()) Meter(paidSum, (paidSum + leftSum).coerceAtLeast(1L), good = true)
-                Text(if (bills.isEmpty()) "Nothing tracked yet" else if (due.isEmpty()) "Everything is paid. Nice." else "${due.size} of ${bills.size} bills to go", color = t.mut, style = MaterialTheme.typography.bodyMedium)
+                if (total > 0) Meter(paidSum, (paidSum + leftSum).coerceAtLeast(1L), good = true)
+                Text(if (total == 0) "Nothing tracked yet" else if (dueRows.isEmpty()) "Everything is paid. Nice." else "${dueRows.size} of $total to pay", color = t.mut, style = MaterialTheme.typography.bodyMedium)
             }
         }
-        if (bills.isEmpty()) item { EmptyState("No bills yet", "Add rent, internet or a phone plan and Pursio keeps track of what is due.", "Add a bill") { onEdit(null) } }
-        if (due.isNotEmpty()) item { SectionLabel("Still to pay") }
-        items(due, key = { it.id }) { b ->
-            val diff = b.dueDay - today
+        if (total == 0) item { EmptyState("No bills yet", "Add rent, internet, a phone plan or an EMI and Pursio keeps track of what is due.", "Add a bill") { onEdit(null) } }
+        if (dueRows.isNotEmpty()) item { SectionLabel("Still to pay") }
+        items(dueRows, key = { it.key }) { r ->
+            val diff = java.time.temporal.ChronoUnit.DAYS.between(today, r.date).toInt()
             val late = diff < 0
             var menu by remember { mutableStateOf(false) }
-            PCard(onClick = { onEdit(b.id) }) {
+            PCard(onClick = { if (r.bill != null) onEdit(r.bill.id) else onPlan(r.plan!!.id) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    DayBadge(b.dueDay, late)
+                    DayBadge(r.date.dayOfMonth, late)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(b.name, color = t.tx, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                        Text(r.name, color = t.tx, style = MaterialTheme.typography.titleMedium, maxLines = 1)
                         Text(
-                            when { late -> "Overdue by ${-diff} ${if (-diff == 1) "day" else "days"}"; diff == 0 -> "Due today"; else -> "Due in $diff ${if (diff == 1) "day" else "days"}" },
-                            color = if (late || diff == 0) t.warn else t.mut, style = MaterialTheme.typography.bodySmall,
+                            when { late -> "Overdue by ${-diff} ${if (-diff == 1) "day" else "days"}"; diff == 0 -> "Due today"; else -> "Due in $diff ${if (diff == 1) "day" else "days"}" } + r.tag,
+                            color = if (late || diff == 0) t.warn else t.mut, style = MaterialTheme.typography.bodySmall, maxLines = 1,
                         )
                     }
-                    Text(Money.format(b.amountMinor, cur), color = t.tx, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                    Text(Money.format(r.amount, cur), color = t.tx, style = MaterialTheme.typography.titleMedium, maxLines = 1)
                     // One tap to pay, which is what this screen is for. Skip hides in the menu.
-                    IconButton({ vm.payBill(b) }, Modifier.size(48.dp)) { Icon(Icons.Rounded.CheckCircle, "Mark ${b.name} paid", tint = t.priText) }
+                    IconButton({ if (r.bill != null) vm.payBill(r.bill) else vm.payInstalment(r.plan!!) }, Modifier.size(48.dp)) { Icon(Icons.Rounded.CheckCircle, "Mark ${r.name} paid", tint = t.priText) }
                     Box {
-                        IconButton({ menu = true }, Modifier.size(40.dp)) { Icon(Icons.Rounded.MoreVert, "More for ${b.name}", tint = t.mut) }
+                        IconButton({ menu = true }, Modifier.size(40.dp)) { Icon(Icons.Rounded.MoreVert, "More for ${r.name}", tint = t.mut) }
                         DropdownMenu(menu, { menu = false }) {
-                            DropdownMenuItem({ Text("Skip this month") }, { menu = false; vm.skipBill(b) })
-                            DropdownMenuItem({ Text("Edit bill") }, { menu = false; onEdit(b.id) })
+                            if (r.bill != null) DropdownMenuItem({ Text("Skip this month") }, { menu = false; vm.skipBill(r.bill) })
+                            DropdownMenuItem({ Text(if (r.bill != null) "Edit bill" else "Edit EMI") }, { menu = false; if (r.bill != null) onEdit(r.bill.id) else onPlan(r.plan!!.id) })
                         }
                     }
                 }
             }
         }
-        if (done.isNotEmpty()) item { SectionLabel("Done this month") }
-        items(done, key = { "p" + it.id }) { b ->
-            val sk = skipped(b)
-            PCard(onClick = { onEdit(b.id) }) {
+        if (doneRows.isNotEmpty()) item { SectionLabel("Done this month") }
+        items(doneRows, key = { "d" + it.key }) { r ->
+            PCard(onClick = { if (r.bill != null) onEdit(r.bill.id) else onPlan(r.plan!!.id) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    DayBadge(b.dueDay, false, muted = true)
+                    DayBadge(r.date.dayOfMonth, false, muted = true)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(b.name, color = t.mut, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                        Text(r.name, color = t.mut, style = MaterialTheme.typography.titleMedium, maxLines = 1)
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(if (sk) Icons.Rounded.SkipNext else Icons.Rounded.Check, null, tint = if (sk) t.mut else t.ok, modifier = Modifier.size(16.dp))
+                            Icon(if (r.skipped) Icons.Rounded.SkipNext else Icons.Rounded.Check, null, tint = if (r.skipped) t.mut else t.ok, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text(if (sk) "Skipped" else "Paid", color = if (sk) t.mut else t.ok, style = MaterialTheme.typography.bodySmall)
+                            Text((if (r.skipped) "Skipped" else "Paid") + r.tag, color = if (r.skipped) t.mut else t.ok, style = MaterialTheme.typography.bodySmall)
                         }
                     }
-                    Text(Money.format(b.amountMinor, cur), color = t.mut, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                    Text(Money.format(r.amount, cur), color = t.mut, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
                 }
             }
         }
-        if (bills.isNotEmpty()) item { TextAction("Add a bill") { onEdit(null) } }
+        item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { TextAction("Add a bill") { onEdit(null) }; TextAction("Add an EMI or loan") { onPlan(null) } } }
     }
 }
 

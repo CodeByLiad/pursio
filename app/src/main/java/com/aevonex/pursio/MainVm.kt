@@ -211,7 +211,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     /** Counts one more instalment as paid. An EMI also becomes an expense today, so the budget sees it; DPS and FDR are savings and are not spending. */
     fun payInstalment(i: com.aevonex.pursio.data.InstalmentE) = viewModelScope.launch {
         if (i.paid >= i.months) return@launch
-        repo.saveInstalment(i.copy(paid = i.paid + 1))
+        repo.saveInstalment(i.copy(paid = i.paid + 1, lastPaidMonth = Dates.ymKey(Dates.today())))
         if (i.kind == "emi") accounts.value.firstOrNull { !it.archived }?.let { repo.addTxn(TxnE(accountId = it.id, kind = "expense", amountMinor = i.amountMinor, categoryId = null, merchant = i.name, note = "Instalment ${i.paid + 1} of ${i.months}", occurredAt = System.currentTimeMillis(), source = "manual")) }
     }
     fun deleteGoal(id: String) = viewModelScope.launch { repo.deleteGoal(id) }

@@ -68,10 +68,6 @@ fun BentoNav(current: Tab, onSelect: (Tab) -> Unit, onAdd: () -> Unit, addLabel:
                 // appeared on tap and sat there inside a bar whose every other edge is round.
                 // Clipping it to a pill makes the press look like part of the bar, and the pill
                 // doubles as the selected indicator.
-                val pill by animateColorAsState(
-                    if (on) t.priText.copy(alpha = .12f) else androidx.compose.ui.graphics.Color.Transparent,
-                    tween(220), label = "navPill",
-                )
                 // A small, quick overshoot when a tab takes over. Fast enough not to be in the
                 // way, big enough to feel like something happened.
                 val bump by animateFloatAsState(
@@ -81,7 +77,7 @@ fun BentoNav(current: Tab, onSelect: (Tab) -> Unit, onAdd: () -> Unit, addLabel:
                 )
                 Column(
                     Modifier.weight(1f).height(52.dp).padding(horizontal = 2.dp)
-                        .clip(RoundedCornerShape(20.dp)).background(pill)
+                        .clip(RoundedCornerShape(20.dp))
                         .clickable(role = Role.Tab) { onSelect(tab) }
                         .semantics { contentDescription = tab.label + if (on) ", selected" else "" },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,

@@ -65,7 +65,7 @@ fun AccountsScreen(vm: MainVm, onBack: () -> Unit) {
 }
 
 @Composable
-private fun AccountDialog(defCur: String, existing: AccountE?, canArchive: Boolean, onDismiss: () -> Unit, onArchive: (AccountE) -> Unit, onSave: (AccountE) -> Unit) {
+fun AccountDialog(defCur: String, existing: AccountE?, canArchive: Boolean, onDismiss: () -> Unit, onArchive: (AccountE) -> Unit, onSave: (AccountE) -> Unit) {
     var name by rememberSaveable { mutableStateOf(existing?.name ?: "") }; var cur by rememberSaveable { mutableStateOf(existing?.currency ?: defCur) }
     var open by rememberSaveable { mutableStateOf(existing?.let { Money.plain(it.openingMinor, it.currency) } ?: "") }
     var type by rememberSaveable { mutableStateOf(existing?.type ?: "bank") }

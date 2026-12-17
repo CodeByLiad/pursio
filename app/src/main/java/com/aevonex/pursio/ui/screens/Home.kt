@@ -131,12 +131,12 @@ private fun Headline(h: HomeState, vm: MainVm) {
             modifier = Modifier.fillMaxWidth().semantics { contentDescription = "You can spend ${Money.format(h.canSpendMinor, cur)} today" })
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(if (p.overPace) Icons.Rounded.Warning else Icons.Rounded.Check, null, tint = if (p.overPace) t.warn else t.ok, modifier = Modifier.size(18.dp))
+            Icon(if (p.overPace) Icons.Rounded.Warning else Icons.Rounded.Check, null, tint = if (p.overPace) t.warn else t.ok, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
             Text(if (p.overPace) "${Money.format(p.paceDeltaMinor, cur)} over the ideal pace" else "${Money.format(under, cur)} under the ideal pace",
-                color = if (p.overPace) t.warn else t.ok, style = MaterialTheme.typography.titleMedium)
+                color = if (p.overPace) t.warn else t.ok, style = MaterialTheme.typography.bodyMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
         }
-        Text((if (p.leftMinor >= 0) "${Money.format(p.leftMinor, cur)} left" else "${Money.format(-p.leftMinor, cur)} over budget") + " \u00B7 ${p.daysToGo} days to go", color = t.mut, style = MaterialTheme.typography.bodyMedium)
+        Text((if (p.leftMinor >= 0) "${Money.format(p.leftMinor, cur)} left" else "${Money.format(-p.leftMinor, cur)} over budget") + " \u00B7 ${p.daysToGo} days to go", color = t.mut, style = MaterialTheme.typography.bodySmall)
     }
 }
 // HomeState lives in MainVm.kt
