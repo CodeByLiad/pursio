@@ -50,6 +50,10 @@ To get updates automatically, add `https://github.com/CodeByLiad/pursio` to [Obt
 
 If SMS or notification capture will not turn on for an app installed from a file, Android may be blocking it: open **App info → ⋮ → Allow restricted settings**, then try again.
 
+## How it is made
+
+Pursio was built with AI assistance (Claude Code), directed and reviewed by the maintainer. The optional AI chat is separate: it only runs if you add your own provider key or download an on-device model.
+
 ## Privacy
 
 No account, no server of ours, no ads, no analytics, no Google Play Services. The database is encrypted on the device. SMS and notification reading are off until you turn them on. With AI off the app makes no network requests. Read the full policy in the app (**Settings → Privacy and lock → Privacy policy**) or in [docs/PRIVACY.md](docs/PRIVACY.md).
