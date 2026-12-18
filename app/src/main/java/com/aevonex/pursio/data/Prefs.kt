@@ -12,6 +12,8 @@ import javax.crypto.spec.PBEKeySpec
 class Prefs(ctx: Context) {
     private val p: SharedPreferences = ctx.getSharedPreferences("pursio_prefs", Context.MODE_PRIVATE)
 
+    /** The account used for the last transaction, so the next one starts there. */
+    var lastAccountId: String? get() = p.getString("lastAcct", null); set(v) = p.edit().putString("lastAcct", v).apply()
     var onboarded: Boolean get() = p.getBoolean("onboarded", false); set(v) = p.edit().putBoolean("onboarded", v).apply()
     var currency: String get() = p.getString("currency", "USD") ?: "USD"; set(v) = p.edit().putString("currency", v).apply()
     var themeFamily: String get() = p.getString("themeFamily", "porcelain") ?: "porcelain"; set(v) = p.edit().putString("themeFamily", v).apply()

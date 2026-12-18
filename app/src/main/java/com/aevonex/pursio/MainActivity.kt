@@ -120,7 +120,7 @@ private fun AppRoot(vm: MainVm) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route ?: "home"
-    val tabs = mapOf("home" to Tab.Home, "plan" to Tab.Plan, "more" to Tab.More)
+    val tabs = mapOf("home" to Tab.Home, "plan" to Tab.Plan, "accounts" to Tab.Accounts, "more" to Tab.More)
     val tab = tabs[route]
     val st by vm.settings.collectAsState()
     fun go(r: String) = nav.navigate(r) { launchSingleTop = true }
@@ -129,7 +129,7 @@ private fun AppRoot(vm: MainVm) {
     val rev by vm.reviews.collectAsState()
     val seg by vm.billsSeg.collectAsState()
     val planSeg by vm.planSeg.collectAsState()
-    val title = when (tab) { Tab.Home -> "Pursio"; Tab.Plan -> "Plan"; Tab.Bills -> "Bills"; Tab.More -> "More"; null -> "" }
+    val title = when (tab) { Tab.Home -> "Pursio"; Tab.Plan -> "Plan"; Tab.Accounts -> "Accounts"; Tab.Bills -> "Bills"; Tab.More -> "More"; null -> "" }
     // What the + button offers on each tab. One option goes straight there; several open a small menu.
     val ic = androidx.compose.material.icons.Icons.Rounded // icons come from the rounded set imported below
     val addOptions = when {
@@ -146,10 +146,10 @@ private fun AppRoot(vm: MainVm) {
     }
     val addLabel = if (addOptions.size == 1) addOptions[0].label else "Add"
     var addMenu by remember { mutableStateOf(false) }
-    val isTab = { r: String? -> r == "home" || r == "plan" || r == "bills" || r == "more" }
+    val isTab = { r: String? -> r == "home" || r == "plan" || r == "accounts" || r == "bills" || r == "more" }
     // The tab bar lives inside each tab screen so it moves with it; the fixed bar never leaves the screen while scrolling.
     @Composable fun TabFrame(which: Tab, fixedBar: Boolean = true, content: @Composable () -> Unit) {
-        val ttl = when (which) { Tab.Home -> "Pursio"; Tab.Plan -> "Plan"; Tab.Bills -> "Bills"; Tab.More -> "More" }
+        val ttl = when (which) { Tab.Home -> "Pursio"; Tab.Plan -> "Plan"; Tab.Accounts -> "Accounts"; Tab.Bills -> "Bills"; Tab.More -> "More" }
         Column(Modifier.fillMaxSize()) {
             val me by vm.settings.collectAsState()
             if (fixedBar) AppTopBar(ttl, which == Tab.Home, rev.size, { go("review") }, { go("settings") }, me.profileName, me.avatarVersion, { go("settings/profile") })
@@ -188,7 +188,8 @@ private fun AppRoot(vm: MainVm) {
             composable("networth") { NetWorthScreen(vm) { back() } }
             composable("categories") { CategoriesScreen(vm, { back() }) { go("cat/$it") } }
             composable("cat/{id}") { CategoryEditScreen(vm, it.arguments?.getString("id") ?: "new") { back() } }
-            composable("accounts") { AccountsScreen(vm) { back() } }
+            composable("accounts", enterTransition = { tabEnter() }, exitTransition = { tabExit() }, popEnterTransition = { tabEnter() }, popExitTransition = { tabExit() }) { TabFrame(Tab.Accounts) { AccountsScreen(vm) { go("account/$it") } } }
+            composable("account/{id}") { AccountDetailScreen(vm, it.arguments?.getString("id") ?: "", { back() }) { go("tx/$it") } }
             composable("review") { ReviewScreen(vm) { back() } }
             composable("split") { SplitGroupsScreen(vm, { back() }) { go("group/$it") } }
             composable("group/{id}") { GroupScreen(vm, it.arguments?.getString("id") ?: "", { back() }) { g -> go("splitadd/$g") } }

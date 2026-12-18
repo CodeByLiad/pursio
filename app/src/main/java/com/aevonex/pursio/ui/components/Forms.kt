@@ -5,6 +5,7 @@ package com.aevonex.pursio.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -134,5 +135,21 @@ fun DayGrid(selected: Int?, onSelect: (Int) -> Unit) {
 fun IconBadge(icon: ImageVector, tint: Color, size: Int = 40) {
     Box(Modifier.size(size.dp).clip(RoundedCornerShape(12.dp)).background(tint.copy(alpha = .16f)), contentAlignment = Alignment.Center) {
         Icon(icon, null, tint = tint, modifier = Modifier.size((size * .52f).dp))
+    }
+}
+
+/** Pick an account: one chip per account, each showing what is in it, so you see what is left before you pay. */
+@Composable
+fun AccountChips(accts: List<com.aevonex.pursio.data.AccountE>, bal: Map<String, Long>, selected: String?, onSelect: (String) -> Unit) {
+    val t = PT.c
+    Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        accts.forEach { a ->
+            val on = a.id == selected
+            Column(Modifier.widthIn(min = 132.dp).clip(RoundedCornerShape(16.dp)).background(if (on) t.pri else t.surf2)
+                .clickable(role = Role.RadioButton) { onSelect(a.id) }.semantics { contentDescription = a.name + if (on) ", selected" else "" }.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                Text(a.name, color = if (on) t.onPri else t.tx, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                Text(com.aevonex.pursio.core.Money.format(bal[a.id] ?: 0L, a.currency), color = if (on) t.onPri.copy(alpha = .85f) else t.mut, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+            }
+        }
     }
 }

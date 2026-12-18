@@ -41,7 +41,7 @@ import java.time.temporal.ChronoUnit
 @Composable
 fun AddTxnScreen(vm: MainVm, editId: String?, onNewCategory: () -> Unit, onDone: () -> Unit) {
     val t = PT.c
-    val cats by vm.categories.collectAsState(); val accts by vm.accounts.collectAsState()
+    val cats by vm.categories.collectAsState(); val accts by vm.accounts.collectAsState(); val bal by vm.balances.collectAsState()
     val cur = vm.settings.value.currency
     val existing = remember(editId) { editId?.let { id -> vm.allTxns.value.firstOrNull { it.id == id } } }
     val isTransfer = existing?.kind == "transfer_out"
@@ -57,7 +57,8 @@ fun AddTxnScreen(vm: MainVm, editId: String?, onNewCategory: () -> Unit, onDone:
     var confirmDel by rememberSaveable { mutableStateOf(false) }
     var repeat by rememberSaveable { mutableStateOf(false) }
     val parsed = Money.parse(amount, cur)
-    val from = acct ?: accts.firstOrNull()?.id
+    // A new transaction starts on the account you used last.
+    val from = acct ?: (if (existing == null) vm.prefs.lastAccountId?.takeIf { id -> accts.any { it.id == id } } else null) ?: accts.firstOrNull()?.id
     // A transfer moves the same amount, so it only works between accounts in the same currency.
     val fromCur = accts.firstOrNull { it.id == from }?.currency
     val toOptions = accts.filter { it.id != from && it.currency == fromCur }
@@ -78,7 +79,7 @@ fun AddTxnScreen(vm: MainVm, editId: String?, onNewCategory: () -> Unit, onDone:
                 if (kind == "transfer" && !isTransfer) {
                     Dropdown("From account", accts.filter { a -> a.id != to && accts.any { b -> b.id != a.id && b.currency == a.currency } }.map { it.id to it.name }, from, { acct = it; toAcct = null })
                     Dropdown("To account", toOptions.map { it.id to it.name }, to, { toAcct = it })
-                } else if (accts.size > 1 && !isTransfer) Dropdown("Account", accts.map { it.id to it.name }, from, { acct = it })
+                } else if (accts.size > 1 && !isTransfer) { Text(if (kind == "income") "Paid into" else "Paid from", color = t.mut, style = MaterialTheme.typography.labelLarge); AccountChips(accts, bal, from, { acct = it }) }
                 else Text("Account: ${accts.firstOrNull { it.id == from }?.name ?: ""}", color = t.mut, style = MaterialTheme.typography.bodyMedium)
             }
             if (kind != "transfer") FormCard("Category") { CategoryGrid(shown, cat, { cat = it }, onNewCategory) }
@@ -99,6 +100,7 @@ fun AddTxnScreen(vm: MainVm, editId: String?, onNewCategory: () -> Unit, onDone:
                     existing != null && isTransfer -> vm.editTransfer(existing, parsed!!, note.trim(), at)
                     existing != null -> vm.saveTxn(existing.copy(kind = kind, accountId = from ?: existing.accountId, amountMinor = parsed!!, merchant = merchant.trim(), categoryId = cat, note = note.trim(), occurredAt = at))
                     else -> {
+                        vm.prefs.lastAccountId = from
                         vm.addExpense(from ?: accts.first().id, parsed!!, merchant.trim(), cat, note.trim(), kind, at)
                         if (repeat) vm.addRecurring(RecurringE(accountId = from ?: accts.first().id, kind = kind, amountMinor = parsed, categoryId = cat,
                             merchant = merchant.trim(), dayOfMonth = Dates.toDate(at).dayOfMonth, lastRunKey = Dates.ymKey(Dates.toDate(at))))
@@ -182,7 +184,7 @@ fun GoalEditScreen(vm: MainVm, id: String?, onDone: () -> Unit) {
 fun BillEditScreen(vm: MainVm, id: String?, onNewCategory: () -> Unit, onDone: () -> Unit) {
     val t = PT.c
     val cur = vm.settings.value.currency
-    val bills by vm.bills.collectAsState(); val cats by vm.categories.collectAsState(); val accts by vm.accounts.collectAsState()
+    val bills by vm.bills.collectAsState(); val cats by vm.categories.collectAsState(); val accts by vm.accounts.collectAsState(); val bal by vm.balances.collectAsState()
     val b = bills.firstOrNull { it.id == id }
     var name by rememberSaveable { mutableStateOf(b?.name ?: "") }
     var amt by rememberSaveable { mutableStateOf(b?.let { Money.plain(it.amountMinor, cur) } ?: "") }
@@ -216,7 +218,7 @@ fun BillEditScreen(vm: MainVm, id: String?, onNewCategory: () -> Unit, onDone: (
             }
             FormCard("Category") { CategoryGrid(cats.filter { it.kind == "expense" }, cat, { cat = it ?: "c-bills" }, onNewCategory) }
             val open = accts.filter { !it.archived }
-            if (open.size > 1) FormCard("Pay from") { Dropdown("Account the money comes out of", open.map { it.id to it.name }, payAcct ?: open.first().id, { payAcct = it }) }
+            if (open.size > 1) FormCard("Pay from") { AccountChips(open, bal, payAcct ?: open.first().id, { payAcct = it }); Text("When you tick this bill as paid, ${if (av != null) Money.format(av, cur) else "the amount"} leaves ${open.firstOrNull { it.id == (payAcct ?: open.first().id) }?.name ?: "this account"}.", color = PT.c.mut, style = MaterialTheme.typography.bodySmall) }
             if (b != null && !once) BillHistoryCard(vm, b, cur)
             if (b != null) TextAction("Delete bill") { confirmDel = true }
         }
@@ -269,7 +271,7 @@ private fun BillHistoryCard(vm: MainVm, b: BillE, cur: String) {
 fun RepeatEditScreen(vm: MainVm, id: String?, startKind: String? = null, onNewCategory: () -> Unit, onDone: () -> Unit) {
     val t = PT.c
     val cur = vm.settings.value.currency
-    val list by vm.recurring.collectAsState(); val cats by vm.categories.collectAsState(); val accts by vm.accounts.collectAsState()
+    val list by vm.recurring.collectAsState(); val cats by vm.categories.collectAsState(); val accts by vm.accounts.collectAsState(); val bal by vm.balances.collectAsState()
     val r = list.firstOrNull { it.id == id }
     var kind by rememberSaveable { mutableStateOf(r?.kind ?: startKind ?: "expense") }
     var name by rememberSaveable { mutableStateOf(r?.merchant ?: "") }
@@ -296,7 +298,7 @@ fun RepeatEditScreen(vm: MainVm, id: String?, startKind: String? = null, onNewCa
             FormCard("Added on day") {
                 DayGrid(day) { day = it }
                 Text("Pursio adds it to your transactions on the ${Dates.ordinal(day)} of every month, using the account below.", color = t.mut, style = MaterialTheme.typography.bodySmall)
-                if (accts.size > 1) Dropdown("Account", accts.map { it.id to it.name }, from, { acct = it })
+                if (accts.size > 1) { Text(if (kind == "income") "Paid into" else "Paid from", color = t.mut, style = MaterialTheme.typography.labelLarge); AccountChips(accts, bal, from, { acct = it }) }
             }
             FormCard("Category") { CategoryGrid(cats.filter { it.kind == if (kind == "income") "income" else "expense" }, cat, { cat = it }, onNewCategory) }
             if (r != null) TextAction("Stop repeating") { confirmDel = true }

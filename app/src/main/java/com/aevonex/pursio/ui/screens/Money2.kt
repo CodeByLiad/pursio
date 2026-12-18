@@ -40,28 +40,75 @@ import java.time.YearMonth
 
 // ---------------------------------------------------------------- Accounts
 @Composable
-fun AccountsScreen(vm: MainVm, onBack: () -> Unit) {
+fun AccountsScreen(vm: MainVm, onOpen: (String) -> Unit) {
     val t = PT.c
     val accts by vm.accounts.collectAsState(); val bal by vm.balances.collectAsState()
     var add by rememberSaveable { mutableStateOf(false) }
-    var editId by rememberSaveable { mutableStateOf<String?>(null) }
-    ScreenScaffold("Accounts", onBack) {
-        Column(Modifier.padding(horizontal = 20.dp).verticalScroll(rememberScrollState()).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            accts.groupBy { it.currency }.forEach { (cur, list) ->
-                PCard { Text("Total in $cur", color = t.mut, style = MaterialTheme.typography.labelLarge); Text(Money.format(list.sumOf { bal[it.id] ?: 0L }, cur), color = t.tx, style = MaterialTheme.typography.headlineMedium) }
-            }
-            PrimaryButton("Add an account", { add = true })
-            accts.forEach { a ->
-                PCard(onClick = { editId = a.id }) { Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(when (a.type) { "cash" -> Icons.Rounded.Payments; "card" -> Icons.Rounded.CreditCard; "wallet" -> Icons.Rounded.AccountBalanceWallet; else -> Icons.Rounded.AccountBalance }, t.priText); Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) { Text(a.name, color = t.tx, style = MaterialTheme.typography.titleMedium); Text(a.type.replaceFirstChar { it.uppercase() } + " \u00B7 " + a.currency, color = t.mut, style = MaterialTheme.typography.bodySmall) }
-                    Text(Money.format(bal[a.id] ?: 0, a.currency), color = t.tx, style = MaterialTheme.typography.titleMedium)
-                } }
+    val money = rememberTotalMoney(vm, accts, bal)
+    LazyColumn(Modifier.fillMaxSize().background(t.bg), contentPadding = PaddingValues(20.dp, 12.dp, 20.dp, 130.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            Column(Modifier.fillMaxWidth().clip(com.aevonex.pursio.ui.theme.CardShape).background(t.pri).padding(20.dp)) {
+                Text("Total money", color = t.onPri.copy(alpha = .85f), style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(8.dp))
+                FitText(Money.format(money.total, money.home), t.onPri, 44f, androidx.compose.ui.text.font.FontWeight.ExtraBold, Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                Text(money.sub, color = t.onPri.copy(alpha = .85f), style = MaterialTheme.typography.bodyMedium)
             }
         }
+        item { Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { SectionLabel("Your accounts") }; TextAction("Add an account") { add = true } } }
+        if (accts.isEmpty()) item { EmptyState("No accounts yet", "Add cash, a bank account, a card or a wallet.") }
+        items(accts, key = { it.id }) { a ->
+            PCard(onClick = { onOpen(a.id) }) { Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBadge(when (a.type) { "cash" -> Icons.Rounded.Payments; "card" -> Icons.Rounded.CreditCard; "wallet" -> Icons.Rounded.AccountBalanceWallet; else -> Icons.Rounded.AccountBalance }, t.priText)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) { Text(a.name, color = t.tx, style = MaterialTheme.typography.titleMedium, maxLines = 1); Text(a.type.replaceFirstChar { it.uppercase() } + " \u00B7 " + a.currency, color = t.mut, style = MaterialTheme.typography.bodySmall) }
+                Text(Money.format(bal[a.id] ?: 0, a.currency), color = if ((bal[a.id] ?: 0L) < 0) t.neg else t.tx, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                Icon(Icons.Rounded.ChevronRight, null, tint = t.mut)
+            } }
+        }
+        if (accts.isNotEmpty()) item { Text("Tap an account to see its transactions.", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 4.dp)) }
     }
-    val editing = accts.firstOrNull { it.id == editId }
-    if (add || editing != null) AccountDialog(vm.settings.value.currency, editing, canArchive = accts.size > 1, { add = false; editId = null }, { vm.archiveAccount(it.id); editId = null }) { vm.saveAccount(it); add = false; editId = null }
+    if (add) AccountDialog(vm.settings.value.currency, null, canArchive = false, { add = false }, {}) { vm.saveAccount(it); add = false }
+}
+
+/** One account: what is in it, what came in and went out this month, and every transaction that used it. */
+@Composable
+fun AccountDetailScreen(vm: MainVm, id: String, onBack: () -> Unit, onTxn: (String) -> Unit) {
+    val t = PT.c
+    val accts by vm.accounts.collectAsState(); val bal by vm.balances.collectAsState()
+    val all by vm.allTxns.collectAsState(); val cats by vm.categories.collectAsState()
+    var edit by rememberSaveable { mutableStateOf(false) }
+    val a = accts.firstOrNull { it.id == id }
+    if (a == null) { LaunchedEffect(Unit) { onBack() }; return }
+    val mine = all.filter { it.accountId == id }.sortedByDescending { it.occurredAt }
+    val ym = YearMonth.now()
+    val month = mine.filter { YearMonth.from(Dates.toDate(it.occurredAt)) == ym }
+    val moneyIn = month.filter { it.kind == "income" || it.kind == "transfer_in" }
+    val moneyOut = month.filter { it.kind == "expense" || it.kind == "transfer_out" }
+    ScreenScaffold(a.name, onBack) {
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(20.dp, 4.dp, 20.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item {
+                Row(verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1f)) {
+                        Text(a.type.replaceFirstChar { it.uppercase() } + " \u00B7 " + a.currency, color = t.mut, style = MaterialTheme.typography.bodyMedium)
+                        Spacer(Modifier.height(6.dp))
+                        FitText(Money.format(bal[a.id] ?: 0L, a.currency), if ((bal[a.id] ?: 0L) < 0) t.neg else t.tx, 40f, androidx.compose.ui.text.font.FontWeight.ExtraBold, Modifier.fillMaxWidth())
+                    }
+                    TextAction("Edit") { edit = true }
+                }
+            }
+            item {
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Tile("In this month", Money.format(moneyIn.sumOf { it.amountMinor }, a.currency), "${moneyIn.size} ${if (moneyIn.size == 1) "transaction" else "transactions"}", {}, Modifier.weight(1f).fillMaxHeight())
+                    Tile("Out this month", Money.format(moneyOut.sumOf { it.amountMinor }, a.currency), "${moneyOut.size} ${if (moneyOut.size == 1) "transaction" else "transactions"}", {}, Modifier.weight(1f).fillMaxHeight())
+                }
+            }
+            item { SectionLabel("Transactions") }
+            if (mine.isEmpty()) item { EmptyState("Nothing here yet", "Transactions you add to ${a.name} show up here.") }
+            items(mine, key = { it.id }) { TxnRow(it, vm, cats) { onTxn(it.id) } }
+        }
+    }
+    if (edit) AccountDialog(vm.settings.value.currency, a, canArchive = accts.size > 1, { edit = false }, { vm.archiveAccount(it.id); edit = false; onBack() }) { vm.saveAccount(it); edit = false }
 }
 
 @Composable

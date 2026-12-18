@@ -51,7 +51,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 enum class Tab(val label: String, val icon: ImageVector) {
-    Home("Home", Icons.Rounded.Home), Plan("Plan", Icons.Rounded.PieChart), Bills("Bills", Icons.Rounded.Receipt), More("More", Icons.Rounded.GridView)
+    Home("Home", Icons.Rounded.Home), Plan("Plan", Icons.Rounded.PieChart), Accounts("Accounts", Icons.Rounded.AccountBalanceWallet), Bills("Bills", Icons.Rounded.Receipt), More("More", Icons.Rounded.GridView)
 }
 
 /** Floating Bento navigation: a rounded bar of four tabs and one "+" action. */

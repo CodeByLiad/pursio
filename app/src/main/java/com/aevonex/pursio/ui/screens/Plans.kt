@@ -85,7 +85,7 @@ fun PlanEditScreen(vm: MainVm, id: String?, initialKind: String? = null, onDone:
     var rate by rememberSaveable { mutableStateOf(existing?.let { if (it.rateBp == 0) "" else (it.rateBp / 100.0).toString().removeSuffix(".0") } ?: "") }
     var day by rememberSaveable { mutableStateOf(existing?.dayOfMonth ?: Dates.today().dayOfMonth.coerceAtMost(28)) }
     var payAcct by rememberSaveable { mutableStateOf(existing?.accountId) }
-    val accts by vm.accounts.collectAsState()
+    val accts by vm.accounts.collectAsState(); val bal by vm.balances.collectAsState()
     var confirmDel by rememberSaveable { mutableStateOf(false) }
     val av = Money.parse(amt, cur); val mv = months.toIntOrNull(); val rv = if (rate.isBlank()) 0.0 else rate.replace(',', '.').toDoubleOrNull()
     val valid = name.isNotBlank() && av != null && av > 0 && mv != null && mv in 1..600 && rv != null && rv in 0.0..60.0
@@ -107,7 +107,7 @@ fun PlanEditScreen(vm: MainVm, id: String?, initialKind: String? = null, onDone:
             }
             if (kind != "fdr") FormCard("Paid on day") { DayGrid(day) { day = it } }
             val open = accts.filter { !it.archived }
-            if (kind == "emi" && open.size > 1) FormCard("Pay from") { Dropdown("Account the money comes out of", open.map { it.id to it.name }, payAcct ?: open.first().id, { payAcct = it }) }
+            if (kind == "emi" && open.size > 1) FormCard("Pay from") { AccountChips(open, bal, payAcct ?: open.first().id, { payAcct = it }) }
             if (valid) {
                 val m = mv!!; val a = av!!; val bp = ((rv ?: 0.0) * 100).toInt()
                 Row(Modifier.fillMaxWidth().clip(SmallShape).background(t.pri.copy(alpha = .12f)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {

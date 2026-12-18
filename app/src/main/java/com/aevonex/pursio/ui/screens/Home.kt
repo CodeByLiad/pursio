@@ -117,7 +117,7 @@ fun HomeScreen(
 
 /** A number that keeps shrinking until it really fits on one line, so no digit is ever cut off. */
 @Composable
-private fun FitText(text: String, color: androidx.compose.ui.graphics.Color, baseSp: Float, weight: FontWeight, modifier: Modifier = Modifier, minSp: Float = 12f) {
+internal fun FitText(text: String, color: androidx.compose.ui.graphics.Color, baseSp: Float, weight: FontWeight, modifier: Modifier = Modifier, minSp: Float = 12f) {
     var sp by remember(text, baseSp) { mutableStateOf(baseSp) }
     Text(text, color = color, maxLines = 1, softWrap = false, modifier = modifier, fontSize = sp.sp, fontWeight = weight, lineHeight = (sp * 1.1f).sp,
         letterSpacing = (-0.02f * sp).sp, onTextLayout = { if (it.hasVisualOverflow && sp > minSp) sp *= 0.92f })
@@ -144,7 +144,7 @@ private fun Hero(h: HomeState) {
 }
 
 @Composable
-private fun Tile(label: String, value: String, sub: String, onClick: () -> Unit, modifier: Modifier = Modifier, warn: Boolean = false) {
+internal fun Tile(label: String, value: String, sub: String, onClick: () -> Unit, modifier: Modifier = Modifier, warn: Boolean = false) {
     val t = PT.c
     Column(modifier.heightIn(min = 104.dp).clip(CardShape).background(t.surf).clickable(role = Role.Button, onClick = onClick).padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
         Text(label, color = t.mut, style = MaterialTheme.typography.labelLarge, maxLines = 1)
@@ -156,11 +156,11 @@ private fun Tile(label: String, value: String, sub: String, onClick: () -> Unit,
     }
 }
 
-private class MoneySummary(val total: Long, val home: String, val sub: String)
+internal class MoneySummary(val total: Long, val home: String, val sub: String)
 
 /** All the money you hold, across accounts, in the home currency. Foreign accounts count only once a rate is set. */
 @Composable
-private fun rememberTotalMoney(vm: MainVm, accts: List<AccountE>, bal: Map<String, Long>): MoneySummary {
+internal fun rememberTotalMoney(vm: MainVm, accts: List<AccountE>, bal: Map<String, Long>): MoneySummary {
     val home = vm.settings.value.currency
     val rates = com.aevonex.pursio.engine.Rates.parse(vm.prefs.rates)
     val live = accts.filter { !it.archived }
