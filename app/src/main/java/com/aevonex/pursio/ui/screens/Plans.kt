@@ -164,9 +164,12 @@ fun NetWorthScreen(vm: MainVm, onBack: () -> Unit) {
                 Text("You are worth", color = t.mut, style = MaterialTheme.typography.labelLarge)
                 val netText = Money.format(net, home)
                 // One line always: a long amount shrinks instead of dropping its last digit onto a second line.
-                val netSp = when { netText.length <= 10 -> 38f; netText.length <= 13 -> 32f; netText.length <= 16 -> 26f; else -> 22f }
+                // Measured, not guessed: the size drops until the text really fits the card, so
+                // a wide currency sign or a large system font size can never cut off a digit.
+                var netSp by remember(netText) { mutableStateOf(40f) }
                 Text(netText, color = if (net < 0) t.neg else t.tx, maxLines = 1, softWrap = false,
-                    style = MaterialTheme.typography.displayLarge.copy(fontSize = androidx.compose.ui.unit.TextUnit(netSp, androidx.compose.ui.unit.TextUnitType.Sp), lineHeight = androidx.compose.ui.unit.TextUnit(netSp + 8f, androidx.compose.ui.unit.TextUnitType.Sp)))
+                    onTextLayout = { if (it.hasVisualOverflow && netSp > 14f) netSp *= 0.92f },
+                    style = MaterialTheme.typography.displayLarge.copy(fontSize = androidx.compose.ui.unit.TextUnit(netSp, androidx.compose.ui.unit.TextUnitType.Sp), lineHeight = androidx.compose.ui.unit.TextUnit(netSp * 1.2f, androidx.compose.ui.unit.TextUnitType.Sp)))
                 Text("In $home. Accounts, plus what you have put into DPS and FDR plans, minus what is left on EMIs.", color = t.mut, style = MaterialTheme.typography.bodySmall)
             }
             if (missing.isNotEmpty()) Text("${missing.joinToString { it.name }} ${if (missing.size == 1) "is" else "are"} not counted yet. Add a rate for ${missing.map { it.currency }.distinct().joinToString()} below.", color = t.warn, style = MaterialTheme.typography.bodyMedium)
