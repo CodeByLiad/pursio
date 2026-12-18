@@ -13,6 +13,10 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -151,5 +155,43 @@ fun AccountChips(accts: List<com.aevonex.pursio.data.AccountE>, bal: Map<String,
                 Text(com.aevonex.pursio.core.Money.format(bal[a.id] ?: 0L, a.currency), color = if (on) t.onPri.copy(alpha = .85f) else t.mut, style = MaterialTheme.typography.bodySmall, maxLines = 1)
             }
         }
+    }
+}
+
+/**
+ * One date field for the whole app. It looks like a text field with a calendar icon; tapping it opens the calendar,
+ * and OK fills the field and closes the calendar. [value] null shows [empty]; with [onClear] a small x clears it.
+ */
+@Composable
+fun DateField(label: String, value: java.time.LocalDate?, onPick: (java.time.LocalDate) -> Unit, modifier: Modifier = Modifier, empty: String = "Choose a date", onClear: (() -> Unit)? = null) {
+    val t = PT.c
+    var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    val today = java.time.LocalDate.now()
+    val text = value?.let {
+        val rel = when (it) { today -> "Today, "; today.minusDays(1) -> "Yesterday, "; today.plusDays(1) -> "Tomorrow, "; else -> "" }
+        val yr = if (it.year == today.year) "" else " yyyy"
+        rel + it.format(java.time.format.DateTimeFormatter.ofPattern((if (rel.isEmpty()) "EEE, d MMM" else "d MMM") + yr))
+    } ?: ""
+    Box(modifier.fillMaxWidth()) {
+        androidx.compose.material3.OutlinedTextField(text, {}, Modifier.fillMaxWidth(), readOnly = true, singleLine = true, shape = SmallShape,
+            label = { Text(if (value == null) empty else label) },
+            placeholder = null,
+            leadingIcon = { Icon(Icons.Rounded.CalendarMonth, null, tint = t.mut) },
+            trailingIcon = if (value != null && onClear != null) ({ androidx.compose.material3.IconButton(onClear) { Icon(Icons.Rounded.Close, "Clear date", tint = t.mut) } }) else null,
+            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedBorderColor = t.pri, unfocusedBorderColor = t.line, focusedLabelColor = t.priText,
+                unfocusedLabelColor = t.mut, focusedTextColor = t.tx, unfocusedTextColor = t.tx, focusedContainerColor = t.surf, unfocusedContainerColor = t.surf))
+        // The text field swallows taps, so a transparent layer on top opens the calendar. The clear button sits outside it.
+        Box(Modifier.matchParentSize().padding(end = if (value != null && onClear != null) 56.dp else 0.dp).clickable(role = Role.Button, onClickLabel = "Choose a date") { open = true }
+            .semantics { contentDescription = label + (value?.let { ", " + text } ?: ", not set") })
+    }
+    if (open) {
+        val start = (value ?: today).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+        val ds = androidx.compose.material3.rememberDatePickerState(initialSelectedDateMillis = start)
+        androidx.compose.material3.DatePickerDialog({ open = false },
+            confirmButton = { androidx.compose.material3.TextButton({
+                ds.selectedDateMillis?.let { onPick(java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneOffset.UTC).toLocalDate()) }
+                open = false
+            }) { Text("OK") } },
+            dismissButton = { androidx.compose.material3.TextButton({ open = false }) { Text("Cancel") } }) { androidx.compose.material3.DatePicker(ds) }
     }
 }

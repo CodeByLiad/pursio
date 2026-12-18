@@ -161,24 +161,19 @@ fun NetWorthScreen(vm: MainVm, onBack: () -> Unit) {
     val owed = plans.filter { it.kind == "emi" }.sumOf { Instalments.remaining(it.amountMinor, it.months, it.paid) }
     val net = accountsTotal + deposits - owed
     val editingAcct = live.firstOrNull { it.id == editAcctId }
-    if (addAcct || editingAcct != null) AccountDialog(home, editingAcct, canArchive = live.size > 1, { addAcct = false; editAcctId = null }, { vm.archiveAccount(it.id); editAcctId = null }) { vm.saveAccount(it); addAcct = false; editAcctId = null }
+    if (addAcct || editingAcct != null) AccountDialog(home, editingAcct, canArchive = live.size > 1, currentMinor = editingAcct?.let { bal[it.id] }, onDismiss = { addAcct = false; editAcctId = null }, { vm.archiveAccount(it.id); editAcctId = null }) { vm.saveAccount(it); addAcct = false; editAcctId = null }
     ScreenScaffold("Net worth", onBack) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 4.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             PCard(gap = 4.dp) {
                 Text("You are worth", color = t.mut, style = MaterialTheme.typography.labelLarge)
                 val netText = Money.format(net, home)
-                // One line always: a long amount shrinks instead of dropping its last digit onto a second line.
-                // Measured, not guessed: the size drops until the text really fits the card, so
-                // a wide currency sign or a large system font size can never cut off a digit.
-                var netSp by remember(netText) { mutableStateOf(40f) }
-                Text(netText, color = if (net < 0) t.neg else t.tx, maxLines = 1, softWrap = false,
-                    onTextLayout = { if (it.hasVisualOverflow && netSp > 14f) netSp *= 0.92f },
-                    style = MaterialTheme.typography.displayLarge.copy(fontSize = androidx.compose.ui.unit.TextUnit(netSp, androidx.compose.ui.unit.TextUnitType.Sp), lineHeight = androidx.compose.ui.unit.TextUnit(netSp * 1.2f, androidx.compose.ui.unit.TextUnitType.Sp)))
+                FitText(netText, if (net < 0) t.neg else t.tx, 40f, androidx.compose.ui.text.font.FontWeight.ExtraBold, Modifier.fillMaxWidth())
                 Text("In $home. Accounts, plus what you have put into DPS and FDR plans, minus what is left on EMIs.", color = t.mut, style = MaterialTheme.typography.bodySmall)
             }
             if (missing.isNotEmpty()) Text("${missing.joinToString { it.name }} ${if (missing.size == 1) "is" else "are"} not counted yet. Add a rate for ${missing.map { it.currency }.distinct().joinToString()} below.", color = t.warn, style = MaterialTheme.typography.bodyMedium)
             PCard(gap = 12.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { Text("Accounts", color = t.mut, style = MaterialTheme.typography.labelLarge) }; TextAction("Add an account") { addAcct = true } }
+                if (live.isNotEmpty()) Text("Tap an account to rename it or correct its balance.", color = t.mut, style = MaterialTheme.typography.bodySmall)
                 if (live.isEmpty()) Text("No accounts yet.", color = t.mut)
                 live.forEach { a ->
                     val b = bal[a.id] ?: 0L; val c = conv(b, a.currency)

@@ -65,7 +65,7 @@ private fun BillsPane(vm: MainVm, onEdit: (String?) -> Unit, onPlan: (String?) -
     val dueRows = mutableListOf<DueRow>(); val doneRows = mutableListOf<DueRow>()
     bills.forEach { b ->
         val month = if (b.onceMonth != 0) java.time.YearMonth.of(b.onceMonth / 100, b.onceMonth % 100) else ym
-        val r = DueRow("b" + b.id, b.name, b.amountMinor, month.atDay(b.dueDay.coerceIn(1, 28)), if (b.onceMonth != 0) " \u00B7 One time" else "", b, null, skipped(b))
+        val r = DueRow("b" + b.id, b.name, b.amountMinor, month.atDay(b.dueDay.coerceIn(1, if (b.onceMonth != 0) month.lengthOfMonth() else 28)), if (b.onceMonth != 0) " \u00B7 One time" else "", b, null, skipped(b))
         if (b.dueIn(key)) dueRows += r else if (b.doneIn(key)) doneRows += r
     }
     plans.filter { it.kind == "emi" && it.paid < it.months || it.kind == "emi" && it.lastPaidMonth == key }.forEach { p ->
@@ -267,7 +267,6 @@ fun DebtScreen(vm: MainVm, id: String, onDone: () -> Unit) {
     var who by rememberSaveable { mutableStateOf(d?.person ?: "") }
     var amt by rememberSaveable { mutableStateOf(d?.let { Money.plain(it.amountMinor, cur) } ?: "") }
     var due by rememberSaveable { mutableStateOf(d?.dueDate) }
-    var picking by rememberSaveable { mutableStateOf(false) }
     var payDialog by rememberSaveable { mutableStateOf(false) }
     var confirmDel by rememberSaveable { mutableStateOf(false) }
     val av = Money.parse(amt, cur)
@@ -282,7 +281,7 @@ fun DebtScreen(vm: MainVm, id: String, onDone: () -> Unit) {
                 AmountHero(amt, { amt = it }, cur, if (dir == "lent") "They owe you" else "You owe them", if (dir == "lent") t.ok else t.neg, error = if (amt.isNotEmpty() && (av == null || av <= 0)) "Use a positive number" else null)
                 FormCard("Who") { Field(who, { who = it }, "Person's name", leading = Icons.Rounded.Person) }
                 FormCard("Pay back by (optional)") {
-                    SegPills(listOf("none" to "No date", "pick" to (due?.let { shortDate(Dates.toDate(it)) } ?: "Pick a date")), if (due == null) "none" else "pick") { if (it == "none") due = null else picking = true }
+                    DateField("Pay back on", due?.let { Dates.toDate(it) }, { d -> due = Dates.fromPickerMillis(d.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()) }, empty = "No date", onClear = { due = null })
                 }
             }
             Box(Modifier.padding(horizontal = 20.dp, vertical = 12.dp).navigationBarsPadding().imePadding()) {
@@ -313,11 +312,6 @@ fun DebtScreen(vm: MainVm, id: String, onDone: () -> Unit) {
                 Row { TextAction("Edit details") { editing = true }; Spacer(Modifier.weight(1f)); TextAction("Delete") { confirmDel = true } }
             }
         }
-    }
-    if (picking) {
-        val ds = rememberDatePickerState(initialSelectedDateMillis = Dates.toPickerMillis(due ?: System.currentTimeMillis()))
-        DatePickerDialog({ picking = false }, confirmButton = { TextButton({ ds.selectedDateMillis?.let { due = Dates.fromPickerMillis(it) }; picking = false }) { Text("OK") } },
-            dismissButton = { TextButton({ picking = false }) { Text("Cancel") } }) { DatePicker(ds) }
     }
     if (payDialog && d != null) AmountDialog("Payment amount", cur, null, { payDialog = false }) { v -> if (v > 0) vm.payDebt(d, v.coerceAtMost(remaining)); payDialog = false }
     if (confirmDel && d != null) AlertDialog(onDismissRequest = { confirmDel = false }, title = { Text("Delete this entry?") }, text = { Text("${d.person} and its payment history are removed.") },

@@ -53,7 +53,6 @@ fun AddTxnScreen(vm: MainVm, editId: String?, onNewCategory: () -> Unit, onDone:
     var acct by rememberSaveable { mutableStateOf(existing?.accountId) }
     var toAcct by rememberSaveable { mutableStateOf<String?>(null) }
     var at by rememberSaveable { mutableStateOf(existing?.occurredAt ?: System.currentTimeMillis()) }
-    var picking by rememberSaveable { mutableStateOf(false) }
     var confirmDel by rememberSaveable { mutableStateOf(false) }
     var repeat by rememberSaveable { mutableStateOf(false) }
     val parsed = Money.parse(amount, cur)
@@ -67,7 +66,6 @@ fun AddTxnScreen(vm: MainVm, editId: String?, onNewCategory: () -> Unit, onDone:
     val valid = parsed != null && parsed > 0 && (kind != "transfer" || (from != null && to != null && from != to))
     val shown = cats.filter { it.kind == if (kind == "income") "income" else "expense" }
     val day = Dates.toDate(at)
-    val dayId = when (day) { Dates.today() -> "today"; Dates.today().minusDays(1) -> "yday"; else -> "other" }
     val tint = when (kind) { "income" -> t.ok; "transfer" -> t.tx; else -> t.neg }
     ScreenScaffold(if (existing != null) "Edit transaction" else "Add transaction", onDone) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -76,6 +74,7 @@ fun AddTxnScreen(vm: MainVm, editId: String?, onNewCategory: () -> Unit, onDone:
                 error = if (amount.isNotEmpty() && parsed == null) "Use a positive number with up to ${Money.digits(cur)} decimals" else null)
             FormCard("Details") {
                 if (kind != "transfer") Field(merchant, { merchant = it }, if (kind == "income") "From" else "Where", leading = if (kind == "income") Icons.Rounded.Person else Icons.Rounded.Storefront)
+                DateField("Date", day, { d -> at = Dates.fromPickerMillis(d.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()) })
                 if (kind == "transfer" && !isTransfer) {
                     Dropdown("From account", accts.filter { a -> a.id != to && accts.any { b -> b.id != a.id && b.currency == a.currency } }.map { it.id to it.name }, from, { acct = it; toAcct = null })
                     Dropdown("To account", toOptions.map { it.id to it.name }, to, { toAcct = it })
@@ -83,10 +82,7 @@ fun AddTxnScreen(vm: MainVm, editId: String?, onNewCategory: () -> Unit, onDone:
                 else Text("Account: ${accts.firstOrNull { it.id == from }?.name ?: ""}", color = t.mut, style = MaterialTheme.typography.bodyMedium)
             }
             if (kind != "transfer") FormCard("Category") { CategoryGrid(shown, cat, { cat = it }, onNewCategory) }
-            FormCard("When") {
-                SegPills(listOf("today" to "Today", "yday" to "Yesterday", "other" to if (dayId == "other") day.format(DateTimeFormatter.ofPattern("d MMM")) else "Pick a date"), dayId) {
-                    when (it) { "today" -> at = System.currentTimeMillis(); "yday" -> at = System.currentTimeMillis() - 86_400_000L; else -> picking = true }
-                }
+            FormCard("Repeat and note") {
                 if (existing == null && kind != "transfer") ToggleRow("Repeat every month", "On the ${Dates.ordinal(day.dayOfMonth)}, added for you", repeat) { repeat = it }
                 Field(note, { note = it }, "Note (optional)", leading = Icons.Rounded.EditNote)
                 if (existing != null && existing.source != "manual") Text("Added from ${existing.source}. Change anything that is wrong.", color = t.mut, style = MaterialTheme.typography.bodySmall)
@@ -114,11 +110,6 @@ fun AddTxnScreen(vm: MainVm, editId: String?, onNewCategory: () -> Unit, onDone:
         text = { Text(if (isTransfer) "Both sides of the transfer are removed." else "It is removed from your balances and reports.") },
         confirmButton = { TextButton({ vm.deleteTxn(existing.id); confirmDel = false; onDone() }) { Text("Delete") } },
         dismissButton = { TextButton({ confirmDel = false }) { Text("Cancel") } })
-    if (picking) {
-        val ds = rememberDatePickerState(initialSelectedDateMillis = Dates.toPickerMillis(at))
-        DatePickerDialog({ picking = false }, confirmButton = { TextButton({ ds.selectedDateMillis?.let { at = Dates.fromPickerMillis(it) }; picking = false }) { Text("OK") } },
-            dismissButton = { TextButton({ picking = false }) { Text("Cancel") } }) { DatePicker(ds) }
-    }
 }
 
 // ---------------------------------------------------------------- Goal
@@ -203,12 +194,8 @@ fun BillEditScreen(vm: MainVm, id: String?, onNewCategory: () -> Unit, onDone: (
             AmountHero(amt, { amt = it }, cur, if (once) "Amount" else "Amount each month", t.neg, error = if (amt.isNotEmpty() && (av == null || av <= 0)) "Use a positive number" else null)
             FormCard("Name") { Field(name, { name = it }, "For example Rent, Internet or Netflix", leading = Icons.Rounded.Receipt) }
             FormCard(if (once) "Due on" else "Due day each month") {
-                if (once) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton({ val p = onceYm.minusMonths(1); onceKey = p.year * 100 + p.monthValue }) { Icon(Icons.Rounded.ChevronLeft, "Earlier month") }
-                    Text(onceLabel, color = t.tx, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                    IconButton({ val p = onceYm.plusMonths(1); onceKey = p.year * 100 + p.monthValue }) { Icon(Icons.Rounded.ChevronRight, "Later month") }
-                }
-                DayGrid(day) { day = it }
+                if (once) DateField("Due on", onceYm.atDay(day.coerceIn(1, onceYm.lengthOfMonth())), { d -> onceKey = d.year * 100 + d.monthValue; day = d.dayOfMonth })
+                else DayGrid(day) { day = it }
                 Row(Modifier.fillMaxWidth().clip(SmallShape).background(t.pri.copy(alpha = .12f)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(if (once) Icons.Rounded.Event else Icons.Rounded.EventRepeat, null, tint = t.priText); Spacer(Modifier.width(10.dp))
                     Text(if (once) "Due once, on the ${Dates.ordinal(day)} of $onceLabel. It shows on Bills in that month and is gone once you pay it."
@@ -282,7 +269,6 @@ fun RepeatEditScreen(vm: MainVm, id: String?, startKind: String? = null, onNewCa
     var confirmDel by rememberSaveable { mutableStateOf(false) }
     var askFirst by rememberSaveable { mutableStateOf(r?.askFirst ?: ((r?.kind ?: startKind ?: "expense") == "income")) }
     var endsOn by rememberSaveable { mutableStateOf(r?.endsOn?.takeIf { it > 0 }) }
-    var pickEnd by rememberSaveable { mutableStateOf(false) }
     val av = Money.parse(amt, cur)
     val from = acct ?: accts.firstOrNull()?.id
     // Coming from a tab that already says income or expense, the title and the form say the same
@@ -312,8 +298,7 @@ fun RepeatEditScreen(vm: MainVm, id: String?, startKind: String? = null, onNewCa
                 }
             }
             FormCard("Ends") {
-                SegPills(listOf("never" to "Never", "date" to "On a date"), if (endsOn == null) "never" else "date") { if (it == "never") endsOn = null else { if (endsOn == null) endsOn = Dates.today().plusYears(1).toEpochDay(); pickEnd = true } }
-                endsOn?.let { Text("Last one is in " + java.time.LocalDate.ofEpochDay(it).format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy")) + ". Tap On a date to change it.", color = t.mut, style = MaterialTheme.typography.bodySmall) }
+                DateField("Last payment on", endsOn?.let { java.time.LocalDate.ofEpochDay(it) }, { endsOn = it.toEpochDay() }, empty = "Never ends", onClear = { endsOn = null })
             }
             if (r != null) TextAction("Stop repeating") { confirmDel = true }
         }
@@ -324,11 +309,6 @@ fun RepeatEditScreen(vm: MainVm, id: String?, startKind: String? = null, onNewCa
                 onDone()
             }, enabled = name.isNotBlank() && av != null && av > 0 && from != null)
         }
-    }
-    if (pickEnd) {
-        val ds = rememberDatePickerState(initialSelectedDateMillis = Dates.toPickerMillis(Dates.startOfDay(java.time.LocalDate.ofEpochDay(endsOn ?: Dates.today().toEpochDay()))))
-        DatePickerDialog({ pickEnd = false }, confirmButton = { TextButton({ ds.selectedDateMillis?.let { endsOn = Dates.fromPickerMillis(it).let { ms -> java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay() } }; pickEnd = false }) { Text("OK") } },
-            dismissButton = { TextButton({ pickEnd = false }) { Text("Cancel") } }) { DatePicker(ds) }
     }
     if (confirmDel && r != null) AlertDialog(onDismissRequest = { confirmDel = false }, title = { Text("Stop repeating ${r.merchant}?") }, text = { Text("Past entries stay. Nothing new is added.") },
         confirmButton = { TextButton({ vm.deleteRecurring(r.id); confirmDel = false; onDone() }) { Text("Stop", color = t.warn) } },

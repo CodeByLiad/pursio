@@ -73,7 +73,7 @@ fun HomeScreen(
                 Tile("Bills to pay", Money.format(due.sum, cur), due.sub, onBills, Modifier.weight(1f).fillMaxHeight(), warn = due.soon)
             } }
         } else {
-            item { Hero(h) }
+            item { Hero(h) { table = !table } }
             if (h.previousLimitMinor != null && p.overPace && h.shownLimitMinor < h.previousLimitMinor!!) item {
                 val over = p.paceDeltaMinor
                 LowerNote(
@@ -81,23 +81,12 @@ fun HomeScreen(
                     body = "Spending is ${Money.format(over, cur)} over the ideal pace, so each of the next ${p.daysToGo} days is ${Money.format(h.previousLimitMinor!! - h.shownLimitMinor, cur)} lower.",
                 )
             }
-            item { Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Tile("Left this month", Money.format(p.leftMinor.coerceAtLeast(0), cur), if (p.leftMinor >= 0) "${p.daysToGo} days to go" else "Over budget by ${Money.format(-p.leftMinor, cur)}", onBudget, Modifier.weight(1f).fillMaxHeight(), warn = p.leftMinor < 0)
-                Tile("Total money", Money.format(money.total, money.home), money.sub, onAccounts, Modifier.weight(1f).fillMaxHeight())
-            } }
-            item { Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Tile("Bills to pay", Money.format(due.sum, cur), due.sub, onBills, Modifier.weight(1f).fillMaxHeight(), warn = due.soon)
-                val pct = if (p.budgetMinor > 0) (p.spentMinor * 1000 / p.budgetMinor) / 10.0 else 0.0
-                Tile("Spent so far", Money.format(p.spentMinor, cur), "${pct.toString().removeSuffix(".0")}% of budget", onBudget, Modifier.weight(1f).fillMaxHeight(), warn = p.spentMinor > p.budgetMinor)
-            } }
-            item {
-                PCard(gap = 8.dp) {
-                    Text("Spending by day", color = t.mut, style = MaterialTheme.typography.labelLarge)
-                    DayBars(h.daily, p.daysInMonth, p.idealDailyMinor, cur)
-                    TextAction(if (table) "Hide table" else "View as table") { table = !table }
-                    if (table) DayTable(h.daily, cur)
-                }
-            }
+            item { SummaryCard(
+                Triple("Total money", Money.format(money.total, money.home), money.sub) to onAccounts,
+                Triple("Bills to pay", Money.format(due.sum, cur), due.sub) to onBills,
+                Triple("Left", Money.format(p.leftMinor.coerceAtLeast(0), cur), if (p.leftMinor >= 0) "${p.daysToGo} days to go" else "Over by ${Money.format(-p.leftMinor, cur)}") to onBudget,
+                warnSecond = due.soon, warnThird = p.leftMinor < 0) }
+            if (table) item { PCard { Text("Spending by day", color = t.mut, style = MaterialTheme.typography.labelLarge); DayTable(h.daily, cur); TextAction("Hide table") { table = false } } }
         }
         if (h.reviewCount > 0) item {
             Row(Modifier.fillMaxWidth().clip(SmallShape).background(t.snackBg).clickable(role = Role.Button, onClick = onReview).heightIn(min = 52.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -125,22 +114,44 @@ internal fun FitText(text: String, color: androidx.compose.ui.graphics.Color, ba
         letterSpacing = (-0.02f * sp).sp, onTextLayout = { if (it.hasVisualOverflow && sp > minSp) sp *= 0.92f })
 }
 
-/** The one number, on a solid theme-coloured tile. */
+/** The one number on a solid theme-coloured tile, with the month's spending drawn inside it. */
 @Composable
-private fun Hero(h: HomeState) {
+private fun Hero(h: HomeState, onChart: () -> Unit) {
     val t = PT.c; val p = h.plan!!; val cur = h.currency
     val under = -p.paceDeltaMinor
-    Column(Modifier.fillMaxWidth().clip(CardShape).background(t.pri).padding(horizontal = 20.dp, vertical = 20.dp)
-        .semantics(mergeDescendants = true) { contentDescription = "You can spend ${Money.format(h.canSpendMinor, cur)} today" }) {
-        Text("You can spend today", color = t.onPri.copy(alpha = .85f), style = MaterialTheme.typography.bodyMedium)
+    Column(Modifier.fillMaxWidth().clip(CardShape).background(t.pri).padding(horizontal = 20.dp, vertical = 18.dp)) {
+        Column(Modifier.semantics(mergeDescendants = true) { contentDescription = "You can spend ${Money.format(h.canSpendMinor, cur)} today" }) {
+            Text("You can spend today", color = t.onPri.copy(alpha = .85f), style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(6.dp))
+            FitText(Money.format(h.canSpendMinor, cur), t.onPri, 52f, FontWeight.ExtraBold, Modifier.fillMaxWidth())
+        }
         Spacer(Modifier.height(8.dp))
-        FitText(Money.format(h.canSpendMinor, cur), t.onPri, 52f, FontWeight.ExtraBold, Modifier.fillMaxWidth())
+        HeroChart(h.daily, p.daysInMonth, p.idealDailyMinor, cur, Modifier.clickable(role = Role.Button, onClickLabel = "Show or hide the daily table", onClick = onChart))
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(if (p.overPace) Icons.Rounded.Warning else Icons.Rounded.Check, null, tint = t.onPri, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(if (p.overPace) "${Money.format(p.paceDeltaMinor, cur)} over the ideal pace" else "${Money.format(under, cur)} under the ideal pace",
-                color = t.onPri, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            Text("Spent ${Money.format(p.spentMinor, cur)}", color = t.onPri.copy(alpha = .9f), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1)
+            Spacer(Modifier.width(8.dp))
+            Text(if (p.overPace) "${Money.format(p.paceDeltaMinor, cur)} over pace" else "${Money.format(under, cur)} under pace", color = t.onPri, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1,
+                modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape).background(t.onPri.copy(alpha = .2f)).padding(horizontal = 10.dp, vertical = 4.dp))
+        }
+    }
+}
+
+/** Three figures in one quiet card; each opens the screen it belongs to. */
+@Composable
+private fun SummaryCard(a: Pair<Triple<String, String, String>, () -> Unit>, b: Pair<Triple<String, String, String>, () -> Unit>, c: Pair<Triple<String, String, String>, () -> Unit>, warnSecond: Boolean, warnThird: Boolean) {
+    val t = PT.c
+    Row(Modifier.fillMaxWidth().clip(CardShape).background(t.surf).height(IntrinsicSize.Min)) {
+        listOf(a to false, b to warnSecond, c to warnThird).forEachIndexed { i, (item, warn) ->
+            val (label, value, sub) = item.first
+            if (i > 0) Box(Modifier.fillMaxHeight().padding(vertical = 14.dp).width(1.dp).background(t.line))
+            Column(Modifier.weight(1f).clickable(role = Role.Button, onClick = item.second).padding(horizontal = 14.dp, vertical = 14.dp)) {
+                Text(label, color = t.mut, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                Spacer(Modifier.height(6.dp))
+                FitText(value, t.tx, 18f, FontWeight.ExtraBold, Modifier.fillMaxWidth(), minSp = 11f)
+                Spacer(Modifier.height(2.dp))
+                Text(sub, color = if (warn) t.warn else t.mut, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+            }
         }
     }
 }
@@ -181,7 +192,7 @@ internal fun rememberDue(vm: MainVm): DueSummary {
     val today = Dates.today(); val key = Dates.ymKey(today); val ym = YearMonth.from(today)
     val items = bills.filter { it.dueIn(key) }.map { b ->
         val m = if (b.onceMonth != 0) YearMonth.of(b.onceMonth / 100, b.onceMonth % 100) else ym
-        Triple(b.name, b.amountMinor, m.atDay(b.dueDay.coerceIn(1, 28)))
+        Triple(b.name, b.amountMinor, m.atDay(b.dueDay.coerceIn(1, if (b.onceMonth != 0) m.lengthOfMonth() else 28)))
     } + plans.filter { it.kind == "emi" && it.paid < it.months && it.lastPaidMonth != key }.map { Triple(it.name, it.amountMinor, ym.atDay(it.dayOfMonth.coerceIn(1, 28))) }
     if (bills.isEmpty() && plans.none { it.kind == "emi" }) return DueSummary(0L, "No bills yet", false)
     if (items.isEmpty()) return DueSummary(0L, "All paid", false)

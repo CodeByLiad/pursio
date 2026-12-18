@@ -10,7 +10,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
 
-/** Design tokens from DESIGN.md. Six themes: three light, and a dark counterpart that shares a charcoal base. */
+/** Design tokens from DESIGN.md. Ten themes, each with a light version on one shared beige and a dark version on one shared charcoal. */
 @Immutable
 class PTokens(
     val dark: Boolean,
@@ -39,25 +39,39 @@ private fun dark(pri: Long, acc: Long) = PTokens(
     c(0xF59560), c(0x4FD0A0), c(0xB592E8),
 )
 
+/** Every light theme sits on the same warm beige (Pampas), exactly as every dark theme sits on the same charcoal.
+ *  A theme only changes its main colour, accent and the small tints that follow them. */
+private const val PAMPAS = 0xF4F3EEL
+private const val PAMPAS_LINE = 0xE4E0D4L
+
 object Themes {
-    val families = listOf("porcelain", "matcha", "lagoon", "orange", "red", "purple", "pink")
-    fun label(f: String) = f.replaceFirstChar { it.uppercase() }
+    val families = listOf("porcelain", "matcha", "lagoon", "orange", "red", "purple", "pink", "honey", "graphite", "cocoa")
+    fun label(f: String) = when (f) {
+        "orange" -> "Saffron"; "red" -> "Cinnabar"; "purple" -> "Wisteria"; "pink" -> "Blush"
+        else -> f.replaceFirstChar { it.uppercase() }
+    }
     fun tokens(family: String, dark: Boolean): PTokens = if (dark) when (family) {
         "matcha" -> dark(0x6DB36A, 0xF2822E)
         "lagoon" -> dark(0x2FB3B5, 0xFF7F5F)
         "orange" -> dark(0xF59A4D, 0xF2822E)
-        "red" -> dark(0xF0626C, 0xE5384A)
+        "red" -> dark(0xFF6B5E, 0xFF9A1F)
         "purple" -> dark(0xA98BFF, 0x8F6BF5)
-        "pink" -> dark(0xF27AAE, 0xE8508F)
+        "pink" -> dark(0xFF5FA2, 0xB27CF0)
+        "honey" -> dark(0xE8B52E, 0xF07A3A)
+        "graphite" -> dark(0xE6E6E8, 0xFF6B45)
+        "cocoa" -> dark(0xD29A6C, 0xE8604C)
         else -> dark(0x6F86FF, 0xFF6B45)
     } else when (family) {
-        "matcha" -> light(0xEFF3E4, 0xFBFCF6, 0x14201A, 0x5C665D, 0x2E6A39, 0x256A30, 0xF0701F, 0x256A30, 0xB4510F, 0xDDE3D0, 0x10231A)
-        "orange" -> light(0xFBF0E6, 0xFFFFFF, 0x231710, 0x6E5A4C, 0xD4580A, 0xB04607, 0xE8590C, 0x1E7A46, 0x9A3B0F, 0xEBD9C9, 0x2A1A10)
-        "red" -> light(0xFBEEEE, 0xFFFFFF, 0x2A1214, 0x6E5557, 0xC62A33, 0xB3202A, 0xE5384A, 0x1E7A46, 0x8F2A1A, 0xEBD3D4, 0x2A1214)
-        "purple" -> light(0xF3EFFA, 0xFFFFFF, 0x1D1530, 0x625A78, 0x6B46D6, 0x5A36BD, 0x7C4DE8, 0x1E7A46, 0x9A3B0F, 0xDDD5EE, 0x1D1530)
-        "pink" -> light(0xFCEFF4, 0xFFFFFF, 0x2B1220, 0x735563, 0xD6336F, 0xB8235A, 0xE83E86, 0x1E7A46, 0x9A3B0F, 0xEDD3DF, 0x2B1220)
-        "lagoon" -> light(0xE4F3F2, 0xFFFFFF, 0x0A2224, 0x4F6769, 0x0B8A8F, 0x08696D, 0xFF7A59, 0x086B4C, 0xB4421F, 0xCBE3E1, 0x0A2A2C)
-        else -> light(0xECEFF5, 0xFFFFFF, 0x14161F, 0x5B6275, 0x3452FF, 0x2A44E0, 0xFF5A36, 0x0A7650, 0xB43A1C, 0xD8DDEA, 0x14161F)
+        "matcha" -> light(PAMPAS,  0xFFFFFFL, 0x14201AL, 0x5C665DL, 0x2E6A39L, 0x256A30L, 0xF0701FL, 0x256A30L, 0xB4510FL, PAMPAS_LINE, 0x10231AL)
+        "orange" -> light(PAMPAS,  0xFFFFFFL, 0x231710L, 0x6E5A4CL, 0xD4580AL, 0xB04607L, 0xE8590CL, 0x1E7A46L, 0x9A3B0FL, PAMPAS_LINE, 0x2A1A10L)
+        "red" -> light(PAMPAS,  0xFFFFFFL, 0x2A0C0EL, 0x734547L, 0xC4121FL, 0xA8101BL, 0xFF8A00L, 0x1E7A46L, 0x8F2A1AL, PAMPAS_LINE, 0x2A0C0EL)
+        "purple" -> light(PAMPAS,  0xFFFFFFL, 0x1D1530L, 0x625A78L, 0x6B46D6L, 0x5A36BDL, 0x7C4DE8L, 0x1E7A46L, 0x9A3B0FL, PAMPAS_LINE, 0x1D1530L)
+        "pink" -> light(PAMPAS,  0xFFFFFFL, 0x2B0F1EL, 0x7A4C62L, 0xE0116BL, 0xB8104FL, 0x7B2CBFL, 0x1E7A46L, 0x9A3B0FL, PAMPAS_LINE, 0x2B0F1EL)
+        "lagoon" -> light(PAMPAS,  0xFFFFFFL, 0x0A2224L, 0x4F6769L, 0x0B8A8FL, 0x08696DL, 0xFF7A59L, 0x086B4CL, 0xB4421FL, PAMPAS_LINE, 0x0A2A2CL)
+        "honey" -> light(PAMPAS,  0xFFFFFFL, 0x2A2008L, 0x6F6030L, 0xB07A00L, 0x8A5F00L, 0xE2531FL, 0x1E7A46L, 0x9A3B0FL, PAMPAS_LINE, 0x2A2008L)
+        "graphite" -> light(PAMPAS,  0xFFFFFFL, 0x141414L, 0x5E5E62L, 0x1F1F23L, 0x1F1F23L, 0xFF4D2EL, 0x1E7A46L, 0x9A3B0FL, PAMPAS_LINE, 0x141414L)
+        "cocoa" -> light(PAMPAS,  0xFFFFFFL, 0x2A1A12L, 0x755F52L, 0x7A4B2AL, 0x6A3F22L, 0xC0392BL, 0x1E7A46L, 0x9A3B0FL, PAMPAS_LINE, 0x2A1A12L)
+        else -> light(PAMPAS,  0xFFFFFFL, 0x14161FL, 0x5B6275L, 0x3452FFL, 0x2A44E0L, 0xFF5A36L, 0x0A7650L, 0xB43A1CL, PAMPAS_LINE, 0x14161FL)
     }
 }
 

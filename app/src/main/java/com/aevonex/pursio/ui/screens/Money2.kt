@@ -68,7 +68,7 @@ fun AccountsScreen(vm: MainVm, onOpen: (String) -> Unit) {
         }
         if (accts.isNotEmpty()) item { Text("Tap an account to see its transactions.", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 4.dp)) }
     }
-    if (add) AccountDialog(vm.settings.value.currency, null, canArchive = false, { add = false }, {}) { vm.saveAccount(it); add = false }
+    if (add) AccountDialog(vm.settings.value.currency, null, canArchive = false, onDismiss = { add = false }, onArchive = {}) { vm.saveAccount(it); add = false }
 }
 
 /** One account: what is in it, what came in and went out this month, and every transaction that used it. */
@@ -108,25 +108,32 @@ fun AccountDetailScreen(vm: MainVm, id: String, onBack: () -> Unit, onTxn: (Stri
             items(mine, key = { it.id }) { TxnRow(it, vm, cats) { onTxn(it.id) } }
         }
     }
-    if (edit) AccountDialog(vm.settings.value.currency, a, canArchive = accts.size > 1, { edit = false }, { vm.archiveAccount(it.id); edit = false; onBack() }) { vm.saveAccount(it); edit = false }
+    if (edit) AccountDialog(vm.settings.value.currency, a, canArchive = accts.size > 1, currentMinor = bal[a.id], onDismiss = { edit = false }, { vm.archiveAccount(it.id); edit = false; onBack() }) { vm.saveAccount(it); edit = false }
 }
 
 @Composable
-fun AccountDialog(defCur: String, existing: AccountE?, canArchive: Boolean, onDismiss: () -> Unit, onArchive: (AccountE) -> Unit, onSave: (AccountE) -> Unit) {
+fun AccountDialog(defCur: String, existing: AccountE?, canArchive: Boolean, currentMinor: Long? = null, onDismiss: () -> Unit, onArchive: (AccountE) -> Unit, onSave: (AccountE) -> Unit) { AccountDialogBody(defCur, existing, canArchive, currentMinor, onDismiss, onArchive, onSave) }
+
+@Composable
+private fun AccountDialogBody(defCur: String, existing: AccountE?, canArchive: Boolean, currentMinor: Long?, onDismiss: () -> Unit, onArchive: (AccountE) -> Unit, onSave: (AccountE) -> Unit) {
     var name by rememberSaveable { mutableStateOf(existing?.name ?: "") }; var cur by rememberSaveable { mutableStateOf(existing?.currency ?: defCur) }
-    var open by rememberSaveable { mutableStateOf(existing?.let { Money.plain(it.openingMinor, it.currency) } ?: "") }
+    // When correcting an existing account the person thinks in "what is in it now", not in opening balances.
+    val byCurrent = existing != null && currentMinor != null
+    var open by rememberSaveable { mutableStateOf(existing?.let { (if (byCurrent && currentMinor!! < 0) "-" else "") + Money.plain(if (byCurrent) currentMinor!! else it.openingMinor, it.currency) } ?: "") }
     var type by rememberSaveable { mutableStateOf(existing?.type ?: "bank") }
-    val ov = if (open.isBlank()) 0L else Money.parse(open, cur)
+    // A balance can be below zero (an overdrawn account), so a leading minus is allowed when correcting one.
+    val negative = byCurrent && open.trim().startsWith("-")
+    val ov = if (open.isBlank()) 0L else Money.parse(if (negative) open.trim().removePrefix("-") else open, cur)?.let { if (negative) -it else it }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(if (existing == null) "New account" else "Edit account") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Field(name, { name = it }, "Name")
             @OptIn(ExperimentalLayoutApi::class)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("cash", "bank", "card", "wallet").forEach { Chip(type == it, { type = it }, { Text(it.replaceFirstChar { c -> c.uppercase() }) }) } }
             if (existing == null) Field(cur, { cur = it.uppercase().take(3) }, "Currency code") else Text("Currency: $cur (cannot change once money has moved)", color = PT.c.mut, style = MaterialTheme.typography.bodySmall)
-            Field(open, { open = it }, "Opening balance", keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), isError = ov == null)
+            Field(open, { open = it }, if (byCurrent) "Balance now" else "Opening balance", supporting = if (byCurrent) "Wrong amount? Type what is really in this account. Pursio adjusts the opening balance so the total matches. Your transactions stay as they are." else null, keyboard = KeyboardOptions(keyboardType = if (byCurrent) KeyboardType.Text else KeyboardType.Decimal), isError = ov == null)
             if (existing != null && canArchive) TextAction("Archive this account") { onArchive(existing) }
         }
-    }, confirmButton = { TextButton({ onSave((existing ?: AccountE(name = "", type = type, currency = cur)).copy(name = name.trim(), type = type, currency = cur, openingMinor = ov ?: 0)) }, enabled = name.isNotBlank() && cur.length == 3 && ov != null) { Text("Save") } },
+    }, confirmButton = { TextButton({ onSave((existing ?: AccountE(name = "", type = type, currency = cur)).copy(name = name.trim(), type = type, currency = cur, openingMinor = if (byCurrent && ov != null) ov - (currentMinor!! - existing!!.openingMinor) else (ov ?: 0))) }, enabled = name.isNotBlank() && cur.length == 3 && ov != null) { Text("Save") } },
         dismissButton = { TextButton(onDismiss) { Text("Cancel") } })
 }
 

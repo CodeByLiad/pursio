@@ -196,3 +196,33 @@ private fun niceCeil(v: Long): Long {
     val n = listOf(10L, 15, 20, 30, 40, 50, 60, 80, 100).map { it * mag / 10 }.first { it >= v }
     return (n + 2) / 3 * 3
 }
+
+
+/** The month so far as one smooth line (total spent, day by day) against a dashed even-pace line. Drawn in the hero's text colour. */
+@Composable
+fun HeroChart(daily: List<Long>, daysInMonth: Int, idealMinor: Long, currency: String, modifier: Modifier = Modifier) {
+    val t = PT.c
+    val today = daily.size
+    val cum = remember(daily) { var s = 0L; daily.map { s += it; s } }
+    val total = cum.lastOrNull() ?: 0L
+    val desc = "Spending this month so far is ${Money.format(total, currency)}. The dashed line shows an even pace of ${Money.format(idealMinor * today, currency)} by today."
+    Canvas(modifier.fillMaxWidth().height(66.dp).semantics { contentDescription = desc }) {
+        val padY = 8.dp.toPx(); val h = size.height - padY * 2; val w = size.width
+        val top = max(max(total, idealMinor * today), 1L) * 1.08f
+        fun x(i: Int) = if (daysInMonth <= 1) 0f else i.toFloat() / (daysInMonth - 1) * w
+        fun y(v: Long) = padY + h - (v / top) * h
+        val on = t.onPri
+        if (cum.isNotEmpty()) {
+            val pts = (0 until today).map { Offset(x(it), y(cum[it])) }
+            val line = androidx.compose.ui.graphics.Path().apply {
+                moveTo(pts[0].x, pts[0].y)
+                for (i in 1 until pts.size) { val a = pts[i - 1]; val b = pts[i]; val cx = (a.x + b.x) / 2; cubicTo(cx, a.y, cx, b.y, b.x, b.y) }
+            }
+            val fill = androidx.compose.ui.graphics.Path().apply { addPath(line); lineTo(pts.last().x, size.height); lineTo(pts[0].x, size.height); close() }
+            drawPath(fill, on.copy(alpha = .16f))
+            drawLine(on.copy(alpha = .6f), Offset(x(0), y(0)), Offset(x(today - 1), y(idealMinor * today)), 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f)))
+            drawPath(line, on, style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+            drawCircle(t.acc, 6.dp.toPx(), pts.last()); drawCircle(on, 6.dp.toPx(), pts.last(), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+        }
+    }
+}
