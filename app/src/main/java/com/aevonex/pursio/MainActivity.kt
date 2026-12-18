@@ -129,11 +129,11 @@ private fun AppRoot(vm: MainVm) {
     var addMenu by remember { mutableStateOf(false) }
     val isTab = { r: String? -> r == "home" || r == "plan" || r == "bills" || r == "more" }
     // The tab bar lives inside each tab screen so it moves with it; the fixed bar never leaves the screen while scrolling.
-    @Composable fun TabFrame(which: Tab, content: @Composable () -> Unit) {
+    @Composable fun TabFrame(which: Tab, fixedBar: Boolean = true, content: @Composable () -> Unit) {
         val ttl = when (which) { Tab.Home -> "Pursio"; Tab.Plan -> "Plan"; Tab.Bills -> "Bills"; Tab.More -> "More" }
         Column(Modifier.fillMaxSize()) {
             val me by vm.settings.collectAsState()
-            AppTopBar(ttl, which == Tab.Home, rev.size, { go("review") }, { go("settings") }, me.profileName, me.avatarVersion, { go("settings/profile") })
+            if (fixedBar) AppTopBar(ttl, which == Tab.Home, rev.size, { go("review") }, { go("settings") }, me.profileName, me.avatarVersion, { go("settings/profile") })
             Box(Modifier.weight(1f)) { content() }
         }
     }
@@ -150,7 +150,7 @@ private fun AppRoot(vm: MainVm) {
             exitTransition = { slideOutHorizontally(tween(220, easing = ease)) { -(it * .12f).toInt() } + fadeOut(tween(140)) },
             popEnterTransition = { slideInHorizontally(tween(240, easing = ease)) { -(it * .12f).toInt() } + fadeIn(tween(150)) },
             popExitTransition = { slideOutHorizontally(tween(220, easing = ease)) { (it * .32f).toInt() } + fadeOut(tween(140)) }) {
-            composable("home", enterTransition = { tabEnter() }, exitTransition = { tabExit() }, popEnterTransition = { tabEnter() }, popExitTransition = { tabExit() }) { TabFrame(Tab.Home) { HomeScreen(vm, onReview = { go("review") }, onTxns = { go("txns") }, onSettings = { go("settings") }, onNotifications = { go("review") }, onBudget = { go("budget") }, onEdit = { go("tx/$it") }, onAccounts = { go("networth") }) } }
+            composable("home", enterTransition = { tabEnter() }, exitTransition = { tabExit() }, popEnterTransition = { tabEnter() }, popExitTransition = { tabExit() }) { TabFrame(Tab.Home, fixedBar = false) { HomeScreen(vm, onReview = { go("review") }, onTxns = { go("txns") }, onSettings = { go("settings") }, onNotifications = { go("review") }, onBudget = { go("budget") }, onEdit = { go("tx/$it") }, onAccounts = { go("networth") }, onBills = { vm.billsSeg.value = 0; goTab("bills") }, header = { val me by vm.settings.collectAsState(); AppTopBar("Pursio", true, rev.size, { go("review") }, { go("settings") }, me.profileName, me.avatarVersion, { go("settings/profile") }) }) } }
             composable("plan", enterTransition = { tabEnter() }, exitTransition = { tabExit() }, popEnterTransition = { tabEnter() }, popExitTransition = { tabExit() }) { TabFrame(Tab.Plan) { PlanScreen(vm, onGoal = { go("goal/${it ?: "new"}") }, onBudget = { go("budget") }, onAi = { go("ai") }, onCategories = { go("categories") }, onCategory = { go("cat/$it") }, onRepeating = { vm.billsSeg.value = 1; goTab("bills") }, onBills = { vm.billsSeg.value = 0; goTab("bills") }) } }
             composable("bills", enterTransition = { tabEnter() }, exitTransition = { tabExit() }, popEnterTransition = { tabEnter() }, popExitTransition = { tabExit() }) { TabFrame(Tab.Bills) { BillsScreen(vm, onBill = { go("bill/${it ?: "new"}") }, onPlan = { go("plan/${it ?: "new"}") }, onRepeat = { id, kind -> go("repeat/${id ?: "new"}/$kind") }, onDebt = { go("debt/$it") }) } }
             composable("more", enterTransition = { tabEnter() }, exitTransition = { tabExit() }, popEnterTransition = { tabEnter() }, popExitTransition = { tabExit() }) { TabFrame(Tab.More) { MoreScreen(vm) { go(it) } } }

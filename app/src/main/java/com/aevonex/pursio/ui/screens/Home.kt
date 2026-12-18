@@ -30,6 +30,8 @@ import com.aevonex.pursio.core.Dates
 import com.aevonex.pursio.core.Money
 import com.aevonex.pursio.data.TxnE
 import com.aevonex.pursio.data.AccountE
+import com.aevonex.pursio.data.dueIn
+import androidx.compose.ui.layout.layout
 import com.aevonex.pursio.ui.components.*
 import com.aevonex.pursio.ui.theme.CardShape
 import com.aevonex.pursio.ui.theme.PT
@@ -38,7 +40,10 @@ import com.aevonex.pursio.ui.theme.SmallShape
 import java.time.YearMonth
 
 @Composable
-fun HomeScreen(vm: MainVm, onReview: () -> Unit, onTxns: () -> Unit, onSettings: () -> Unit, onNotifications: () -> Unit, onBudget: () -> Unit, onEdit: (String) -> Unit, onAccounts: () -> Unit = {}) {
+fun HomeScreen(
+    vm: MainVm, onReview: () -> Unit, onTxns: () -> Unit, onSettings: () -> Unit, onNotifications: () -> Unit, onBudget: () -> Unit, onEdit: (String) -> Unit,
+    onAccounts: () -> Unit = {}, onBills: () -> Unit = {}, header: @Composable () -> Unit = {},
+) {
     val t = PT.c
     val h by vm.homeShown.collectAsState()
     val cats by vm.categories.collectAsState()
@@ -46,7 +51,11 @@ fun HomeScreen(vm: MainVm, onReview: () -> Unit, onTxns: () -> Unit, onSettings:
     var table by rememberSaveable { mutableStateOf(false) }
     val p = h.plan
     val accts by vm.accounts.collectAsState(); val bal by vm.balances.collectAsState()
-    LazyColumn(Modifier.fillMaxSize().background(t.bg), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 130.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    val money = rememberTotalMoney(vm, accts, bal)
+    val due = rememberDue(vm)
+    LazyColumn(Modifier.fillMaxSize().background(t.bg), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 0.dp, bottom = 130.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // The greeting scrolls away with the page, so nothing is ever cut off under a fixed bar.
+        item { Box(Modifier.layout { m, c -> val pl = m.measure(c.copy(maxWidth = c.maxWidth + 42.dp.roundToPx())); layout(c.maxWidth, pl.height) { pl.place(-22.dp.roundToPx(), 0) } }) { header() } }
         if (p == null) {
             item {
                 PCard {
@@ -57,8 +66,12 @@ fun HomeScreen(vm: MainVm, onReview: () -> Unit, onTxns: () -> Unit, onSettings:
                     PrimaryButton("Set budget", onBudget)
                 }
             }
+            item { Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Tile("Total money", Money.format(money.total, money.home), money.sub, onAccounts, Modifier.weight(1f).fillMaxHeight())
+                Tile("Bills to pay", Money.format(due.sum, cur), due.sub, onBills, Modifier.weight(1f).fillMaxHeight(), warn = due.soon)
+            } }
         } else {
-            item { Headline(h, vm) }
+            item { Hero(h) }
             if (h.previousLimitMinor != null && p.overPace && h.shownLimitMinor < h.previousLimitMinor!!) item {
                 val over = p.paceDeltaMinor
                 LowerNote(
@@ -66,15 +79,24 @@ fun HomeScreen(vm: MainVm, onReview: () -> Unit, onTxns: () -> Unit, onSettings:
                     body = "Spending is ${Money.format(over, cur)} over the ideal pace, so each of the next ${p.daysToGo} days is ${Money.format(h.previousLimitMinor!! - h.shownLimitMinor, cur)} lower.",
                 )
             }
+            item { Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Tile("Left this month", Money.format(p.leftMinor.coerceAtLeast(0), cur), if (p.leftMinor >= 0) "${p.daysToGo} days to go" else "Over budget by ${Money.format(-p.leftMinor, cur)}", onBudget, Modifier.weight(1f).fillMaxHeight(), warn = p.leftMinor < 0)
+                Tile("Total money", Money.format(money.total, money.home), money.sub, onAccounts, Modifier.weight(1f).fillMaxHeight())
+            } }
+            item { Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Tile("Bills to pay", Money.format(due.sum, cur), due.sub, onBills, Modifier.weight(1f).fillMaxHeight(), warn = due.soon)
+                val pct = if (p.budgetMinor > 0) (p.spentMinor * 1000 / p.budgetMinor) / 10.0 else 0.0
+                Tile("Spent so far", Money.format(p.spentMinor, cur), "${pct.toString().removeSuffix(".0")}% of budget", onBudget, Modifier.weight(1f).fillMaxHeight(), warn = p.spentMinor > p.budgetMinor)
+            } }
             item {
-                Column {
+                PCard(gap = 8.dp) {
+                    Text("Spending by day", color = t.mut, style = MaterialTheme.typography.labelLarge)
                     DayBars(h.daily, p.daysInMonth, p.idealDailyMinor, cur)
                     TextAction(if (table) "Hide table" else "View as table") { table = !table }
                     if (table) DayTable(h.daily, cur)
                 }
             }
         }
-        item { TotalMoney(vm, accts, bal, onAccounts) }
         if (h.reviewCount > 0) item {
             Row(Modifier.fillMaxWidth().clip(SmallShape).background(t.snackBg).clickable(role = Role.Button, onClick = onReview).heightIn(min = 52.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Warning, null, tint = t.snackTx, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(10.dp))
@@ -93,52 +115,80 @@ fun HomeScreen(vm: MainVm, onReview: () -> Unit, onTxns: () -> Unit, onSettings:
     }
 }
 
-@Composable private fun RoundIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, desc: String, onClick: () -> Unit) {
-    val t = PT.c
-    Box(Modifier.size(48.dp).clip(SmallShape).background(t.surf).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = desc }, contentAlignment = Alignment.Center) {
-        Icon(icon, null, tint = t.tx, modifier = Modifier.size(22.dp))
+/** A number that keeps shrinking until it really fits on one line, so no digit is ever cut off. */
+@Composable
+private fun FitText(text: String, color: androidx.compose.ui.graphics.Color, baseSp: Float, weight: FontWeight, modifier: Modifier = Modifier, minSp: Float = 12f) {
+    var sp by remember(text, baseSp) { mutableStateOf(baseSp) }
+    Text(text, color = color, maxLines = 1, softWrap = false, modifier = modifier, fontSize = sp.sp, fontWeight = weight, lineHeight = (sp * 1.1f).sp,
+        letterSpacing = (-0.02f * sp).sp, onTextLayout = { if (it.hasVisualOverflow && sp > minSp) sp *= 0.92f })
+}
+
+/** The one number, on a solid theme-coloured tile. */
+@Composable
+private fun Hero(h: HomeState) {
+    val t = PT.c; val p = h.plan!!; val cur = h.currency
+    val under = -p.paceDeltaMinor
+    Column(Modifier.fillMaxWidth().clip(CardShape).background(t.pri).padding(horizontal = 20.dp, vertical = 20.dp)
+        .semantics(mergeDescendants = true) { contentDescription = "You can spend ${Money.format(h.canSpendMinor, cur)} today" }) {
+        Text("You can spend today", color = t.onPri.copy(alpha = .85f), style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.height(8.dp))
+        FitText(Money.format(h.canSpendMinor, cur), t.onPri, 52f, FontWeight.ExtraBold, Modifier.fillMaxWidth())
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(if (p.overPace) Icons.Rounded.Warning else Icons.Rounded.Check, null, tint = t.onPri, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(if (p.overPace) "${Money.format(p.paceDeltaMinor, cur)} over the ideal pace" else "${Money.format(under, cur)} under the ideal pace",
+                color = t.onPri, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+        }
     }
 }
 
+@Composable
+private fun Tile(label: String, value: String, sub: String, onClick: () -> Unit, modifier: Modifier = Modifier, warn: Boolean = false) {
+    val t = PT.c
+    Column(modifier.heightIn(min = 104.dp).clip(CardShape).background(t.surf).clickable(role = Role.Button, onClick = onClick).padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        Text(label, color = t.mut, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        Column {
+            FitText(value, t.tx, 22f, FontWeight.ExtraBold, Modifier.fillMaxWidth(), minSp = 13f)
+            Spacer(Modifier.height(3.dp))
+            Text(sub, color = if (warn) t.warn else t.mut, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+        }
+    }
+}
+
+private class MoneySummary(val total: Long, val home: String, val sub: String)
+
 /** All the money you hold, across accounts, in the home currency. Foreign accounts count only once a rate is set. */
 @Composable
-private fun TotalMoney(vm: MainVm, accts: List<AccountE>, bal: Map<String, Long>, onClick: () -> Unit) {
-    val t = PT.c
+private fun rememberTotalMoney(vm: MainVm, accts: List<AccountE>, bal: Map<String, Long>): MoneySummary {
     val home = vm.settings.value.currency
     val rates = com.aevonex.pursio.engine.Rates.parse(vm.prefs.rates)
     val live = accts.filter { !it.archived }
     fun conv(a: AccountE) = com.aevonex.pursio.engine.Rates.convert(bal[a.id] ?: 0L, a.currency, home, Money.digits(a.currency), Money.digits(home), rates)
-    val total = live.sumOf { conv(it) ?: 0L }
     val missing = live.count { conv(it) == null }
-    Row(Modifier.fillMaxWidth().clip(SmallShape).background(t.surf).clickable(role = Role.Button, onClick = onClick).heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text("Total money", color = t.mut, style = MaterialTheme.typography.labelLarge)
-            Text(if (live.isEmpty()) "No accounts yet" else "${live.size} ${if (live.size == 1) "account" else "accounts"}" + if (missing > 0) " \u00B7 $missing without a rate" else "", color = t.mut, style = MaterialTheme.typography.bodySmall)
-        }
-        Text(Money.format(total, home), color = if (total < 0) t.neg else t.tx, style = MaterialTheme.typography.titleLarge, maxLines = 1)
-        Icon(Icons.Rounded.ChevronRight, null, tint = t.mut)
-    }
+    val sub = if (live.isEmpty()) "No accounts yet" else "${live.size} ${if (live.size == 1) "account" else "accounts"}" + if (missing > 0) " \u00B7 $missing without a rate" else ""
+    return MoneySummary(live.sumOf { conv(it) ?: 0L }, home, sub)
 }
 
+private class DueSummary(val sum: Long, val sub: String, val soon: Boolean)
+
+/** What is still to pay this month (bills and EMI instalments) and what comes next. */
 @Composable
-private fun Headline(h: HomeState, vm: MainVm) {
-    val t = PT.c; val p = h.plan!!; val cur = h.currency
-    val under = -p.paceDeltaMinor
-    Column {
-        Text("You can spend today", color = t.mut, style = MaterialTheme.typography.bodyLarge)
-        Spacer(Modifier.height(4.dp))
-        Text(Money.format(h.canSpendMinor, cur), color = t.tx, style = MaterialTheme.typography.displayLarge, maxLines = 1, softWrap = false,
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "You can spend ${Money.format(h.canSpendMinor, cur)} today" })
-        Spacer(Modifier.height(6.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(if (p.overPace) Icons.Rounded.Warning else Icons.Rounded.Check, null, tint = if (p.overPace) t.warn else t.ok, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(if (p.overPace) "${Money.format(p.paceDeltaMinor, cur)} over the ideal pace" else "${Money.format(under, cur)} under the ideal pace",
-                color = if (p.overPace) t.warn else t.ok, style = MaterialTheme.typography.bodyMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-        }
-        Text((if (p.leftMinor >= 0) "${Money.format(p.leftMinor, cur)} left" else "${Money.format(-p.leftMinor, cur)} over budget") + " \u00B7 ${p.daysToGo} days to go", color = t.mut, style = MaterialTheme.typography.bodySmall)
-    }
+private fun rememberDue(vm: MainVm): DueSummary {
+    val bills by vm.bills.collectAsState(); val plans by vm.instalments.collectAsState()
+    val today = Dates.today(); val key = Dates.ymKey(today); val ym = YearMonth.from(today)
+    val items = bills.filter { it.dueIn(key) }.map { b ->
+        val m = if (b.onceMonth != 0) YearMonth.of(b.onceMonth / 100, b.onceMonth % 100) else ym
+        Triple(b.name, b.amountMinor, m.atDay(b.dueDay.coerceIn(1, 28)))
+    } + plans.filter { it.kind == "emi" && it.paid < it.months && it.lastPaidMonth != key }.map { Triple(it.name, it.amountMinor, ym.atDay(it.dayOfMonth.coerceIn(1, 28))) }
+    if (bills.isEmpty() && plans.none { it.kind == "emi" }) return DueSummary(0L, "No bills yet", false)
+    if (items.isEmpty()) return DueSummary(0L, "All paid", false)
+    val next = items.minBy { it.third }
+    val d = java.time.temporal.ChronoUnit.DAYS.between(today, next.third).toInt()
+    val whenText = when { d < 0 -> "overdue"; d == 0 -> "today"; d == 1 -> "tomorrow"; else -> "in $d days" }
+    return DueSummary(items.sumOf { it.second }, "${next.first} $whenText", d <= 3)
 }
+
 // HomeState lives in MainVm.kt
 typealias HomeState = com.aevonex.pursio.HomeState
 

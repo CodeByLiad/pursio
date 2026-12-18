@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pursio · Home, One number + Bento tiles</title>
+<style>
+:root{--ink:#16161a;--mut:#5d5d66}
+*{box-sizing:border-box;margin:0}
+body{font-family:"Schibsted Grotesk","Rubik",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#d9dbe3;color:var(--ink);padding:28px 20px 60px}
+body.dark{background:#0c0c0e;color:#f2f2f3}
+header{max-width:1500px;margin:0 auto 22px;display:flex;flex-wrap:wrap;gap:14px 28px;align-items:end;justify-content:space-between}
+h1{font-size:26px;letter-spacing:-.02em}
+header p{max-width:62ch;margin-top:6px;color:inherit;opacity:.72;font-size:14.5px;line-height:1.5}
+.themes{display:flex;gap:8px}
+.themes button{font:inherit;font-size:14px;font-weight:600;border:2px solid transparent;background:#fff;color:#16161a;border-radius:999px;padding:9px 16px;cursor:pointer}
+.themes button[aria-pressed=true]{border-color:#16161a}
+body.dark .themes button{background:#26262a;color:#f2f2f3}
+body.dark .themes button[aria-pressed=true]{border-color:#f2f2f3}
+.row{max-width:1500px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(368px,1fr));gap:44px 28px;justify-items:center}
+figure{width:368px}
+figcaption{margin-top:16px;font-size:14px;line-height:1.5}
+figcaption b{display:block;font-size:18px;letter-spacing:-.01em;margin-bottom:2px}
+figcaption em{font-style:normal;opacity:.7;display:block;margin-top:6px}
+
+/* themes: Porcelain (default), Rose (the owner's phone), Dark (shared charcoal base) */
+.phone{--bg:#ECEFF5;--surf:#fff;--line:#dfe2ea;--tx:#16161a;--mut:#5d5d66;--pri:#3452FF;--pri-t:#2a43d6;--acc:#FF5A36;--acc-on:#fff;--ok:#0f7a43;--warn:#b3541a;--neg:#c62828;--nav:#fff;--chip:#e3e7f1}
+body.rose .phone{--bg:#FBEEEE;--surf:#fff;--line:#efd9d9;--tx:#2a0f14;--mut:#6b4a50;--pri:#c0182f;--pri-t:#a8132a;--acc:#e8344e;--chip:#f6e0e1;--nav:#fff}
+body.dark .phone{--bg:#121214;--surf:#1b1b1e;--line:#2e2e33;--tx:#f2f2f3;--mut:#8f8f97;--pri:#6f86ff;--pri-t:#8da0ff;--acc:#ff6b45;--acc-on:#121214;--ok:#5fcf8c;--warn:#f0a35e;--neg:#ff8383;--nav:#26262a;--chip:#26262a}
+
+.phone{position:relative;width:368px;height:790px;border-radius:34px;background:var(--bg);color:var(--tx);overflow:hidden;box-shadow:0 0 0 9px #0b0b0d,0 18px 40px rgba(0,0,0,.28);font-size:14px}
+.scroll{position:absolute;inset:0;overflow-y:auto;padding:0 18px 130px;scrollbar-width:none}
+.scroll::-webkit-scrollbar{display:none}
+.sb{display:flex;justify-content:space-between;padding:12px 6px 0;font-size:13px;font-weight:600;height:34px}
+.sb i{font-style:normal;letter-spacing:1px}
+.top{display:flex;align-items:center;gap:10px;padding:10px 0 4px}
+.av{width:40px;height:40px;border-radius:50%;background:var(--pri);color:#fff;display:grid;place-items:center;font-weight:700;font-size:16px}
+.top small{display:block;color:var(--mut);font-size:12px}
+.top strong{font-size:16px}
+.top .sp{flex:1}
+.ib{width:40px;height:40px;border-radius:12px;background:var(--surf);display:grid;place-items:center}
+svg{display:block}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.card{background:var(--surf);border-radius:18px;padding:16px}
+.mut{color:var(--mut)}
+.num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+.big{font-weight:800;letter-spacing:-.035em;line-height:1}
+.ok{color:var(--ok)} .warn{color:var(--warn)} .neg{color:var(--neg)}
+.lbl{font-size:12.5px;color:var(--mut);font-weight:500}
+.sec{display:flex;justify-content:space-between;align-items:baseline;margin:20px 2px 8px}
+.sec b{font-size:15px}
+.sec a{font-size:13px;color:var(--pri-t);font-weight:600}
+.tx{display:flex;align-items:center;gap:12px;padding:11px 0}
+.tx+.tx{border-top:1px solid var(--line)}
+.tb{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none}
+.tx .n{flex:1;min-width:0}
+.tx .n b{display:block;font-size:14.5px}
+.tx .n span{font-size:12px;color:var(--mut)}
+.tx .a{font-weight:700;font-size:14.5px}
+.meter{height:8px;border-radius:5px;background:var(--line);position:relative}
+.meter i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:var(--pri)}
+.meter u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--tx);text-decoration:none}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;background:var(--chip);padding:7px 12px;font-size:12.5px;font-weight:600}
+.bills{display:flex;gap:10px;overflow:hidden}
+.bill{flex:none;width:136px;background:var(--surf);border-radius:16px;padding:12px}
+.bill b{display:block;font-size:14px;margin:6px 0 2px}
+.dot{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:var(--chip);color:var(--pri-t);font-weight:800;font-size:13px}
+.nav{position:absolute;left:12px;right:12px;bottom:14px;display:flex;gap:10px;align-items:center}
+.nav .bar{flex:1;height:62px;border-radius:31px;background:var(--nav);display:flex;padding:0 6px;box-shadow:0 6px 18px rgba(0,0,0,.1)}
+body.dark .nav .bar{box-shadow:none}
+.nav .t{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:600;color:var(--mut)}
+.nav .t.on{color:var(--pri-t)}
+.fab{width:58px;height:58px;border-radius:19px;background:var(--acc);color:var(--acc-on);display:grid;place-items:center}
+.ai{position:absolute;right:8px;bottom:104px;width:34px;height:34px;border-radius:50%;background:#7a5cff;color:#fff;display:grid;place-items:center}
+.ai .ic{width:17px;height:17px}
+.bars{display:flex;align-items:flex-end;gap:3px;height:70px}
+.bars i{flex:1;border-radius:3px;background:var(--line);min-height:3px}
+.bars i.p{background:var(--pri);opacity:.45;min-height:3px}
+.bars i.t{background:var(--acc)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{background:var(--surf);border-radius:18px;padding:14px;min-height:96px;display:flex;flex-direction:column;justify-content:space-between}
+.tile .v{font-size:22px;font-weight:800;letter-spacing:-.02em}
+.pay{width:36px;height:36px;border-radius:50%;border:2px solid var(--pri);color:var(--pri-t);display:grid;place-items:center;flex:none}
+.review{display:flex;align-items:center;gap:10px;border-radius:14px;background:var(--surf);padding:12px 14px;border:1px solid var(--line)}
+.review .ic{color:var(--warn)}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Pursio Home · One number + Bento tiles</h1>
+    <p>Your two picks combined: the calm big number from B and the tiles from D. Numbers are from your phone (৳1,642.85, ৳29,500 left, 14 days, ৳36,023.39); bills and the over-pace state are sample data. The header now scrolls away with the page, so nothing gets cut off under it. Switch colours at the right and scroll inside any phone.</p>
+  </div>
+  <div class="themes" role="group" aria-label="Colour theme">
+    <button data-t="" aria-pressed="true">Porcelain</button>
+    <button data-t="rose" aria-pressed="false">Rose (your phone)</button>
+    <button data-t="dark" aria-pressed="false">Dark</button>
+  </div>
+</header>
+<main class="row" id="row"></main>
+
+<script>
+const I = {
+  bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14.2 3h-4l-.4 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2l.4 2.6h4l.4-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"/>',
+  home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
+  plan:'<path d="M12 3v9h9a9 9 0 1 1-9-9z"/>',
+  bills:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+  more:'<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  spark:'<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',
+  chev:'<path d="M9 6l6 6-6 6"/>',
+  check:'<path d="M5 12l5 5 9-10"/>',
+  warn:'<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/>',
+  bus:'<rect x="5" y="4" width="14" height="13" rx="3"/><path d="M5 11h14M8 20v-3M16 20v-3"/>',
+  cash:'<rect x="3" y="7" width="18" height="11" rx="2"/><circle cx="12" cy="12.5" r="2.5"/>',
+  shape:'<path d="M12 4l5 8H7z"/><rect x="5" y="14" width="6" height="6" rx="1"/><circle cx="17" cy="17" r="3"/>',
+  wifi:'<path d="M3 9a14 14 0 0 1 18 0M6 12.5a9.5 9.5 0 0 1 12 0M9 16a5 5 0 0 1 6 0"/><path d="M12 19.5h.01"/>',
+  phone:'<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>',
+  home2:'<path d="M3 11l9-8 9 8v9H3z"/>',
+  table:'<path d="M4 6h16M4 12h16M4 18h16"/>'
+};
+const ic=(n,s)=>`<svg class="ic" viewBox="0 0 24 24" ${s?`style="width:${s}px;height:${s}px"`:''}>${I[n]}</svg>`;
+const status=()=>`<div class="sb"><span>12:59</span><i>▲ ◖ 48</i></div>`;
+const topbar=(greet='Good afternoon')=>`<div class="top"><div class="av">L</div><div><small>${greet}</small><strong>Liad</strong></div><div class="sp"></div><div class="ib">${ic('bell')}</div><div class="ib">${ic('gear')}</div></div>`;
+const nav=()=>`<div class="ai">${ic('spark')}</div><div class="nav"><div class="bar">
+ <div class="t on">${ic('home')}Home</div><div class="t">${ic('plan')}Plan</div><div class="t">${ic('bills')}Bills</div><div class="t">${ic('more')}More</div></div>
+ <div class="fab">${ic('plus')}</div></div>`;
+const txs=(n=3,hue=true)=>{
+  const rows=[
+   ['Allowance','Allowance · Today, 3:38 AM','+৳500.00','ok','cash','#dcefe9','#2f5b52'],
+   ['Transport','Transport · Today, 1:15 AM','−৳500.00','neg','bus','#e9e3f3','#4f4170'],
+   ['Salary','Repeat · 1 Dec, 12:00 PM','+৳30,000.00','ok','shape','#f1e4e4','#6b3a3a']].slice(0,n);
+  return rows.map(r=>`<div class="tx"><div class="tb" style="background:${r[5]};color:${r[6]}">${ic(r[4])}</div><div class="n"><b>${r[0]}</b><span>${r[1]}</span></div><div class="a num ${r[3]}">${r[2]}</div></div>`).join('');
+};
+const bars=()=>{ // days 1-31, today = 18, one real expense (500) on day 18
+  let h='';for(let d=1;d<=31;d++){h+= d<18?'<i style="height:3px"></i>': d==18?'<i class="t" style="height:48px"></i>':'<i class="p" style="height:3px"></i>'}
+  return `<div class="bars">${h}</div>`;
+};
+
+/* A. Ring gauge */
+const A=()=>{
+  const r=96,c=2*Math.PI*r,frac=.983; // 29,500 of 30,000 left
+  return `<div class="scroll">${status()}${topbar()}
+  <div style="display:grid;place-items:center;margin:14px 0 2px;position:relative">
+    <svg width="250" height="250" viewBox="0 0 250 250"><circle cx="125" cy="125" r="${r}" fill="none" stroke="var(--line)" stroke-width="16"/><circle cx="125" cy="125" r="${r}" fill="none" stroke="var(--pri)" stroke-width="16" stroke-linecap="round" stroke-dasharray="${c*frac} ${c}" transform="rotate(-90 125 125)"/></svg>
+    <div style="position:absolute;text-align:center"><div class="lbl">You can spend today</div><div class="big num" style="font-size:36px;margin:6px 0 4px">৳1,642.85</div><div class="lbl">৳29,500 of ৳30,000 left</div></div>
+  </div>
+  <div style="display:flex;justify-content:center;margin:2px 0 14px"><span class="chip ok">${ic('check',16)}৳16,919.35 under the ideal pace</span></div>
+  <div class="card" style="padding:4px 16px">
+    ${[['Month budget','৳30,000.00',''],['Spent so far','৳500.00',''],['Bills still to pay','৳6,500.00','3 bills'],['Per day, 14 days to go','৳1,642.85','']].map(x=>`<div class="tx" style="justify-content:space-between"><div class="n"><b style="font-weight:600">${x[0]}</b>${x[2]?`<span>${x[2]}</span>`:''}</div><div class="a num">${x[1]}</div></div>`).join('')}
+  </div>
+  <div class="card" style="margin-top:10px;display:flex;align-items:center;justify-content:space-between"><div><div class="lbl">Total money · 1 account</div><div class="num" style="font-weight:800;font-size:22px;margin-top:3px">৳36,023.39</div></div>${ic('chev')}</div>
+  <div class="sec"><b>Recent</b><a>View all</a></div><div class="card" style="padding:4px 16px">${txs(3)}</div>
+  </div>${nav()}`;
+};
+
+/* B. One calm number */
+const B=()=>`<div class="scroll">${status()}${topbar()}
+  <div style="margin-top:34px"><div class="mut" style="font-size:15px">You can spend today</div>
+  <div class="big num" style="font-size:68px;margin:10px 0 14px">৳1,642.85</div>
+  <div style="display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600" class="ok">${ic('check',18)}Comfortably under pace</div>
+  <div class="mut" style="margin-top:4px;font-size:14px">৳29,500 left for 14 days</div></div>
+  <div style="margin-top:30px"><div class="meter"><i style="width:1.7%"></i><u style="left:57.9%"></u></div>
+  <div style="display:flex;justify-content:space-between;margin-top:8px" class="lbl"><span>Day 1</span><span>Ideal by today</span><span>Day 31</span></div></div>
+  <div style="display:flex;gap:8px;margin-top:26px;flex-wrap:wrap"><span class="chip">${ic('bills',16)}3 bills · ৳6,500</span><span class="chip">Total ৳36,023.39</span></div>
+  <div class="sec" style="margin-top:34px"><b>Recent</b><a>View all</a></div>${txs(3)}
+  </div>${nav()}`;
+
+/* C. Cards with a coming-up strip */
+const C=()=>`<div class="scroll">${status()}${topbar()}
+  <div class="card" style="margin-top:10px">
+    <div style="display:flex;justify-content:space-between;align-items:start"><div><div class="lbl">You can spend today</div><div class="big num" style="font-size:40px;margin-top:8px">৳1,642.85</div></div><span class="chip ok" style="margin-top:2px">${ic('check',14)}Under pace</span></div>
+    <div style="margin:14px 0 8px">${bars()}</div>
+    <div style="display:flex;justify-content:space-between" class="lbl"><span>Day 1</span><span>Today</span><span>Day 31</span></div>
+    <div class="lbl" style="margin-top:10px;border-top:1px solid var(--line);padding-top:10px">৳29,500 left · 14 days to go · <span class="ok">৳16,919.35 under the ideal pace</span></div>
+  </div>
+  <div class="sec"><b>Coming up</b><a>Bills</a></div>
+  <div class="bills">
+    <div class="bill"><div class="dot">${ic('wifi',16)}</div><b>Internet</b><span class="lbl">In 3 days</span><div class="num" style="font-weight:800;margin-top:6px">৳1,500</div></div>
+    <div class="bill"><div class="dot">${ic('phone',16)}</div><b>Mobile</b><span class="lbl">In 6 days</span><div class="num" style="font-weight:800;margin-top:6px">৳500</div></div>
+    <div class="bill"><div class="dot">${ic('home2',16)}</div><b>Rent</b><span class="lbl">In 12 days</span><div class="num" style="font-weight:800;margin-top:6px">৳4,500</div></div>
+  </div>
+  <div class="card" style="margin-top:12px;display:flex;align-items:center;justify-content:space-between"><div><div class="lbl">Total money</div><div class="num" style="font-weight:800;font-size:22px;margin-top:3px">৳36,023.39</div></div><span class="lbl">1 account ${ic('chev',16)}</span></div>
+  <div class="sec"><b>Recent</b><a>View all</a></div><div class="card" style="padding:4px 16px">${txs(2)}</div>
+  </div>${nav()}`;
+
+/* D. Bento tiles */
+const D=()=>`<div class="scroll">${status()}${topbar()}
+  <div class="card" style="margin-top:10px;background:var(--pri);color:#fff;padding:20px">
+    <div style="opacity:.85;font-size:13px;font-weight:500">You can spend today</div>
+    <div class="big num" style="font-size:52px;margin:10px 0 12px">৳1,642.85</div>
+    <div style="display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600">${ic('check',16)}৳16,919.35 under the ideal pace</div>
+  </div>
+  <div class="two" style="margin-top:10px">
+    <div class="tile"><span class="lbl">Left this month</span><div><div class="v num">৳29,500</div><span class="lbl">14 days to go</span></div></div>
+    <div class="tile"><span class="lbl">Total money</span><div><div class="v num">৳36,023</div><span class="lbl">1 account</span></div></div>
+    <div class="tile"><span class="lbl">Bills to pay</span><div><div class="v num">৳6,500</div><span class="lbl warn">Internet in 3 days</span></div></div>
+    <div class="tile"><span class="lbl">Spent so far</span><div><div class="v num">৳500</div><span class="lbl">of ৳30,000</span></div></div>
+  </div>
+  <div class="card" style="margin-top:10px"><div class="lbl" style="margin-bottom:10px">Spending by day</div>${bars()}</div>
+  <div class="sec"><b>Recent</b><a>View all</a></div><div class="card" style="padding:4px 16px">${txs(2)}</div>
+  </div>${nav()}`;
+
+/* E. Today feed */
+const E=()=>`<div class="scroll">${status()}${topbar()}
+  <div style="display:flex;align-items:baseline;justify-content:space-between;margin:18px 2px 0"><div><div class="lbl">Spend today</div><div class="big num" style="font-size:34px;margin-top:6px">৳1,642.85</div></div><div style="text-align:right"><div class="ok" style="font-weight:700;font-size:13.5px">${ic('check',14)} Under pace</div><div class="lbl" style="margin-top:3px">৳29,500 left · 14 days</div></div></div>
+  <div class="meter" style="margin:14px 2px 0"><i style="width:1.7%"></i><u style="left:57.9%"></u></div>
+  <div class="sec"><b>Needs you today</b></div>
+  <div class="card" style="padding:4px 16px">
+    <div class="tx"><div class="tb" style="background:var(--chip);color:var(--pri-t)">${ic('wifi')}</div><div class="n"><b>Internet</b><span class="warn">Due in 3 days</span></div><div class="a num">৳1,500</div><div class="pay">${ic('check',18)}</div></div>
+    <div class="tx"><div class="tb" style="background:var(--chip);color:var(--pri-t)">${ic('phone')}</div><div class="n"><b>Mobile</b><span>Due in 6 days</span></div><div class="a num">৳500</div><div class="pay">${ic('check',18)}</div></div>
+  </div>
+  <div class="review" style="margin-top:10px">${ic('warn')}<div style="flex:1"><b style="font-size:13.5px">1 payment to review</b><div class="lbl">From a notification</div></div><a style="color:var(--pri-t);font-weight:700;font-size:13px">Review</a></div>
+  <div class="sec"><b>Today</b><a>View all</a></div><div class="card" style="padding:4px 16px">${txs(2)}</div>
+  <div class="card" style="margin-top:12px;display:flex;align-items:center;justify-content:space-between"><div><div class="lbl">Total money · 1 account</div><div class="num" style="font-weight:800;font-size:20px;margin-top:3px">৳36,023.39</div></div>${ic('chev')}</div>
+  </div>${nav()}`;
+
+
+const meterBlock=(pct,ideal)=>`<div class="meter"><i style="width:${pct}%"></i><u style="left:${ideal}%"></u></div>
+  <div style="display:flex;justify-content:space-between;margin-top:8px" class="lbl"><span>Day 1</span><span>Ideal by today</span><span>Day 31</span></div>`;
+const tile=(l,v,sub,subCls='')=>`<div class="tile"><span class="lbl">${l}</span><div><div class="v num">${v}</div><span class="lbl ${subCls}">${sub}</span></div></div>`;
+const FA=()=>`<div class="scroll">${status()}${topbar()}
+  <div style="margin-top:26px"><div class="mut" style="font-size:15px">You can spend today</div>
+  <div class="big num" style="font-size:64px;margin:10px 0 14px">৳1,642.85</div>
+  <div style="display:flex;align-items:center;gap:7px;font-size:14.5px;font-weight:600" class="ok">${ic('check',17)}৳16,919.35 under the ideal pace</div>
+  <div class="mut" style="margin-top:4px;font-size:13.5px">৳29,500.00 left · 14 days to go</div></div>
+  <div style="margin-top:24px">${meterBlock(1.7,57.9)}</div>
+  <div class="two" style="margin-top:22px">
+    ${tile('Left this month','৳29,500','of ৳30,000')}${tile('Total money','৳36,023','1 account')}
+    ${tile('Bills to pay','৳6,500','Internet in 3 days','warn')}${tile('Spent so far','৳500','1.7% of budget')}
+  </div>
+  <div class="card" style="margin-top:10px"><div style="display:flex;justify-content:space-between"><span class="lbl">Spending by day</span><a class="lbl" style="color:var(--pri-t);font-weight:600">View as table</a></div><div style="margin-top:10px">${bars()}</div></div>
+  <div class="sec"><b>Recent</b><a>View all</a></div><div class="card" style="padding:4px 16px">${txs(3)}</div>
+  </div>${nav()}`;
+/* over pace state */
+const FB=()=>`<div class="scroll">${status()}${topbar()}
+  <div style="margin-top:26px"><div class="mut" style="font-size:15px">You can spend today</div>
+  <div class="big num" style="font-size:64px;margin:10px 0 14px">৳842.10</div>
+  <div style="display:flex;align-items:center;gap:7px;font-size:14.5px;font-weight:600" class="warn">${ic('warn',17)}৳3,200.00 over the ideal pace</div>
+  <div class="mut" style="margin-top:4px;font-size:13.5px">৳11,800.00 left · 14 days to go</div></div>
+  <div class="review" style="margin-top:16px;align-items:flex-start"><div style="flex:1"><b style="font-size:13.5px">Limit lowered from ৳1,050.00</b><div class="lbl" style="margin-top:2px">Spending is over pace, so each of the next 14 days is ৳207.90 lower.</div></div></div>
+  <div style="margin-top:22px">${meterBlock(60.7,57.9)}</div>
+  <div class="two" style="margin-top:22px">
+    ${tile('Left this month','৳11,800','of ৳30,000')}${tile('Total money','৳36,023','1 account')}
+    ${tile('Bills to pay','৳6,500','Internet in 3 days','warn')}${tile('Spent so far','৳18,200','60.7% of budget','warn')}
+  </div>
+  <div class="sec"><b>Recent</b><a>View all</a></div><div class="card" style="padding:4px 16px">${txs(2)}</div>
+  </div>${nav()}`;
+/* no budget yet */
+const FC=()=>`<div class="scroll">${status()}${topbar()}
+  <div class="card" style="margin-top:22px;padding:22px"><b style="font-size:19px">Set a monthly budget</b><div class="mut" style="margin:6px 0 16px;line-height:1.45">Pursio turns it into one number: what you can spend today.</div><div style="background:var(--acc);color:var(--acc-on);border-radius:14px;padding:14px;text-align:center;font-weight:700">Set budget</div></div>
+  <div class="two" style="margin-top:12px">
+    ${tile('Total money','৳36,023','1 account')}${tile('Bills to pay','৳6,500','Internet in 3 days','warn')}
+  </div>
+  <div class="sec"><b>Recent</b><a>View all</a></div><div class="card" style="padding:4px 16px">${txs(3)}</div>
+  </div>${nav()}`;
+const concepts=[
+ ['Your pick · normal day','The big number first, then four tiles.','The calm number from B on top, with its one-line status and a month bar that shows where you are against where you should be. The bento tiles from D sit right under it: left, total money, bills, spent. The day bars drop into a quiet card below.','Every tile opens its screen: Total money opens Net worth, Bills opens Bills, Spent opens the budget.',FA],
+ ['Same screen · over pace','What it looks like when spending runs ahead.','The status turns amber with a warning icon and words (never colour alone). A short note explains why today\'s number dropped. The bar fill passes the ideal marker.','The "Spent so far" tile turns amber too.',FB],
+ ['Same screen · no budget yet','First run, before a budget exists.','Instead of a number there is one card asking for a budget. The two tiles that do not need a budget (Total money, Bills to pay) still show.','Nothing is hidden or broken while the budget is empty.',FC]
+];
+document.getElementById('row').innerHTML=concepts.map(c=>`<figure><div class="phone">${c[4]()}</div><figcaption><b>${c[0]}</b>${c[1]}<em>${c[2]}</em><em>${c[3]}</em></figcaption></figure>`).join('');
+document.querySelectorAll('.themes button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.themes button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  document.body.className=b.dataset.t;
+});
+</script>
+</body>
+</html>
