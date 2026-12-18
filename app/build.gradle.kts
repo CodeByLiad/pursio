@@ -14,8 +14,8 @@ android {
         applicationId = "com.aevonex.pursio"
         minSdk = 26
         targetSdk = 35
-        versionCode = 11
-        versionName = "0.4.4"
+        versionCode = 12
+        versionName = "0.4.5"
     }
     // "full" adds the optional on-device model runtime (a prebuilt Google library). "foss" leaves it out entirely
     // and is the build F-Droid makes: nothing prebuilt except SQLCipher.

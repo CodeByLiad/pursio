@@ -1,0 +1,1 @@
+Accounts is now a tab. Tap an account to see only its transactions. Every expense, income, bill and EMI lets you choose which account it uses. Plan merges Bills and Savings, with a bottom-sheet add menu and proper buttons, and Home is redesigned with bento tiles.
