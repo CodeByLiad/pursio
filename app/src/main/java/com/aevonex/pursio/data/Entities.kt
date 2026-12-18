@@ -15,6 +15,8 @@ import java.util.UUID
     val dayOfMonth: Int = 1, val rateBp: Int = 0, val startAt: Long = System.currentTimeMillis(),
     /** yyyymm of the month whose instalment was last marked paid, 0 if none. */
     val lastPaidMonth: Int = 0,
+    /** The account each instalment is paid from; the first account when empty. */
+    val accountId: String? = null,
 )
 
 fun newId(): String = UUID.randomUUID().toString()
@@ -57,6 +59,8 @@ data class TxnE(
     val categoryId: String? = null, val lastPaidMonth: Int = 0,
     /** yyyymm of the one month this bill belongs to, or 0 when it repeats every month. */
     val onceMonth: Int = 0,
+    /** The account the money comes out of when this bill is paid; the first account when empty. */
+    val accountId: String? = null,
 )
 
 /** True when this bill still needs paying or skipping in month [key]. A one-off bill stays due (overdue) until it is dealt with, and is not due before its month. */

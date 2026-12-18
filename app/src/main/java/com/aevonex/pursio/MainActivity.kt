@@ -28,8 +28,18 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Group
+import androidx.compose.material.icons.rounded.Receipt
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.PieChart
+import androidx.compose.material.icons.rounded.Savings
+import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.Add
 import com.aevonex.pursio.ui.components.AiButton
 import com.aevonex.pursio.ui.components.AppTopBar
+import com.aevonex.pursio.ui.components.AddOpt
+import com.aevonex.pursio.ui.components.AddSheet
 import com.aevonex.pursio.ui.components.BentoNav
 import com.aevonex.pursio.ui.components.Tab
 import com.aevonex.pursio.ui.screens.*
@@ -110,7 +120,7 @@ private fun AppRoot(vm: MainVm) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route ?: "home"
-    val tabs = mapOf("home" to Tab.Home, "plan" to Tab.Plan, "bills" to Tab.Bills, "more" to Tab.More)
+    val tabs = mapOf("home" to Tab.Home, "plan" to Tab.Plan, "more" to Tab.More)
     val tab = tabs[route]
     val st by vm.settings.collectAsState()
     fun go(r: String) = nav.navigate(r) { launchSingleTop = true }
@@ -118,14 +128,23 @@ private fun AppRoot(vm: MainVm) {
     fun back() { nav.popBackStack() }
     val rev by vm.reviews.collectAsState()
     val seg by vm.billsSeg.collectAsState()
+    val planSeg by vm.planSeg.collectAsState()
     val title = when (tab) { Tab.Home -> "Pursio"; Tab.Plan -> "Plan"; Tab.Bills -> "Bills"; Tab.More -> "More"; null -> "" }
     // What the + button offers on each tab. One option goes straight there; several open a small menu.
-    val addOptions = when (tab) {
-        Tab.Plan -> listOf("goal/new" to "New savings goal", "cat/new" to "New category", "plan/new" to "New EMI, DPS or FDR")
-        Tab.Bills -> when (seg) { 0 -> listOf("bill/new" to "New bill", "plan/new" to "New EMI or loan"); 1 -> listOf("repeat/new" to "New repeating item"); else -> listOf("debt/new" to "New debt or loan") }
-        else -> listOf("add" to "Add transaction")
+    val ic = androidx.compose.material.icons.Icons.Rounded // icons come from the rounded set imported below
+    val addOptions = when {
+        tab == Tab.Plan && planSeg == 1 && seg == 1 -> listOf(AddOpt("repeat/new", "New repeating item", "", ic.Repeat))
+        tab == Tab.Plan && planSeg == 1 && seg == 2 -> listOf(AddOpt("debt/new", "New debt or loan", "", ic.Group))
+        tab == Tab.Plan -> listOf(
+            AddOpt("bill/new", "Bill", "Rent, internet, or a one-off payment", ic.Receipt),
+            AddOpt("plan/new/emi", "EMI or loan", "Track what you still owe", ic.PhoneAndroid),
+            AddOpt("cat/new", "Spending category", "Set a monthly limit for food, transport and more", ic.PieChart),
+            AddOpt("goal/new", "Savings goal", "Save up for something, like a laptop", ic.Savings),
+            AddOpt("plan/new/dps", "DPS or FDR", "Track a bank deposit and what it will grow to", ic.AccountBalance),
+        )
+        else -> listOf(AddOpt("add", "Add transaction", "", ic.Add))
     }
-    val addLabel = if (addOptions.size == 1) addOptions[0].second else "Add"
+    val addLabel = if (addOptions.size == 1) addOptions[0].label else "Add"
     var addMenu by remember { mutableStateOf(false) }
     val isTab = { r: String? -> r == "home" || r == "plan" || r == "bills" || r == "more" }
     // The tab bar lives inside each tab screen so it moves with it; the fixed bar never leaves the screen while scrolling.
@@ -150,9 +169,9 @@ private fun AppRoot(vm: MainVm) {
             exitTransition = { slideOutHorizontally(tween(220, easing = ease)) { -(it * .12f).toInt() } + fadeOut(tween(140)) },
             popEnterTransition = { slideInHorizontally(tween(240, easing = ease)) { -(it * .12f).toInt() } + fadeIn(tween(150)) },
             popExitTransition = { slideOutHorizontally(tween(220, easing = ease)) { (it * .32f).toInt() } + fadeOut(tween(140)) }) {
-            composable("home", enterTransition = { tabEnter() }, exitTransition = { tabExit() }, popEnterTransition = { tabEnter() }, popExitTransition = { tabExit() }) { TabFrame(Tab.Home, fixedBar = false) { HomeScreen(vm, onReview = { go("review") }, onTxns = { go("txns") }, onSettings = { go("settings") }, onNotifications = { go("review") }, onBudget = { go("budget") }, onEdit = { go("tx/$it") }, onAccounts = { go("networth") }, onBills = { vm.billsSeg.value = 0; goTab("bills") }, header = { val me by vm.settings.collectAsState(); AppTopBar("Pursio", true, rev.size, { go("review") }, { go("settings") }, me.profileName, me.avatarVersion, { go("settings/profile") }) }) } }
-            composable("plan", enterTransition = { tabEnter() }, exitTransition = { tabExit() }, popEnterTransition = { tabEnter() }, popExitTransition = { tabExit() }) { TabFrame(Tab.Plan) { PlanScreen(vm, onGoal = { go("goal/${it ?: "new"}") }, onBudget = { go("budget") }, onAi = { go("ai") }, onCategories = { go("categories") }, onCategory = { go("cat/$it") }, onRepeating = { vm.billsSeg.value = 1; goTab("bills") }, onBills = { vm.billsSeg.value = 0; goTab("bills") }) } }
-            composable("bills", enterTransition = { tabEnter() }, exitTransition = { tabExit() }, popEnterTransition = { tabEnter() }, popExitTransition = { tabExit() }) { TabFrame(Tab.Bills) { BillsScreen(vm, onBill = { go("bill/${it ?: "new"}") }, onPlan = { go("plan/${it ?: "new"}") }, onRepeat = { id, kind -> go("repeat/${id ?: "new"}/$kind") }, onDebt = { go("debt/$it") }) } }
+            composable("home", enterTransition = { tabEnter() }, exitTransition = { tabExit() }, popEnterTransition = { tabEnter() }, popExitTransition = { tabExit() }) { TabFrame(Tab.Home, fixedBar = false) { HomeScreen(vm, onReview = { go("review") }, onTxns = { go("txns") }, onSettings = { go("settings") }, onNotifications = { go("review") }, onBudget = { go("budget") }, onEdit = { go("tx/$it") }, onAccounts = { go("networth") }, onBills = { vm.billsSeg.value = 0; vm.planSeg.value = 1; goTab("plan") }, header = { val me by vm.settings.collectAsState(); AppTopBar("Pursio", true, rev.size, { go("review") }, { go("settings") }, me.profileName, me.avatarVersion, { go("settings/profile") }) }) } }
+            composable("plan", enterTransition = { tabEnter() }, exitTransition = { tabExit() }, popEnterTransition = { tabEnter() }, popExitTransition = { tabExit() }) { TabFrame(Tab.Plan) { PlanScreen(vm, onGoal = { go("goal/${it ?: "new"}") }, onBudget = { go("budget") }, onAi = { go("ai") }, onCategories = { go("categories") }, onCategory = { go("cat/$it") },
+                onBill = { go("bill/${it ?: "new"}") }, onPlanItem = { go("plan/${it ?: "new"}") }, onRepeat = { id, kind -> go("repeat/${id ?: "new"}/$kind") }, onDebt = { go("debt/$it") }) } }
             composable("more", enterTransition = { tabEnter() }, exitTransition = { tabExit() }, popEnterTransition = { tabEnter() }, popExitTransition = { tabExit() }) { TabFrame(Tab.More) { MoreScreen(vm) { go(it) } } }
             composable("add") { AddTxnScreen(vm, null, { go("cat/new") }) { back() } }
             composable("tx/{id}") { AddTxnScreen(vm, it.arguments?.getString("id"), { go("cat/new") }) { back() } }
@@ -164,6 +183,7 @@ private fun AppRoot(vm: MainVm) {
             composable("repeat/{id}/{kind}") { RepeatEditScreen(vm, it.arguments?.getString("id")?.takeIf { s -> s != "new" }, it.arguments?.getString("kind"), { go("cat/new") }) { back() } }
             composable("debt/{id}") { DebtScreen(vm, it.arguments?.getString("id") ?: "new") { back() } }
             composable("plans") { PlansScreen(vm, { back() }) { go("plan/${it ?: "new"}") } }
+            composable("plan/new/{kind}") { PlanEditScreen(vm, null, it.arguments?.getString("kind")) { back() } }
             composable("plan/{id}") { PlanEditScreen(vm, it.arguments?.getString("id")?.takeIf { s -> s != "new" }) { back() } }
             composable("networth") { NetWorthScreen(vm) { back() } }
             composable("categories") { CategoriesScreen(vm, { back() }) { go("cat/$it") } }
@@ -185,12 +205,8 @@ private fun AppRoot(vm: MainVm) {
         }
         AnimatedVisibility(tab != null, Modifier.fillMaxSize(), enter = fadeIn(tween(160)), exit = fadeOut(tween(100))) {
             Box(Modifier.fillMaxSize()) {
-                BentoNav(tab ?: lastTab, { goTab(it.name.lowercase()) }, { if (addOptions.size == 1) go(addOptions[0].first) else addMenu = true }, addLabel, Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
-                Box(Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(end = androidx.compose.ui.unit.Dp(14f), bottom = androidx.compose.ui.unit.Dp(84f)).size(androidx.compose.ui.unit.Dp(1f))) {
-                    androidx.compose.material3.DropdownMenu(addMenu, { addMenu = false }) {
-                        addOptions.forEach { (route, label) -> androidx.compose.material3.DropdownMenuItem({ androidx.compose.material3.Text(label) }, { addMenu = false; go(route) }) }
-                    }
-                }
+                BentoNav(tab ?: lastTab, { goTab(it.name.lowercase()) }, { if (addOptions.size == 1) go(addOptions[0].route) else addMenu = true }, addLabel, Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
+                if (addMenu && addOptions.size > 1) AddSheet(addOptions, { addMenu = false }) { addMenu = false; go(it) }
                 AiButton({ go("ai") }, st.let { vm.prefs.aiButtonSide }, vm.prefs.aiButtonY, { side, y -> vm.prefs.aiButtonSide = side; vm.prefs.aiButtonY = y }, Modifier.fillMaxSize())
             }
         }

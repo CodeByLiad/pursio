@@ -170,11 +170,11 @@ private fun rememberTotalMoney(vm: MainVm, accts: List<AccountE>, bal: Map<Strin
     return MoneySummary(live.sumOf { conv(it) ?: 0L }, home, sub)
 }
 
-private class DueSummary(val sum: Long, val sub: String, val soon: Boolean)
+internal class DueSummary(val sum: Long, val sub: String, val soon: Boolean)
 
 /** What is still to pay this month (bills and EMI instalments) and what comes next. */
 @Composable
-private fun rememberDue(vm: MainVm): DueSummary {
+internal fun rememberDue(vm: MainVm): DueSummary {
     val bills by vm.bills.collectAsState(); val plans by vm.instalments.collectAsState()
     val today = Dates.today(); val key = Dates.ymKey(today); val ym = YearMonth.from(today)
     val items = bills.filter { it.dueIn(key) }.map { b ->

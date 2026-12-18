@@ -78,6 +78,8 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     val chatMsgs = repo.chatMsgs.keep(emptyList())
     /** Which tab of the Bills hub is open: 0 bills, 1 repeating, 2 debts. The + button follows it. */
     val billsSeg = MutableStateFlow(0)
+    /** Which part of the Plan tab is showing: 0 Budget, 1 Bills, 2 Savings. */
+    val planSeg = MutableStateFlow(0)
     fun payDebt(d: DebtE, minor: Long) = viewModelScope.launch { repo.payDebt(d, minor, debtPayments.value.filter { it.debtId == d.id }.sumOf { it.amountMinor }) }
     fun removeDebtPayment(d: DebtE, id: String) = viewModelScope.launch { repo.removeDebtPayment(d, id) }
     fun saveCategory(c: CategoryE) = viewModelScope.launch { repo.saveCategory(c) }
@@ -212,7 +214,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     fun payInstalment(i: com.aevonex.pursio.data.InstalmentE) = viewModelScope.launch {
         if (i.paid >= i.months) return@launch
         repo.saveInstalment(i.copy(paid = i.paid + 1, lastPaidMonth = Dates.ymKey(Dates.today())))
-        if (i.kind == "emi") accounts.value.firstOrNull { !it.archived }?.let { repo.addTxn(TxnE(accountId = it.id, kind = "expense", amountMinor = i.amountMinor, categoryId = null, merchant = i.name, note = "Instalment ${i.paid + 1} of ${i.months}", occurredAt = System.currentTimeMillis(), source = "manual")) }
+        if (i.kind == "emi") payFrom(i.accountId)?.let { repo.addTxn(TxnE(accountId = it.id, kind = "expense", amountMinor = i.amountMinor, categoryId = null, merchant = i.name, note = "Instalment ${i.paid + 1} of ${i.months}", occurredAt = System.currentTimeMillis(), source = "manual")) }
     }
     fun deleteGoal(id: String) = viewModelScope.launch { repo.deleteGoal(id) }
     fun contribute(g: GoalE, minor: Long) = viewModelScope.launch { repo.contribute(g, minor) }
@@ -220,7 +222,9 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     fun deleteBill(id: String) = viewModelScope.launch { repo.deleteBill(id) }
     val billEvents = repo.billEvents.keep(emptyList())
     fun skipBill(b: BillE) = viewModelScope.launch { repo.skipBill(b) }
-    fun payBill(b: BillE) = viewModelScope.launch { accounts.value.firstOrNull()?.let { repo.payBill(b, it.id) } }
+    /** The account a bill or EMI is paid from: the one chosen when it was set up, or the first open account. */
+    private fun payFrom(chosen: String?) = accounts.value.firstOrNull { it.id == chosen && !it.archived } ?: accounts.value.firstOrNull { !it.archived }
+    fun payBill(b: BillE) = viewModelScope.launch { payFrom(b.accountId)?.let { repo.payBill(b, it.id) } }
     fun saveDebt(d: DebtE) = viewModelScope.launch { repo.saveDebt(d) }
     fun deleteDebt(id: String) = viewModelScope.launch { repo.deleteDebt(id) }
     fun saveAccount(a: AccountE) = viewModelScope.launch { repo.saveAccount(a) }

@@ -28,6 +28,7 @@ import com.aevonex.pursio.core.Dates
 import com.aevonex.pursio.core.Money
 import com.aevonex.pursio.data.*
 import com.aevonex.pursio.engine.BudgetEngine
+import com.aevonex.pursio.engine.Instalments
 import com.aevonex.pursio.ui.components.*
 import com.aevonex.pursio.ui.theme.PT
 import com.aevonex.pursio.ui.theme.neg
@@ -80,7 +81,7 @@ fun TxnsScreen(vm: MainVm, onBack: () -> Unit, onEdit: (String) -> Unit) {
 
 // ---------------------------------------------------------------- Plan: budget + goals
 @Composable
-fun PlanScreen(vm: MainVm, onGoal: (String?) -> Unit, onBudget: () -> Unit, onAi: () -> Unit, onCategories: () -> Unit, onRepeating: () -> Unit = {}, onBills: () -> Unit = {}, onCategory: (String) -> Unit = {}) {
+private fun BudgetPane(vm: MainVm, onBudget: () -> Unit, onAi: () -> Unit, onCategories: () -> Unit, onRepeating: () -> Unit, onBills: () -> Unit, onCategory: (String) -> Unit) {
     val t = PT.c
     val cur = vm.settings.value.currency
     val bills by vm.bills.collectAsState()
@@ -123,6 +124,19 @@ fun PlanScreen(vm: MainVm, onGoal: (String?) -> Unit, onBudget: () -> Unit, onAi
                 }
             }
         }
+        item {
+            val due = rememberDue(vm)
+            if (due.sum > 0) PCard(onClick = onBills) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Receipt, null, tint = if (due.soon) t.warn else t.priText, modifier = Modifier.size(24.dp)); Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Next bill: ${due.sub}", color = t.tx, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                        Text("${Money.format(due.sum, cur)} still to pay this month", color = t.mut, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Icon(Icons.Rounded.ChevronRight, null, tint = t.mut)
+                }
+            }
+        }
         item { VioletButton("Ask AI to plan my month", onAi) }
         item { Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { SectionLabel("Categories") }; TextAction("Manage", onCategories) } }
         // Only the categories that are actually part of this month: something was spent in them,
@@ -140,6 +154,58 @@ fun PlanScreen(vm: MainVm, onGoal: (String?) -> Unit, onBudget: () -> Unit, onAi
             val lim = budgets.firstOrNull { it.categoryId == c.id }?.limitMinor
             val spent = spentBy[c.id] ?: 0L
             CatBudgetRow(c, spent, lim, cur, { onCategory(c.id) }) { amt -> vm.setCategoryBudget(c.id, amt) }
+        }
+    }
+}
+
+
+/** Plan tab: one switch for the three things that make up a plan. Budget, the bills and EMIs you must pay, and what you put away. */
+@Composable
+fun PlanScreen(vm: MainVm, onGoal: (String?) -> Unit, onBudget: () -> Unit, onAi: () -> Unit, onCategories: () -> Unit, onCategory: (String) -> Unit,
+    onBill: (String?) -> Unit, onPlanItem: (String?) -> Unit, onRepeat: (String?, String) -> Unit, onDebt: (String) -> Unit) {
+    val t = PT.c
+    val seg by vm.planSeg.collectAsState()
+    Column(Modifier.fillMaxSize().background(t.bg)) {
+        SegPills(listOf("0" to "Budget", "1" to "Bills", "2" to "Savings"), seg.toString(), Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) { vm.planSeg.value = it.toInt() }
+        when (seg) {
+            0 -> BudgetPane(vm, onBudget, onAi, onCategories, onRepeating = { vm.billsSeg.value = 1; vm.planSeg.value = 1 }, onBills = { vm.billsSeg.value = 0; vm.planSeg.value = 1 }, onCategory = onCategory)
+            1 -> BillsScreen(vm, onBill, onPlanItem, onRepeat, onDebt)
+            else -> SavingsPane(vm, onGoal, onPlanItem)
+        }
+    }
+}
+
+/** DPS and FDR plans with what they will be worth, then the savings goals. */
+@Composable
+private fun SavingsPane(vm: MainVm, onGoal: (String?) -> Unit, onPlanItem: (String?) -> Unit) {
+    val t = PT.c
+    val cur = vm.settings.value.currency
+    val goals by vm.goals.collectAsState(); val plans by vm.instalments.collectAsState()
+    val deposits = plans.filter { it.kind != "emi" }
+    val put = deposits.sumOf { if (it.kind == "fdr") it.amountMinor else it.amountMinor * it.paid } + goals.sumOf { it.savedMinor }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp, 12.dp, 20.dp, 130.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            PCard(gap = 4.dp) {
+                Text("Put away so far", color = t.mut, style = MaterialTheme.typography.labelLarge)
+                Text(Money.format(put, cur), color = t.tx, style = MaterialTheme.typography.headlineMedium, maxLines = 1)
+                Text("${deposits.size} deposit ${if (deposits.size == 1) "plan" else "plans"} and ${goals.size} ${if (goals.size == 1) "goal" else "goals"}", color = t.mut, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        item { Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { SectionLabel("DPS and FDR") }; TextAction("Add") { onPlanItem(null) } } }
+        if (deposits.isEmpty()) item { EmptyState("No DPS or FDR yet", "Track a bank deposit and Pursio shows what it will be worth when it matures.") }
+        items(deposits, key = { it.id }) { p ->
+            val done = Instalments.isComplete(p.kind, p.months, p.paid, p.startAt, System.currentTimeMillis())
+            PCard(onClick = { onPlanItem(p.id) }, gap = 8.dp) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(p.name, color = t.tx, style = MaterialTheme.typography.titleMedium)
+                        Text(kindName(p.kind) + if (p.kind != "fdr") " \u00B7 ${Money.format(p.amountMinor, cur)} a month" else " \u00B7 ${Money.format(p.amountMinor, cur)} deposited", color = t.mut, style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (done) Icon(Icons.Rounded.CheckCircle, "Complete", tint = t.ok)
+                }
+                if (p.kind != "fdr") { Meter(p.paid.toLong(), p.months.toLong(), good = true); Text("${p.paid} of ${p.months} months", color = t.mut, style = MaterialTheme.typography.bodySmall) }
+                Text(summary(p, cur, done), color = if (done) t.ok else t.tx, style = MaterialTheme.typography.bodyMedium)
+            }
         }
         item { Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { SectionLabel("Savings goals") }; TextAction("Add a goal") { onGoal(null) } } }
         if (goals.isEmpty()) item { EmptyState("No goals yet", "Save for a laptop, a trip, or a rainy day.") }

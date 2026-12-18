@@ -30,7 +30,7 @@ import com.aevonex.pursio.ui.theme.SmallShape
 import com.aevonex.pursio.ui.theme.neg
 import java.time.Instant
 
-private fun kindName(k: String) = when (k) { "emi" -> "EMI or loan"; "dps" -> "DPS"; else -> "FDR" }
+internal fun kindName(k: String) = when (k) { "emi" -> "EMI or loan"; "dps" -> "DPS"; else -> "FDR" }
 private fun kindHelp(k: String) = when (k) {
     "emi" -> "A fixed amount you pay each month until a loan or purchase is paid off."
     "dps" -> "A fixed amount you deposit each month. It grows with interest until the end of the term."
@@ -65,7 +65,7 @@ fun PlansScreen(vm: MainVm, onBack: () -> Unit, onOpen: (String?) -> Unit) {
     }
 }
 
-private fun summary(p: InstalmentE, cur: String, done: Boolean): String = when {
+internal fun summary(p: InstalmentE, cur: String, done: Boolean): String = when {
     p.kind == "emi" -> if (done) "Paid off" else "${Money.format(Instalments.remaining(p.amountMinor, p.months, p.paid), cur)} left to pay"
     p.kind == "dps" -> if (done) "Matured: about ${Money.format(Instalments.dpsMaturity(p.amountMinor, p.months, p.rateBp), cur)}" else "About ${Money.format(Instalments.dpsMaturity(p.amountMinor, p.months, p.rateBp), cur)} at the end"
     else -> (if (done) "Matured: about " else "About ") + Money.format(Instalments.fdrMaturity(p.amountMinor, p.months, p.rateBp), cur) + if (done) "" else " on " + Dates.label(Instant.ofEpochMilli(p.startAt).atZone(Dates.zone).plusMonths(p.months.toLong()).toInstant().toEpochMilli()).substringBefore(",")
@@ -74,16 +74,18 @@ private fun summary(p: InstalmentE, cur: String, done: Boolean): String = when {
 // ---------------------------------------------------------------- add / edit
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PlanEditScreen(vm: MainVm, id: String?, onDone: () -> Unit) {
+fun PlanEditScreen(vm: MainVm, id: String?, initialKind: String? = null, onDone: () -> Unit) {
     val t = PT.c
     val cur = vm.settings.value.currency
     val existing = remember(id) { vm.instalments.value.firstOrNull { it.id == id } }
-    var kind by rememberSaveable { mutableStateOf(existing?.kind ?: "emi") }
+    var kind by rememberSaveable { mutableStateOf(existing?.kind ?: initialKind ?: "emi") }
     var name by rememberSaveable { mutableStateOf(existing?.name ?: "") }
     var amt by rememberSaveable { mutableStateOf(existing?.let { Money.plain(it.amountMinor, cur) } ?: "") }
     var months by rememberSaveable { mutableStateOf(existing?.months?.toString() ?: "12") }
     var rate by rememberSaveable { mutableStateOf(existing?.let { if (it.rateBp == 0) "" else (it.rateBp / 100.0).toString().removeSuffix(".0") } ?: "") }
     var day by rememberSaveable { mutableStateOf(existing?.dayOfMonth ?: Dates.today().dayOfMonth.coerceAtMost(28)) }
+    var payAcct by rememberSaveable { mutableStateOf(existing?.accountId) }
+    val accts by vm.accounts.collectAsState()
     var confirmDel by rememberSaveable { mutableStateOf(false) }
     val av = Money.parse(amt, cur); val mv = months.toIntOrNull(); val rv = if (rate.isBlank()) 0.0 else rate.replace(',', '.').toDoubleOrNull()
     val valid = name.isNotBlank() && av != null && av > 0 && mv != null && mv in 1..600 && rv != null && rv in 0.0..60.0
@@ -104,6 +106,8 @@ fun PlanEditScreen(vm: MainVm, id: String?, onDone: () -> Unit) {
                     supporting = "Leave blank for none. This is an estimate: banks may compound differently, so check their sheet.", isError = rv == null || rv > 60.0)
             }
             if (kind != "fdr") FormCard("Paid on day") { DayGrid(day) { day = it } }
+            val open = accts.filter { !it.archived }
+            if (kind == "emi" && open.size > 1) FormCard("Pay from") { Dropdown("Account the money comes out of", open.map { it.id to it.name }, payAcct ?: open.first().id, { payAcct = it }) }
             if (valid) {
                 val m = mv!!; val a = av!!; val bp = ((rv ?: 0.0) * 100).toInt()
                 Row(Modifier.fillMaxWidth().clip(SmallShape).background(t.pri.copy(alpha = .12f)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -130,7 +134,7 @@ fun PlanEditScreen(vm: MainVm, id: String?, onDone: () -> Unit) {
         Box(Modifier.padding(horizontal = 20.dp, vertical = 12.dp).navigationBarsPadding().imePadding()) {
             PrimaryButton(if (existing == null) "Add plan" else "Save changes", {
                 vm.saveInstalment((existing ?: InstalmentE(kind = kind, name = "", amountMinor = 0, months = 1)).copy(kind = kind, name = name.trim(), amountMinor = av!!, months = mv!!,
-                    dayOfMonth = day, rateBp = if (kind == "emi") 0 else (((rv ?: 0.0) * 100).toInt())))
+                    dayOfMonth = day, rateBp = if (kind == "emi") 0 else (((rv ?: 0.0) * 100).toInt()), accountId = if (kind == "emi") payAcct else null))
                 onDone()
             }, Modifier.fillMaxWidth(), enabled = valid)
         }

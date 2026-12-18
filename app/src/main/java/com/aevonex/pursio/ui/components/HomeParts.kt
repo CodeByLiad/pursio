@@ -61,7 +61,7 @@ fun BentoNav(current: Tab, onSelect: (Tab) -> Unit, onAdd: () -> Unit, addLabel:
     Row(modifier.padding(horizontal = 14.dp).navigationBarsPadding().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).height(64.dp).shadow(if (t.dark) 0.dp else 6.dp, RoundedCornerShape(32.dp)).clip(RoundedCornerShape(32.dp))
             .background(t.navBg).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Tab.entries.forEach { tab ->
+            Tab.entries.filter { it != Tab.Bills }.forEach { tab ->
                 val on = tab == current
                 // The ripple used to paint a hard-edged rectangle the full height of the tab,
                 // because the clickable area was never clipped: that was the grey box that

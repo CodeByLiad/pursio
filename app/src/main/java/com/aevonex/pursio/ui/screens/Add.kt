@@ -182,7 +182,7 @@ fun GoalEditScreen(vm: MainVm, id: String?, onDone: () -> Unit) {
 fun BillEditScreen(vm: MainVm, id: String?, onNewCategory: () -> Unit, onDone: () -> Unit) {
     val t = PT.c
     val cur = vm.settings.value.currency
-    val bills by vm.bills.collectAsState(); val cats by vm.categories.collectAsState()
+    val bills by vm.bills.collectAsState(); val cats by vm.categories.collectAsState(); val accts by vm.accounts.collectAsState()
     val b = bills.firstOrNull { it.id == id }
     var name by rememberSaveable { mutableStateOf(b?.name ?: "") }
     var amt by rememberSaveable { mutableStateOf(b?.let { Money.plain(it.amountMinor, cur) } ?: "") }
@@ -190,6 +190,7 @@ fun BillEditScreen(vm: MainVm, id: String?, onNewCategory: () -> Unit, onDone: (
     var cat by rememberSaveable { mutableStateOf(b?.categoryId ?: "c-bills") }
     var once by rememberSaveable { mutableStateOf((b?.onceMonth ?: 0) != 0) }
     var onceKey by rememberSaveable { mutableStateOf(b?.onceMonth?.takeIf { it != 0 } ?: Dates.ymKey(Dates.today())) }
+    var payAcct by rememberSaveable { mutableStateOf(b?.accountId) }
     var confirmDel by rememberSaveable { mutableStateOf(false) }
     val av = Money.parse(amt, cur)
     val onceYm = java.time.YearMonth.of(onceKey / 100, onceKey % 100)
@@ -214,11 +215,13 @@ fun BillEditScreen(vm: MainVm, id: String?, onNewCategory: () -> Unit, onDone: (
                 if (!once) Text("Days run 1 to 28 so the bill falls due in every month, including February.", color = t.mut, style = MaterialTheme.typography.bodySmall)
             }
             FormCard("Category") { CategoryGrid(cats.filter { it.kind == "expense" }, cat, { cat = it ?: "c-bills" }, onNewCategory) }
+            val open = accts.filter { !it.archived }
+            if (open.size > 1) FormCard("Pay from") { Dropdown("Account the money comes out of", open.map { it.id to it.name }, payAcct ?: open.first().id, { payAcct = it }) }
             if (b != null && !once) BillHistoryCard(vm, b, cur)
             if (b != null) TextAction("Delete bill") { confirmDel = true }
         }
         Box(Modifier.padding(horizontal = 20.dp, vertical = 12.dp).navigationBarsPadding().imePadding()) {
-            PrimaryButton(if (b == null) "Add bill" else "Save changes", { vm.saveBill((b ?: BillE(name = "", amountMinor = 0, dueDay = 1)).copy(name = name.trim(), amountMinor = av!!, dueDay = day, categoryId = cat, onceMonth = if (once) onceKey else 0)); onDone() },
+            PrimaryButton(if (b == null) "Add bill" else "Save changes", { vm.saveBill((b ?: BillE(name = "", amountMinor = 0, dueDay = 1)).copy(name = name.trim(), amountMinor = av!!, dueDay = day, categoryId = cat, onceMonth = if (once) onceKey else 0, accountId = payAcct)); onDone() },
                 enabled = name.isNotBlank() && av != null && av > 0)
         }
     }

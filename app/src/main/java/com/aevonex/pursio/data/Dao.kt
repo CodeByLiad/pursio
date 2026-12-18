@@ -136,6 +136,6 @@ interface PursioDao {
         BillE::class, LimitSnapshotE::class, ReviewItemE::class, DebtE::class, RecurringE::class,
         GroupE::class, MemberE::class, SplitExpenseE::class, SplitShareE::class, SettlementE::class,
         DebtPaymentE::class, ChatE::class, ChatMsgE::class, InstalmentE::class, BillEventE::class],
-    version = 7, exportSchema = true,
+    version = 8, exportSchema = true,
 )
 abstract class PursioDb : RoomDatabase() { abstract fun dao(): PursioDao }
