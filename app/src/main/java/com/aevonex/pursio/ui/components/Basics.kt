@@ -125,8 +125,12 @@ fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
 
 @Composable
 fun TextAction(text: String, onClick: () -> Unit) {
-    Text(text, color = PT.c.priText, style = MaterialTheme.typography.labelLarge,
-        modifier = Modifier.clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 8.dp))
+    // A real button: a soft tinted pill, so it reads as something to press. The outer box keeps the 48 dp touch target.
+    val t = PT.c
+    Box(Modifier.heightIn(min = 48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
+        Text(text, color = t.priText, style = MaterialTheme.typography.labelLarge, maxLines = 1,
+            modifier = Modifier.clip(CircleShape).background(t.pri.copy(alpha = .12f)).heightIn(min = 36.dp).wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 16.dp))
+    }
 }
 
 @Composable

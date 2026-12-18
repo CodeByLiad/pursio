@@ -142,7 +142,6 @@ private fun BillsPane(vm: MainVm, onEdit: (String?) -> Unit, onPlan: (String?) -
                 }
             }
         }
-        item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { TextAction("Add a bill") { onEdit(null) }; TextAction("Add an EMI or loan") { onPlan(null) } } }
     }
 }
 
