@@ -179,7 +179,9 @@ private fun RepeatPane(vm: MainVm, onEdit: (String?, String) -> Unit) {
                 Column(Modifier.weight(1f)) {
                     Text(r.merchant.ifBlank { if (inc) "Income" else "Expense" }, color = t.tx, style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(4.dp))
-                    Text("Every month on the ${Dates.ordinal(r.dayOfMonth)}", color = t.mut, style = MaterialTheme.typography.bodySmall)
+                    val ended = r.endsOn > 0 && r.endsOn < Dates.today().toEpochDay()
+                    Text("Every month on the ${Dates.ordinal(r.dayOfMonth)}" + (if (ended) " · Ended" else if (r.askFirst) " · asks you first" else " · adds itself") +
+                        (if (!ended && r.endsOn > 0) " · ends " + java.time.LocalDate.ofEpochDay(r.endsOn).format(java.time.format.DateTimeFormatter.ofPattern("MMM yyyy")) else ""), color = t.mut, style = MaterialTheme.typography.bodySmall)
                 }
                 Text(
                     Money.format(if (inc) r.amountMinor else -r.amountMinor, cur, signed = inc),

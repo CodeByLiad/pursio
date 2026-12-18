@@ -97,6 +97,12 @@ fun BillE.doneIn(key: Int): Boolean = lastPaidMonth == key
     @PrimaryKey val id: String = newId(),
     val accountId: String, val kind: String, val amountMinor: Long, val categoryId: String?,
     val merchant: String, val dayOfMonth: Int, val lastRunKey: Int = 0,
+    /** When true, nothing is added on its own: Home asks "Did it arrive?" on the due day. */
+    @androidx.room.ColumnInfo(defaultValue = "0") val askFirst: Boolean = false,
+    /** Last day (epoch day) it may be due; 0 means it never ends. */
+    @androidx.room.ColumnInfo(defaultValue = "0") val endsOn: Long = 0,
+    /** Epoch day on which "Not yet" was tapped; the card stays hidden that day and returns the next. */
+    @androidx.room.ColumnInfo(defaultValue = "0") val snoozeDay: Long = 0,
 )
 
 // ---- Shared expenses. Everything lives on this phone; members do not need the app.

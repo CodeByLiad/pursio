@@ -103,7 +103,7 @@ fun AddTxnScreen(vm: MainVm, editId: String?, onNewCategory: () -> Unit, onDone:
                         vm.prefs.lastAccountId = from
                         vm.addExpense(from ?: accts.first().id, parsed!!, merchant.trim(), cat, note.trim(), kind, at)
                         if (repeat) vm.addRecurring(RecurringE(accountId = from ?: accts.first().id, kind = kind, amountMinor = parsed, categoryId = cat,
-                            merchant = merchant.trim(), dayOfMonth = Dates.toDate(at).dayOfMonth, lastRunKey = Dates.ymKey(Dates.toDate(at))))
+                            merchant = merchant.trim(), dayOfMonth = Dates.toDate(at).dayOfMonth, lastRunKey = Dates.ymKey(Dates.toDate(at)), askFirst = kind == "income"))
                     }
                 }
                 onDone()
@@ -280,6 +280,9 @@ fun RepeatEditScreen(vm: MainVm, id: String?, startKind: String? = null, onNewCa
     var cat by rememberSaveable { mutableStateOf(r?.categoryId) }
     var acct by rememberSaveable { mutableStateOf(r?.accountId) }
     var confirmDel by rememberSaveable { mutableStateOf(false) }
+    var askFirst by rememberSaveable { mutableStateOf(r?.askFirst ?: ((r?.kind ?: startKind ?: "expense") == "income")) }
+    var endsOn by rememberSaveable { mutableStateOf(r?.endsOn?.takeIf { it > 0 }) }
+    var pickEnd by rememberSaveable { mutableStateOf(false) }
     val av = Money.parse(amt, cur)
     val from = acct ?: accts.firstOrNull()?.id
     // Coming from a tab that already says income or expense, the title and the form say the same
@@ -297,19 +300,35 @@ fun RepeatEditScreen(vm: MainVm, id: String?, startKind: String? = null, onNewCa
             FormCard("Name") { Field(name, { name = it }, if (kind == "income") "For example Salary or Allowance" else "For example Spotify or Gym", leading = Icons.Rounded.Repeat) }
             FormCard("Added on day") {
                 DayGrid(day) { day = it }
-                Text("Pursio adds it to your transactions on the ${Dates.ordinal(day)} of every month, using the account below.", color = t.mut, style = MaterialTheme.typography.bodySmall)
+                Text(if (askFirst) "On the ${Dates.ordinal(day)} of every month Pursio asks you on Home, using the account below." else "Pursio adds it to your transactions on the ${Dates.ordinal(day)} of every month, using the account below.", color = t.mut, style = MaterialTheme.typography.bodySmall)
                 if (accts.size > 1) { Text(if (kind == "income") "Paid into" else "Paid from", color = t.mut, style = MaterialTheme.typography.labelLarge); AccountChips(accts, bal, from, { acct = it }) }
             }
             FormCard("Category") { CategoryGrid(cats.filter { it.kind == if (kind == "income") "income" else "expense" }, cat, { cat = it }, onNewCategory) }
+            FormCard("Ask me first") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (kind == "income") "On pay day, ask if it arrived. Nothing is added until you say yes." else "On the due day, ask if you paid. Nothing is added until you say yes.", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(12.dp))
+                    androidx.compose.material3.Switch(askFirst, { askFirst = it })
+                }
+            }
+            FormCard("Ends") {
+                SegPills(listOf("never" to "Never", "date" to "On a date"), if (endsOn == null) "never" else "date") { if (it == "never") endsOn = null else { if (endsOn == null) endsOn = Dates.today().plusYears(1).toEpochDay(); pickEnd = true } }
+                endsOn?.let { Text("Last one is in " + java.time.LocalDate.ofEpochDay(it).format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy")) + ". Tap On a date to change it.", color = t.mut, style = MaterialTheme.typography.bodySmall) }
+            }
             if (r != null) TextAction("Stop repeating") { confirmDel = true }
         }
         Box(Modifier.padding(horizontal = 20.dp, vertical = 12.dp).navigationBarsPadding().imePadding()) {
             PrimaryButton(if (r != null) "Save changes" else if (kind == "income") "Add monthly income" else "Add monthly expense", {
                 vm.addRecurring((r ?: RecurringE(accountId = from ?: "", kind = kind, amountMinor = 0, categoryId = null, merchant = "", dayOfMonth = day,
-                    lastRunKey = Dates.ymKey(Dates.today().let { d -> if (day > d.dayOfMonth) d.minusMonths(1) else d }))).copy(accountId = from ?: "", kind = kind, amountMinor = av!!, categoryId = cat, merchant = name.trim(), dayOfMonth = day))
+                    lastRunKey = Dates.ymKey(Dates.today().let { d -> if (day > d.dayOfMonth || (askFirst && day == d.dayOfMonth)) d.minusMonths(1) else d }))).copy(accountId = from ?: "", kind = kind, amountMinor = av!!, categoryId = cat, merchant = name.trim(), dayOfMonth = day, askFirst = askFirst, endsOn = endsOn ?: 0L))
                 onDone()
             }, enabled = name.isNotBlank() && av != null && av > 0 && from != null)
         }
+    }
+    if (pickEnd) {
+        val ds = rememberDatePickerState(initialSelectedDateMillis = Dates.toPickerMillis(Dates.startOfDay(java.time.LocalDate.ofEpochDay(endsOn ?: Dates.today().toEpochDay()))))
+        DatePickerDialog({ pickEnd = false }, confirmButton = { TextButton({ ds.selectedDateMillis?.let { endsOn = Dates.fromPickerMillis(it).let { ms -> java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay() } }; pickEnd = false }) { Text("OK") } },
+            dismissButton = { TextButton({ pickEnd = false }) { Text("Cancel") } }) { DatePicker(ds) }
     }
     if (confirmDel && r != null) AlertDialog(onDismissRequest = { confirmDel = false }, title = { Text("Stop repeating ${r.merchant}?") }, text = { Text("Past entries stay. Nothing new is added.") },
         confirmButton = { TextButton({ vm.deleteRecurring(r.id); confirmDel = false; onDone() }) { Text("Stop", color = t.warn) } },

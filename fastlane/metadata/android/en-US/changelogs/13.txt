@@ -1,0 +1,1 @@
+Income that repeats, like a salary, now asks on pay day: did it arrive? Say yes, not yet (it asks again tomorrow) or skip the month, and your total never counts money that did not come. Repeating items can also end on a date. Clearer steps for turning on SMS and notification capture on phones that block downloaded apps.

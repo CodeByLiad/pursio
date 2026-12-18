@@ -76,7 +76,8 @@ object BackupJson {
             BillE::class.java -> BillE(s("id"), s("name"), l("amountMinor"), n("dueDay"), sn("categoryId"), n("lastPaidMonth"), if (o.has("onceMonth")) n("onceMonth") else 0, if (o.has("accountId") && !o.isNull("accountId")) s("accountId") else null)
             BillEventE::class.java -> BillEventE(s("id"), s("billId"), n("monthKey"), s("status"), l("amountMinor"), l("at"))
             DebtE::class.java -> DebtE(s("id"), s("person"), s("direction"), l("amountMinor"), ln("dueDate"), b("settled"))
-            RecurringE::class.java -> RecurringE(s("id"), s("accountId"), s("kind"), l("amountMinor"), sn("categoryId"), s("merchant"), n("dayOfMonth"), n("lastRunKey"))
+            RecurringE::class.java -> RecurringE(s("id"), s("accountId"), s("kind"), l("amountMinor"), sn("categoryId"), s("merchant"), n("dayOfMonth"), n("lastRunKey"),
+                if (o.has("askFirst")) b("askFirst") else s("kind") == "income", if (o.has("endsOn")) l("endsOn") else 0L, if (o.has("snoozeDay")) l("snoozeDay") else 0L)
             GroupE::class.java -> GroupE(s("id"), s("name"))
             MemberE::class.java -> MemberE(s("id"), s("groupId"), s("name"), b("isMe"))
             SplitExpenseE::class.java -> SplitExpenseE(s("id"), s("groupId"), s("title"), l("totalMinor"), s("paidBy"), l("occurredAt"), sn("categoryId"))

@@ -339,9 +339,25 @@ private fun CapturePanel(vm: MainVm, st: com.aevonex.pursio.Settings, onDuplicat
         ToggleRow("Text messages (SMS)", if (smsGranted) "Permission granted" else "Asks for the SMS permission", st.captureSms && smsGranted) { v ->
             if (v && !smsGranted) smsAsk.launch(android.Manifest.permission.RECEIVE_SMS) else vm.edit { captureSms = v }
         }
-        if (st.captureSms && !smsGranted || (!smsGranted && smsDenied)) {
-            Text("Android may be blocking the SMS permission for apps installed outside a store. Open App info, tap the three dots, choose Allow restricted settings, then turn this on again.", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
-            TextAction("Open App info") { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + ctx.packageName))) }
+    }
+    if (android.os.Build.VERSION.SDK_INT >= 33 && (!listener || !smsGranted) || (!smsGranted && smsDenied)) {
+        PCard(gap = 12.dp) {
+            Text("If a switch will not turn on", color = t.mut, style = MaterialTheme.typography.labelLarge)
+            Text("Android blocks SMS and notification access for apps installed from a downloaded file. You allow it once, like this:", color = t.tx, style = MaterialTheme.typography.bodyMedium)
+            listOf(
+                "Tap one of the switches above once. Android says the setting is restricted. Tap OK.",
+                "Tap Open App info below.",
+                "Tap the three dots at the top right, then Allow restricted settings. Confirm with your PIN or fingerprint.",
+                "Come back here and turn the switch on.",
+            ).forEachIndexed { i, s ->
+                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(Modifier.size(28.dp).clip(CircleShape).background(t.pri.copy(alpha = .14f)), contentAlignment = Alignment.Center) {
+                        Text("${i + 1}", color = t.priText, style = MaterialTheme.typography.labelLarge)
+                    }
+                    Text(s, color = t.tx, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                }
+            }
+            GhostButton("Open App info", { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + ctx.packageName))) }, Modifier.fillMaxWidth())
         }
     }
     PCard(gap = 4.dp) {

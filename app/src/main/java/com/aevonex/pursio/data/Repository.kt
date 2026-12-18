@@ -53,6 +53,15 @@ private val MIGRATION_5_6 = object : androidx.room.migration.Migration(5, 6) {
     }
 }
 
+private val MIGRATION_8_9 = object : androidx.room.migration.Migration(8, 9) {
+    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `RecurringE` ADD COLUMN `askFirst` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `RecurringE` ADD COLUMN `endsOn` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `RecurringE` ADD COLUMN `snoozeDay` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("UPDATE `RecurringE` SET `askFirst` = 1 WHERE `kind` = 'income'")
+    }
+}
+
 private val MIGRATION_7_8 = object : androidx.room.migration.Migration(7, 8) {
     override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE `BillE` ADD COLUMN `accountId` TEXT")
@@ -77,7 +86,7 @@ class Repository(ctx: Context, val prefs: Prefs) {
     init {
         System.loadLibrary("sqlcipher")
         val factory = SupportOpenHelperFactory(Keys.databaseKey(ctx))
-        db = Room.databaseBuilder(ctx, PursioDb::class.java, "pursio.db").openHelperFactory(factory).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8).build()
+        db = Room.databaseBuilder(ctx, PursioDb::class.java, "pursio.db").openHelperFactory(factory).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9).build()
         dao = db.dao()
     }
 
@@ -109,9 +118,32 @@ class Repository(ctx: Context, val prefs: Prefs) {
      * Creates this month's (and any missed earlier months') repeating transactions that are due.
      * Ids are deterministic, so running twice never doubles anything.
      */
+    /** The oldest unanswered pay day of an "ask me first" item, or null when nothing is waiting today. */
+    fun dueDate(r: RecurringE, today: LocalDate): LocalDate? {
+        if (!r.askFirst || r.snoozeDay >= today.toEpochDay()) return null
+        val ym = if (r.lastRunKey == 0) java.time.YearMonth.from(today) else java.time.YearMonth.of(r.lastRunKey / 100, r.lastRunKey % 100).plusMonths(1)
+        val due = ym.atDay(minOf(r.dayOfMonth, ym.lengthOfMonth()))
+        if (due.isAfter(today)) return null
+        if (r.endsOn > 0 && due.toEpochDay() > r.endsOn) return null
+        return due
+    }
+
+    /** "Yes, it arrived": adds the money (the amount and day may differ this month) and moves on to the next month. */
+    suspend fun confirmRecurring(r: RecurringE, due: LocalDate, amountMinor: Long, accountId: String, on: LocalDate) {
+        val id = r.id + "-" + Dates.ymKey(due)
+        if (dao.txnExists(id) == 0) dao.put(TxnE(id = id, accountId = accountId, kind = r.kind, amountMinor = amountMinor, categoryId = r.categoryId,
+            merchant = r.merchant, note = "Repeats monthly", occurredAt = Dates.startOfDay(on) + 12 * 3_600_000L, source = "recurring"))
+        dao.put(r.copy(lastRunKey = Dates.ymKey(due), snoozeDay = 0))
+    }
+    /** "Skip this month": nothing is added, the item stays. */
+    suspend fun skipRecurring(r: RecurringE, due: LocalDate) = dao.put(r.copy(lastRunKey = Dates.ymKey(due), snoozeDay = 0))
+    /** "Not yet": hides the card for today only. */
+    suspend fun snoozeRecurring(r: RecurringE, today: LocalDate) = dao.put(r.copy(snoozeDay = today.toEpochDay()))
+
     suspend fun runRecurring(today: LocalDate = Dates.today()): Int {
         var made = 0
         for (r in dao.recurringNow()) {
+            if (r.askFirst) continue // these wait for the user's answer on Home
             var ym = if (r.lastRunKey == 0) java.time.YearMonth.from(today) else java.time.YearMonth.of(r.lastRunKey / 100, r.lastRunKey % 100).plusMonths(1)
             val now = java.time.YearMonth.from(today)
             var last = r.lastRunKey
@@ -120,6 +152,7 @@ class Repository(ctx: Context, val prefs: Prefs) {
                 val day = minOf(r.dayOfMonth, ym.lengthOfMonth())
                 val due = ym.atDay(day)
                 if (due.isAfter(today)) break
+                if (r.endsOn > 0 && due.toEpochDay() > r.endsOn) break
                 val id = r.id + "-" + ym.year * 100 + ym.monthValue
                 if (dao.txnExists(id) == 0) {
                     dao.put(TxnE(id = id, accountId = r.accountId, kind = r.kind, amountMinor = r.amountMinor, categoryId = r.categoryId,

@@ -64,6 +64,9 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     val recurring = repo.recurring.keep(emptyList())
     fun deleteRecurring(id: String) = viewModelScope.launch { repo.deleteRecurring(id) }
     fun addRecurring(r: com.aevonex.pursio.data.RecurringE) = viewModelScope.launch { repo.saveRecurring(r) }
+    fun confirmRepeat(r: com.aevonex.pursio.data.RecurringE, due: java.time.LocalDate, amountMinor: Long, accountId: String, on: java.time.LocalDate) = viewModelScope.launch { repo.confirmRecurring(r, due, amountMinor, accountId, on) }
+    fun skipRepeat(r: com.aevonex.pursio.data.RecurringE, due: java.time.LocalDate) = viewModelScope.launch { repo.skipRecurring(r, due) }
+    fun snoozeRepeat(r: com.aevonex.pursio.data.RecurringE) = viewModelScope.launch { repo.snoozeRecurring(r, com.aevonex.pursio.core.Dates.today()) }
     val accounts = repo.accounts.keep(emptyList())
     val categories = repo.categories.keep(emptyList())
     val allTxns = repo.allTxns.keep(emptyList())
