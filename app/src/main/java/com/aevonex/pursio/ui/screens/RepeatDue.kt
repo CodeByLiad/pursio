@@ -1,5 +1,6 @@
 package com.aevonex.pursio.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -10,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.aevonex.pursio.MainVm
 import com.aevonex.pursio.core.Dates
@@ -38,22 +40,25 @@ internal fun RepeatDueCard(vm: MainVm, item: Pair<RecurringE, LocalDate>) {
     val income = r.kind == "income"
     var open by rememberSaveable(r.id, due.toString()) { mutableStateOf(false) }
     val today = Dates.today()
-    val when_ = if (due == today) "due today" else "was due on ${Dates.ordinal(due.dayOfMonth)} ${due.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())}"
-    PCard(gap = 10.dp) {
+    val when_ = if (due == today) "is due today" else "was due on ${Dates.ordinal(due.dayOfMonth)} ${due.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())}"
+    PCard(gap = 8.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("${r.merchant} is $when_", color = t.tx, style = MaterialTheme.typography.titleMedium)
+                Text("${r.merchant} $when_", color = t.tx, style = MaterialTheme.typography.titleMedium)
                 if (acctName.isNotBlank()) Text((if (income) "Into " else "From ") + acctName, color = t.mut, style = MaterialTheme.typography.bodySmall)
             }
             Text(Money.format(r.amountMinor, cur), color = if (income) t.ok else t.tx, style = MaterialTheme.typography.titleMedium)
         }
-        Text(if (income) "Did it arrive? Your balance stays as it is until you say yes." else "Did you pay it? Your balance stays as it is until you say yes.", color = t.mut, style = MaterialTheme.typography.bodyMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             PrimaryButton(if (income) "Yes, received" else "Yes, paid", { open = true }, Modifier.weight(1f))
             GhostButton("Not yet", { vm.snoozeRepeat(r) })
         }
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextAction("Skip this month") { vm.skipRepeat(r, due) } }
-        Text("Not yet hides this until tomorrow.", color = t.mut, style = MaterialTheme.typography.bodySmall)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Nothing is added until you say yes.", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+            Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { vm.skipRepeat(r, due) }.padding(start = 12.dp), contentAlignment = Alignment.Center) {
+                Text("Skip this month", color = t.priText, style = MaterialTheme.typography.labelLarge)
+            }
+        }
     }
     if (open) {
         var amt by rememberSaveable { mutableStateOf(Money.plain(r.amountMinor, cur)) }

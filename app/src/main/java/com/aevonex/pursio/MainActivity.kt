@@ -194,7 +194,7 @@ private fun AppRoot(vm: MainVm) {
             composable("split") { SplitGroupsScreen(vm, { back() }) { go("group/$it") } }
             composable("group/{id}") { GroupScreen(vm, it.arguments?.getString("id") ?: "", { back() }) { g -> go("splitadd/$g") } }
             composable("splitadd/{id}") { SplitAddScreen(vm, it.arguments?.getString("id") ?: "") { back() } }
-            composable("reports") { ReportsScreen(vm) { back() } }
+            composable("reports") { ReportsScreen(vm, { back() }) { go("tx/$it") } }
             composable("settings") { SettingsScreen(vm, null, { go("settings/$it") }, { back() }, { go("pin") }, { go("ai") }, { go("privacy") }, { go("support") }, { go("duplicates") }) }
             composable("settings/{s}") { e -> SettingsScreen(vm, e.arguments?.getString("s"), { go("settings/$it") }, { back() }, { go("pin") }, { go("ai") }, { go("privacy") }, { go("support") }, { go("duplicates") }) }
             composable("duplicates") { DuplicatesScreen(vm) { back() } }

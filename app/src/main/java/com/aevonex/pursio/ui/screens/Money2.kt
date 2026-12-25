@@ -2,6 +2,12 @@
 
 package com.aevonex.pursio.ui.screens
 
+import kotlin.math.roundToInt
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.saveable.rememberSaveable
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -105,7 +111,7 @@ fun AccountDetailScreen(vm: MainVm, id: String, onBack: () -> Unit, onTxn: (Stri
             }
             item { SectionLabel("Transactions") }
             if (mine.isEmpty()) item { EmptyState("Nothing here yet", "Transactions you add to ${a.name} show up here.") }
-            items(mine, key = { it.id }) { TxnRow(it, vm, cats) { onTxn(it.id) } }
+            items(mine, key = { it.id }) { TxnRow(it, vm, cats, onClick = { onTxn(it.id) }) }
         }
     }
     if (edit) AccountDialog(vm.settings.value.currency, a, canArchive = accts.size > 1, currentMinor = bal[a.id], onDismiss = { edit = false }, { vm.archiveAccount(it.id); edit = false; onBack() }) { vm.saveAccount(it); edit = false }
@@ -178,13 +184,15 @@ fun ReviewScreen(vm: MainVm, onBack: () -> Unit) {
 
 // ---------------------------------------------------------------- Reports
 @Composable
-fun ReportsScreen(vm: MainVm, onBack: () -> Unit) {
+fun ReportsScreen(vm: MainVm, onBack: () -> Unit, onEdit: (String) -> Unit) {
     val t = PT.c
     val cur = vm.settings.value.currency
     val ym by vm.month.collectAsState(); val txns by vm.monthTxns.collectAsState(); val cats by vm.categories.collectAsState()
     val exp = txns.filter { it.kind == "expense" }; val inc = txns.filter { it.kind == "income" }
     val by = exp.groupBy { it.categoryId }.mapValues { e -> e.value.sumOf { it.amountMinor } }.entries.sortedByDescending { it.value }
-    val top = by.firstOrNull()?.value ?: 1L
+    val total = by.sumOf { it.value }.coerceAtLeast(1L)
+    val all by vm.allTxns.collectAsState()
+    var open by rememberSaveable { mutableStateOf<String?>(null) }
     ScreenScaffold("Reports", onBack) {
         Column(Modifier.padding(horizontal = 20.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -196,14 +204,52 @@ fun ReportsScreen(vm: MainVm, onBack: () -> Unit) {
                 Column(Modifier.weight(1f)) { Text("Spent", color = t.mut, style = MaterialTheme.typography.labelLarge); Text(Money.format(exp.sumOf { it.amountMinor }, cur), color = t.neg, style = MaterialTheme.typography.titleLarge) }
                 Column(Modifier.weight(1f)) { Text("Income", color = t.mut, style = MaterialTheme.typography.labelLarge); Text(Money.format(inc.sumOf { it.amountMinor }, cur), color = t.ok, style = MaterialTheme.typography.titleLarge) }
             } }
+            MonthBars(all, ym, cur) { vm.month.value = it; open = null }
             SectionLabel("By category")
             if (by.isEmpty()) EmptyState("No spending this month", "Nothing to chart yet.")
             by.forEach { (cid, v) ->
                 val c = cats.firstOrNull { it.id == cid }
-                PCard { Row(verticalAlignment = Alignment.CenterVertically) { CatBubble(c, 36); Spacer(Modifier.width(10.dp)); Text(c?.name ?: "Uncategorised", color = t.tx, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); Text(Money.format(v, cur), color = t.tx, style = MaterialTheme.typography.titleMedium) }
-                    Spacer(Modifier.height(6.dp)); Meter(v, top) }
+                val key = cid ?: "none"
+                val isOpen = open == key
+                PCard(onClick = { open = if (isOpen) null else key }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CatBubble(c, 36); Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(c?.name ?: "Uncategorised", color = t.tx, style = MaterialTheme.typography.titleMedium)
+                            Text("${(v * 100.0 / total).roundToInt().let { if (it == 0) "<1" else "$it" }}% of spending", color = t.mut, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text(Money.format(v, cur), color = t.tx, style = MaterialTheme.typography.titleMedium)
+                        Icon(if (isOpen) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, if (isOpen) "Hide payments" else "Show payments", tint = t.mut)
+                    }
+                    Spacer(Modifier.height(6.dp)); Meter(v, total)
+                }
+                if (isOpen) exp.filter { it.categoryId == cid }.sortedByDescending { it.occurredAt }.forEach { tx -> TxnRow(tx, vm, cats, onClick = { onEdit(tx.id) }) }
             }
         }
     }
 }
 
+/** Spending for six months, ending this month (or at the chosen one if it is older). Tap a bar to open that month. */
+@Composable
+private fun MonthBars(all: List<TxnE>, selected: YearMonth, currency: String, onPick: (YearMonth) -> Unit) {
+    val t = PT.c
+    val end = if (selected < YearMonth.now().minusMonths(5)) selected else YearMonth.now()
+    val months = (5L downTo 0L).map { end.minusMonths(it) }
+    val sums = months.map { m -> all.filter { it.kind == "expense" && it.occurredAt >= Dates.startOfMonth(m) && it.occurredAt < Dates.endOfMonth(m) }.sumOf { it.amountMinor } }
+    val peak = (sums.maxOrNull() ?: 0L).coerceAtLeast(1L)
+    PCard {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+            months.forEachIndexed { i, m ->
+                val on = m == selected
+                val short = m.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())
+                Column(Modifier.weight(1f).clickable(role = Role.Tab) { onPick(m) }.semantics { contentDescription = "$short ${m.year}, spent ${Money.format(sums[i], currency)}" + if (on) ", selected" else "" }, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.height(72.dp).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                        Box(Modifier.width(22.dp).height((72f * sums[i] / peak).coerceAtLeast(4f).dp).clip(RoundedCornerShape(6.dp)).background(if (on) t.pri else t.line))
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(short, color = if (on) t.tx else t.mut, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}

@@ -2,6 +2,8 @@
 
 package com.aevonex.pursio.ui.components
 
+import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -44,8 +46,11 @@ import com.aevonex.pursio.ui.theme.SmallShape
 
 /** The number is the point of these forms, so it is set large and coloured by what it does to your money. */
 @Composable
-fun AmountHero(value: String, onChange: (String) -> Unit, currency: String, label: String, tint: Color, error: String? = null, modifier: Modifier = Modifier) {
+fun AmountHero(value: String, onChange: (String) -> Unit, currency: String, label: String, tint: Color, error: String? = null, modifier: Modifier = Modifier, autoFocus: Boolean = false) {
     val t = PT.c
+    // A new entry starts with the keyboard up; the short wait lets the screen finish sliding in.
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    if (autoFocus) androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(300); focus.requestFocus() }
     Column(modifier.fillMaxWidth().clip(CardShape).background(t.surf).padding(horizontal = 20.dp, vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label, color = t.mut, style = MaterialTheme.typography.labelLarge)
         Spacer(Modifier.height(6.dp))
@@ -54,7 +59,7 @@ fun AmountHero(value: String, onChange: (String) -> Unit, currency: String, labe
             BasicTextField(value, { v -> onChange(v.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(14)) }, singleLine = true,
                 textStyle = TextStyle(color = tint, fontSize = 48.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Start, letterSpacing = (-1).sp),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), cursorBrush = SolidColor(tint),
-                modifier = Modifier.widthIn(min = 90.dp, max = 240.dp).semantics { contentDescription = "$label in $currency" },
+                modifier = Modifier.widthIn(min = 90.dp, max = 240.dp).focusRequester(focus).semantics { contentDescription = "$label in $currency" },
                 decorationBox = { inner -> Box { if (value.isEmpty()) Text("0.00", color = t.line, fontSize = 48.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp); inner() } })
         }
         if (error != null) Text(error, color = t.warn, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))

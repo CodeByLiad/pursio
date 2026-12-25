@@ -102,7 +102,7 @@ fun HomeScreen(
             }
         }
         if (h.recent.isEmpty()) item { EmptyState("No transactions yet", "Tap + to add your first one.") }
-        items(h.recent, key = { it.id }) { TxnRow(it, vm, cats) { onEdit(it.id) } }
+        items(h.recent, key = { it.id }) { TxnRow(it, vm, cats, onClick = { onEdit(it.id) }) }
     }
 }
 
@@ -229,12 +229,13 @@ private fun DayTable(daily: List<Long>, cur: String) {
 }
 
 @Composable
-fun TxnRow(tx: TxnE, vm: MainVm, cats: List<com.aevonex.pursio.data.CategoryE>, onClick: (() -> Unit)? = null) {
+fun TxnRow(tx: TxnE, vm: MainVm, cats: List<com.aevonex.pursio.data.CategoryE>, onClick: (() -> Unit)? = null, showDay: Boolean = true) {
     val t = PT.c
     val cat = cats.firstOrNull { it.id == tx.categoryId }
     val cur = vm.settings.value.currency
     val income = tx.kind == "income" || tx.kind == "transfer_in"
-    val day = Dates.label(tx.occurredAt)
+    // Under a day heading only the time is needed.
+    val day = Dates.label(tx.occurredAt).let { if (showDay) it else it.substringAfter(", ", "") }
     val inRow = if (tx.kind == "transfer_out") vm.allTxns.value.firstOrNull { it.id == tx.id + "-in" } else null
     val isTransfer = inRow != null
     val accts = vm.accounts.value
@@ -246,7 +247,7 @@ fun TxnRow(tx: TxnE, vm: MainVm, cats: List<com.aevonex.pursio.data.CategoryE>, 
         Column(Modifier.weight(1f)) {
             Text(tx.merchant.ifBlank { if (tx.kind.startsWith("transfer")) "Transfer" else cat?.name ?: "Transaction" }, color = t.tx, style = MaterialTheme.typography.titleMedium, maxLines = 1)
             Spacer(Modifier.height(4.dp))
-            Text("${route ?: cat?.name ?: "Uncategorised"} \u00B7 $day", color = t.mut, style = MaterialTheme.typography.bodySmall)
+            Text(listOf(route ?: cat?.name ?: "Uncategorised", day).filter { it.isNotBlank() }.joinToString(" \u00B7 "), color = t.mut, style = MaterialTheme.typography.bodySmall)
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(if (isTransfer) Money.format(tx.amountMinor, cur) else Money.format(if (income) tx.amountMinor else -tx.amountMinor, cur, signed = income), color = if (isTransfer) t.tx else if (income) t.ok else t.neg, style = MaterialTheme.typography.titleMedium)

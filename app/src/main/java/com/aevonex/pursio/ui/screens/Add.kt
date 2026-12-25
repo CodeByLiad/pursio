@@ -71,7 +71,8 @@ fun AddTxnScreen(vm: MainVm, editId: String?, onNewCategory: () -> Unit, onDone:
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             if (existing == null || !isTransfer) SegPills(buildList { add("expense" to "Expense"); add("income" to "Income"); if (existing == null && canTransfer) add("transfer" to "Transfer") }, kind) { kind = it; cat = null }
             AmountHero(amount, { amount = it }, cur, when (kind) { "income" -> "Money in"; "transfer" -> "Amount to move"; else -> "Money out" }, tint,
-                error = if (amount.isNotEmpty() && parsed == null) "Use a positive number with up to ${Money.digits(cur)} decimals" else null)
+                error = if (amount.isNotEmpty() && parsed == null) "Use a positive number with up to ${Money.digits(cur)} decimals" else null,
+                autoFocus = existing == null && amount.isEmpty())
             FormCard("Details") {
                 if (kind != "transfer") Field(merchant, { merchant = it }, if (kind == "income") "From" else "Where", leading = if (kind == "income") Icons.Rounded.Person else Icons.Rounded.Storefront)
                 DateField("Date", day, { d -> at = Dates.fromPickerMillis(d.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()) })
@@ -83,7 +84,7 @@ fun AddTxnScreen(vm: MainVm, editId: String?, onNewCategory: () -> Unit, onDone:
             }
             if (kind != "transfer") FormCard("Category") { CategoryGrid(shown, cat, { cat = it }, onNewCategory) }
             FormCard("Repeat and note") {
-                if (existing == null && kind != "transfer") ToggleRow("Repeat every month", "On the ${Dates.ordinal(day.dayOfMonth)}, added for you", repeat) { repeat = it }
+                if (existing == null && kind != "transfer") ToggleRow("Repeat every month", if (kind == "income") "On the ${Dates.ordinal(day.dayOfMonth)}, asks you first" else "On the ${Dates.ordinal(day.dayOfMonth)}, added for you", repeat) { repeat = it }
                 Field(note, { note = it }, "Note (optional)", leading = Icons.Rounded.EditNote)
                 if (existing != null && existing.source != "manual") Text("Added from ${existing.source}. Change anything that is wrong.", color = t.mut, style = MaterialTheme.typography.bodySmall)
             }

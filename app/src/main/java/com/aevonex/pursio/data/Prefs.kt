@@ -46,7 +46,7 @@ class Prefs(ctx: Context) {
     var localModel: String get() = p.getString("localModel", "") ?: ""; set(v) = p.edit().putString("localModel", v).apply()
     var aiProvider: String get() = p.getString("aiProvider", "openai") ?: "openai"; set(v) = p.edit().putString("aiProvider", v).apply()
     var lastChatId: String get() = p.getString("lastChat", "") ?: ""; set(v) = p.edit().putString("lastChat", v).apply()
-    var aiButtonSide: String get() = p.getString("aiSide", "right") ?: "right"; set(v) = p.edit().putString("aiSide", v).apply()
+    var aiButtonSide: String get() = p.getString("aiSide", "left") ?: "left"; set(v) = p.edit().putString("aiSide", v).apply()
     var aiButtonY: Float get() = p.getFloat("aiY", 1f); set(v) = p.edit().putFloat("aiY", v).apply()
 
     fun setPin(pin: String) {

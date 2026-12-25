@@ -57,7 +57,9 @@ fun TxnsScreen(vm: MainVm, onBack: () -> Unit, onEdit: (String) -> Unit) {
                 Spacer(Modifier.height(10.dp))
                 if (list.isEmpty()) EmptyState(if (q.isBlank()) "No transactions yet" else "Nothing matches", if (q.isBlank()) "Tap + on Home to add one." else "Try another word.")
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
-                    items(list, key = { it.id }) { tx ->
+                    list.groupBy { Dates.toDate(it.occurredAt) }.forEach { (date, rows) ->
+                    item(key = "day-$date") { DayHeading(date, rows, vm.settings.value.currency) }
+                    items(rows, key = { it.id }) { tx ->
                         val state = rememberSwipeToDismissBoxState(confirmValueChange = {
                             if (it != SwipeToDismissBoxValue.Settled) {
                                 val rows = all.filter { it.id == tx.id || it.id == tx.id + "-in" }
@@ -70,12 +72,29 @@ fun TxnsScreen(vm: MainVm, onBack: () -> Unit, onEdit: (String) -> Unit) {
                             Box(Modifier.fillMaxSize().clip(SmallShape).background(t.warn.copy(alpha = .25f)).padding(horizontal = 20.dp), contentAlignment = Alignment.CenterEnd) {
                                 Icon(Icons.Rounded.Delete, "Delete", tint = t.warn)
                             }
-                        }) { TxnRow(tx, vm, cats) { onEdit(tx.id) } }
+                        }) { TxnRow(tx, vm, cats, onClick = { onEdit(tx.id) }, showDay = false) }
+                    }
                     }
                 }
             }
         }
         SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 90.dp))
+    }
+}
+
+/** "Today  -$21.50": the day and what it did to your money. Moves between your own accounts are left out. */
+@Composable
+private fun DayHeading(date: LocalDate, rows: List<TxnE>, currency: String) {
+    val t = PT.c
+    val net = rows.sumOf { when (it.kind) { "income" -> it.amountMinor; "expense" -> -it.amountMinor; else -> 0L } }
+    val name = when (date) {
+        Dates.today() -> "Today"
+        Dates.today().minusDays(1) -> "Yesterday"
+        else -> date.format(java.time.format.DateTimeFormatter.ofPattern(if (date.year == Dates.today().year) "EEE, d MMM" else "d MMM yyyy"))
+    }
+    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 8.dp)) {
+        Text(name, color = t.mut, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+        if (net != 0L) Text(Money.format(net, currency, signed = net > 0), color = t.mut, style = MaterialTheme.typography.labelLarge)
     }
 }
 
