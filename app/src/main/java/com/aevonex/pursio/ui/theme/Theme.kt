@@ -85,9 +85,12 @@ object PT { val c: PTokens @Composable get() = LocalTokens.current }
 /** Sizes in the Material type scale, 11sp minimum. */
 private val Type = Typography(
     displayLarge = TextStyle(fontSize = 64.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-2).sp, lineHeight = 66.sp),
+    displayMedium = TextStyle(fontSize = 48.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp, lineHeight = 56.sp),
+    headlineLarge = TextStyle(fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 40.sp),
     headlineMedium = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, lineHeight = 32.sp),
     titleLarge = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold, lineHeight = 28.sp),
     titleMedium = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, lineHeight = 24.sp),
+    titleSmall = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp),
     bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 24.sp),
     bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
     bodySmall = TextStyle(fontSize = 12.sp, lineHeight = 16.sp),
@@ -96,8 +99,8 @@ private val Type = Typography(
     labelSmall = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium, lineHeight = 16.sp),
 )
 
-val CardShape = RoundedCornerShape(20.dp)
-val SmallShape = RoundedCornerShape(14.dp)
+val CardShape = RoundedCornerShape(16.dp)
+val SmallShape = RoundedCornerShape(16.dp)
 
 @Composable
 fun PursioTheme(family: String, mode: String, content: @Composable () -> Unit) {

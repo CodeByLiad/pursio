@@ -83,13 +83,23 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     val billsSeg = MutableStateFlow(0)
     /** Which part of the Plan tab is showing: 0 Budget, 1 Bills, 2 Savings. */
     val planSeg = MutableStateFlow(0)
-    /** True while the pouch's typing screen is up, so floating buttons get out of its way. */
-    val entryOpen = MutableStateFlow(false)
+    /** The add or edit sheet: null when closed, "" for a new entry, else the transaction being edited. */
+    val moneySheet = MutableStateFlow<String?>(null)
+    /** The add or edit screen shown as a sheet, as its route ("bill/new", "goal/<id>"); null when closed. */
+    val editSheet = MutableStateFlow<String?>(null)
+    /** The entry just added, so Home can offer to undo it. */
+    val lastSaved = MutableStateFlow<TxnE?>(null)
     /** An amount typed on the pouch, handed to the full entry form. */
     var pendingAmount: String = ""
     fun payDebt(d: DebtE, minor: Long) = viewModelScope.launch { repo.payDebt(d, minor, debtPayments.value.filter { it.debtId == d.id }.sumOf { it.amountMinor }) }
     fun removeDebtPayment(d: DebtE, id: String) = viewModelScope.launch { repo.removeDebtPayment(d, id) }
     fun saveCategory(c: CategoryE) = viewModelScope.launch { repo.saveCategory(c) }
+    /** A category made from a name typed into a picker. Returns its id so it can be selected at once. */
+    fun newCategory(name: String, kind: String): String {
+        val c = CategoryE(name = name.trim().take(20), kind = kind, hue = Math.floorMod(name.hashCode(), 360), icon = "other")
+        saveCategory(c)
+        return c.id
+    }
     fun deleteCategory(id: String) = viewModelScope.launch { repo.deleteCategory(id) }
     fun archiveAccount(id: String) = viewModelScope.launch { repo.archiveAccount(id) }
     val currentChat = MutableStateFlow(prefs.lastChatId)

@@ -57,12 +57,14 @@ fun SplitGroupsScreen(vm: MainVm, onBack: () -> Unit, onOpen: (String) -> Unit) 
     val groups by vm.groups.collectAsState(); val cur = vm.settings.value.currency
     var adding by rememberSaveable { mutableStateOf(false) }
     ScreenScaffold("Split expenses", onBack) {
-        Column(Modifier.padding(horizontal = 20.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Share a bill with friends or flatmates. They do not need the app. Only your own share counts as your spending.", color = t.mut, style = MaterialTheme.typography.bodyMedium)
+        Column(Modifier.padding(horizontal = 16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (groups.isNotEmpty()) HeroTile("Your groups", "${groups.size}", "Only your own share counts as your spending.")
+            else Text("Share a bill with friends or flatmates. They do not need the app. Only your own share counts as your spending.", color = t.mut, style = MaterialTheme.typography.bodyMedium)
             if (groups.isEmpty()) EmptyState("No groups yet", "Make one for your flat, a trip or a dinner.", "New group") { adding = true }
             groups.forEach { g ->
                 val v = rememberGroupView(vm, g.id)
                 PCard(onClick = { onOpen(g.id) }) {
+                    LetterCoin(g.name); Spacer(Modifier.height(8.dp))
                     Text(g.name, color = t.tx, style = MaterialTheme.typography.titleMedium)
                     Text((v?.members?.size ?: 0).let { if (it == 1) "1 person" else "$it people" }, color = t.mut, style = MaterialTheme.typography.bodySmall)
                     val net = v?.myNet ?: 0L
@@ -74,14 +76,11 @@ fun SplitGroupsScreen(vm: MainVm, onBack: () -> Unit, onOpen: (String) -> Unit) 
     }
     if (adding) {
         var name by rememberSaveable { mutableStateOf("") }; var others by rememberSaveable { mutableStateOf("") }
-        AlertDialog(onDismissRequest = { adding = false }, title = { Text("New group") }, text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Field(name, { name = it }, "Group name")
-                Field(others, { others = it }, "Others, separated by commas", supporting = "You are added automatically")
-            }
-        }, confirmButton = {
-            TextButton({ vm.addGroup(name, others.split(',')) { adding = false; onOpen(it) } }, enabled = name.isNotBlank() && others.isNotBlank()) { Text("Create") }
-        }, dismissButton = { TextButton({ adding = false }) { Text("Cancel") } })
+        FormSheet("New group", "Create group", enabled = name.isNotBlank() && others.isNotBlank(), onDismiss = { adding = false },
+            onSave = { vm.addGroup(name, others.split(',')) { adding = false; onOpen(it) } }) {
+            Field(name, { name = it }, "Group name", hint = "Flat 4B, Cox's trip")
+            Field(others, { others = it }, "Others", hint = "names, with commas", supporting = "You are added automatically")
+        }
     }
 }
 
@@ -102,10 +101,10 @@ fun GroupScreen(vm: MainVm, id: String, onBack: () -> Unit, onAdd: (String) -> U
         append("\nSent from Pursio")
     }.trim()
     ScreenScaffold(v.group.name, onBack) {
-        Column(Modifier.padding(horizontal = 20.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PCard {
                 Text(netText(v.myNet, cur), color = if (v.myNet > 0) t.ok else if (v.myNet < 0) t.warn else t.tx, style = MaterialTheme.typography.titleLarge)
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 v.members.filter { !it.isMe }.forEach { m ->
                     val b = v.balances[m.id] ?: 0L
                     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
@@ -158,9 +157,9 @@ fun GroupScreen(vm: MainVm, id: String, onBack: () -> Unit, onAdd: (String) -> U
     }
     if (addMember) {
         var n by rememberSaveable { mutableStateOf("") }
-        AlertDialog(onDismissRequest = { addMember = false }, title = { Text("Add a person") }, text = { Field(n, { n = it }, "Name") },
-            confirmButton = { TextButton({ vm.addMember(id, n); addMember = false }, enabled = n.isNotBlank()) { Text("Add") } },
-            dismissButton = { TextButton({ addMember = false }) { Text("Cancel") } })
+        FormSheet("Add a person", "Add", enabled = n.isNotBlank(), onDismiss = { addMember = false }, onSave = { vm.addMember(id, n); addMember = false }) {
+            Field(n, { n = it }, "Name")
+        }
     }
     if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false }, title = { Text("Delete this group?") },
         text = { Text("Its expenses and payments are removed, and so is your share of them from your spending.") },
@@ -199,9 +198,9 @@ fun SplitAddScreen(vm: MainVm, groupId: String, onDone: () -> Unit) {
         else -> null
     }
     ScreenScaffold("Add expense", onDone) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             PCard {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Field(title, { title = it }, "What was it for")
                     Field(amount, { amount = it }, "Total ($cur)", keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), isError = amount.isNotEmpty() && total == null)
                     Dropdown("Paid by", v.members.map { it.id to it.name }, paidBy, { paidBy = it })
@@ -232,7 +231,7 @@ fun SplitAddScreen(vm: MainVm, groupId: String, onDone: () -> Unit) {
                 }
             }
         }
-        Box(Modifier.padding(20.dp).navigationBarsPadding().imePadding()) {
+        Box(Modifier.padding(16.dp).navigationBarsPadding().imePadding()) {
             PrimaryButton("Save", {
                 vm.addSplitExpense(groupId, title.trim().ifBlank { "Shared expense" }, total!!, paidBy, shares!!, cat, acct ?: accts.firstOrNull()?.id, System.currentTimeMillis(), v.me?.id)
                 onDone()

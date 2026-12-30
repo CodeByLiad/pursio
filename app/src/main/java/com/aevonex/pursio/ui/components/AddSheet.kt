@@ -28,13 +28,13 @@ data class AddOpt(val route: String, val label: String, val desc: String, val ic
 fun AddSheet(options: List<AddOpt>, onDismiss: () -> Unit, title: String = "Add to your plan", onPick: (String) -> Unit) {
     val t = PT.c
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = t.surf, contentColor = t.tx) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 20.dp)) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
             Text(title, color = t.tx, style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(8.dp))
             options.forEach { o ->
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button) { onPick(o.route) }.heightIn(min = 64.dp).padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(t.surf2), contentAlignment = Alignment.Center) { Icon(o.icon, null, tint = t.priText, modifier = Modifier.size(22.dp)) }
-                    Spacer(Modifier.width(14.dp))
+                    Spacer(Modifier.width(16.dp))
                     Column {
                         Text(o.label, color = t.tx, style = MaterialTheme.typography.titleMedium)
                         Text(o.desc, color = t.mut, style = MaterialTheme.typography.bodySmall)

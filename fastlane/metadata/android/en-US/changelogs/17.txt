@@ -1,0 +1,1 @@
+Every screen now matches the new pouch home. Money in, money out and moves share one sheet, and categories can be typed: pick a match or add a new one. All due bills, EMIs, DPS and debts show as cards on Home, with an All due list. Adding and editing opens over the screen you are on. Clearer numbers, spacing and field hints.

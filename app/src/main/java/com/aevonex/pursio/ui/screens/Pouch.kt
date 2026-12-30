@@ -2,7 +2,6 @@
 
 package com.aevonex.pursio.ui.screens
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -11,7 +10,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -21,12 +19,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -38,9 +34,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
@@ -69,56 +65,57 @@ fun PouchScreen(vm: MainVm, header: @Composable () -> Unit, open: (String) -> Un
     val t = PT.c
     val h by vm.homeShown.collectAsState()
     val cur = h.currency
-    val due = rememberDue(vm)
+    val due = rememberDueItems(vm)
+    val soon = due.any { it.days(com.aevonex.pursio.core.Dates.today()) <= 3 }
+    // Short phones show fewer slips so the pouch keeps its room.
+    val slips = if (LocalConfiguration.current.screenHeightDp < 720) 4 else 6
     val repeatDue = rememberRepeatDue(vm)
-    var entry by rememberSaveable { mutableStateOf(false) }
-    var amount by rememberSaveable { mutableStateOf("") }
     var pocket by remember { mutableStateOf<Pocket?>(null) }
-    var saved by remember { mutableStateOf<TxnE?>(null) }
+    val saved by vm.lastSaved.collectAsState()
     var pulled by remember { mutableStateOf(0L) }
     val unit = remember(cur) { var u = 1L; repeat(Money.digits(cur)) { u *= 10 }; u }
 
-    LaunchedEffect(entry) { vm.entryOpen.value = entry }
-    DisposableEffect(Unit) { onDispose { vm.entryOpen.value = false } }
-    LaunchedEffect(saved) { if (saved != null) { delay(5000); saved = null } }
+    LaunchedEffect(saved) { if (saved != null) { delay(5000); vm.lastSaved.value = null } }
 
     val p = h.plan
     val full = if (p == null || h.shownLimitMinor <= 0) 1f else (h.canSpendMinor.toFloat() / h.shownLimitMinor).coerceIn(0f, 1f)
 
     Box(Modifier.fillMaxSize().background(t.bg)) {
-        Column(Modifier.fillMaxSize().then(if (entry) Modifier.clearAndSetSemantics {} else Modifier)) {
+        Column(Modifier.fillMaxSize()) {
             header()
-            repeatDue?.let { Box(Modifier.padding(horizontal = 20.dp)) { RepeatDueCard(vm, it) } }
-            Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 20.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            repeatDue?.let { Box(Modifier.padding(horizontal = 16.dp)) { RepeatDueCard(vm, it) } }
+            Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 16.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 val left = if (p == null) null else Money.format(h.canSpendMinor - pulled * unit, cur)
                 Column(
                     Modifier.weight(1f).clip(SmallShape).clickable(role = Role.Button, onClickLabel = "Open today and the chart") { open("overview") }.padding(horizontal = 8.dp, vertical = 4.dp)
                         .semantics(mergeDescendants = true) { contentDescription = if (left == null) "No budget yet. Open overview" else "Left today $left" },
                 ) {
                     Text(if (p == null) "No budget yet" else "Left today", color = t.mut, style = MaterialTheme.typography.labelLarge)
-                    FitText(left ?: "Overview", t.tx, if (left == null) 32f else 52f, FontWeight.ExtraBold, Modifier.fillMaxWidth())
+                    FitText(left ?: "Overview", t.tx, if (left == null) 32f else 48f, FontWeight.ExtraBold, Modifier.fillMaxWidth())
                     Text(if (p == null) "Today and history" else "Spent ${Money.format(p.spentMinor, cur)} this month \u203A", color = t.mut, style = MaterialTheme.typography.bodySmall)
                 }
                 Spacer(Modifier.width(12.dp))
                 Box(
                     Modifier.size(56.dp).clip(CircleShape).background(t.acc).clickable(role = Role.Button) { open("add") }
-                        .semantics { contentDescription = "Full entry: income, transfer, date and note" },
+                        .semantics { contentDescription = "Add money" },
                     contentAlignment = Alignment.Center,
                 ) { Icon(Icons.Rounded.Add, null, tint = t.accOn, modifier = Modifier.size(28.dp)) }
             }
-            if (p == null) Box(Modifier.padding(horizontal = 20.dp)) { PrimaryButton("Set budget", { open("budget") }) }
+            if (p == null) Box(Modifier.padding(horizontal = 16.dp)) { PrimaryButton("Set budget", { open("budget") }) }
+
+            if (due.isNotEmpty()) DueSlips(due, cur, slips, open)
 
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val haptic = LocalHapticFeedback.current
                 Pouch(
                     full,
                     Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 4.dp)
-                        .pointerInput(Unit) { detectTapGestures { amount = ""; entry = true } }
+                        .pointerInput(Unit) { detectTapGestures { open("add") } }
                         .pointerInput(cur) {
                             var up = 0f
                             detectVerticalDragGestures(
                                 onDragStart = { up = 0f },
-                                onDragEnd = { if (pulled > 0) { amount = pulled.toString(); entry = true }; pulled = 0 },
+                                onDragEnd = { if (pulled > 0) { vm.pendingAmount = pulled.toString(); open("add") }; pulled = 0 },
                                 onDragCancel = { pulled = 0 },
                             ) { change, dy ->
                                 change.consume()
@@ -127,21 +124,14 @@ fun PouchScreen(vm: MainVm, header: @Composable () -> Unit, open: (String) -> Un
                                 if (n != pulled) { pulled = n; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
                             }
                         }
-                        .semantics { contentDescription = "Your pouch. Add an expense"; role = Role.Button; onClick { amount = ""; entry = true; true } },
+                        .semantics { contentDescription = "Your pouch. Add an expense"; role = Role.Button; onClick { open("add"); true } },
                 )
-                if (pulled > 0) CoinPile(pulled * unit, cur, Modifier.align(Alignment.TopCenter).padding(horizontal = 20.dp))
-                else if (due.sum > 0) Column(
-                    Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = 12.dp).rotate(6f).widthIn(max = 150.dp).clip(SmallShape).background(t.surf)
-                        .clickable(role = Role.Button) { open("tab:bills") }.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
-                ) {
-                    Text(Money.format(due.sum, cur), color = t.tx, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-                    Text(due.sub, color = if (due.soon) t.warn else t.mut, style = MaterialTheme.typography.bodySmall, maxLines = 2)
-                }
+                if (pulled > 0) CoinPile(pulled * unit, cur, Modifier.align(Alignment.TopCenter).padding(horizontal = 16.dp))
             }
             Text("Tap the pouch to type, or pull coins up", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.align(Alignment.CenterHorizontally))
-            Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Pocket.entries.forEach { k ->
-                    val dot = (k == Pocket.More && h.reviewCount > 0) || (k == Pocket.Due && due.soon)
+                    val dot = (k == Pocket.More && h.reviewCount > 0) || (k == Pocket.Due && soon)
                     PocketButton(k.name, dot, Modifier.weight(1f)) { pocket = k }
                 }
             }
@@ -153,73 +143,23 @@ fun PouchScreen(vm: MainVm, header: @Composable () -> Unit, open: (String) -> Un
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("${Money.format(s.amountMinor, cur)} saved", color = t.snackTx, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                TextAction("Undo") { vm.deleteTxn(s.id); saved = null }
+                TextAction("Undo") { vm.deleteTxn(s.id); vm.lastSaved.value = null }
             }
         }
 
-        if (entry) PouchEntry(vm, amount, { amount = it }, onClose = { entry = false }, onFull = { vm.pendingAmount = amount; entry = false; open("add") }) { entry = false; saved = it }
     }
 
     pocket?.let { k -> AddSheet(k.items(h.reviewCount), { pocket = null }, title = k.title) { pocket = null; open(it) } }
 }
 
-/** The typing screen: the amount, shown as notes and coins above the field as it is typed. */
-@Composable
-private fun PouchEntry(vm: MainVm, amount: String, onAmount: (String) -> Unit, onClose: () -> Unit, onFull: () -> Unit, onSaved: (TxnE) -> Unit) {
-    val t = PT.c
-    val h by vm.homeShown.collectAsState()
-    val cur = h.currency
-    val cats by vm.categories.collectAsState(); val accts by vm.accounts.collectAsState(); val bal by vm.balances.collectAsState()
-    var cat by rememberSaveable { mutableStateOf<String?>(null) }
-    var acct by rememberSaveable { mutableStateOf<String?>(null) }
-    val from = acct ?: vm.prefs.lastAccountId?.takeIf { id -> accts.any { it.id == id } } ?: accts.firstOrNull()?.id
-    val parsed = Money.parse(amount, cur)
-    val valid = parsed != null && parsed > 0 && from != null
-    BackHandler(onBack = onClose)
-    Column(Modifier.fillMaxSize().background(t.bg).pointerInput(Unit) { detectTapGestures {} }.statusBarsPadding().navigationBarsPadding().imePadding()) {
-        Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClose, Modifier.size(48.dp)) { Icon(Icons.Rounded.Close, "Close", tint = t.tx) }
-            Spacer(Modifier.weight(1f))
-            if (h.plan != null) {
-                val after = h.canSpendMinor - (parsed ?: 0)
-                Text(if (after >= 0) "Leaves ${Money.format(after, cur)} today" else "${Money.format(-after, cur)} over today", color = if (after >= 0) t.mut else t.warn, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-            }
-        }
-        Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
-            CoinPile(parsed ?: 0, cur, Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
-        }
-        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            AmountHero(amount, onAmount, cur, "Money out", t.tx,
-                error = if (amount.isNotEmpty() && parsed == null) "Use a positive number with up to ${Money.digits(cur)} decimals" else null, autoFocus = true)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                cats.filter { it.kind == "expense" }.forEach { c ->
-                    FilterChip(cat == c.id, { cat = if (cat == c.id) null else c.id }, { Text(c.name) }, Modifier.heightIn(min = 48.dp))
-                }
-            }
-            if (accts.size > 1) AccountChips(accts, bal, from, { acct = it })
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextAction("Details", onFull)
-                Spacer(Modifier.width(8.dp))
-                PrimaryButton("Save expense", {
-                    val tx = TxnE(accountId = from!!, kind = "expense", amountMinor = parsed!!, categoryId = cat, merchant = "", occurredAt = System.currentTimeMillis())
-                    vm.prefs.lastAccountId = from
-                    vm.saveTxn(tx)
-                    onSaved(tx)
-                }, Modifier.weight(1f), enabled = valid)
-            }
-            Spacer(Modifier.height(4.dp))
-        }
-    }
-}
-
 /** Notes and coins at one fixed size. A large amount adds to the count on a stack, never to its size. */
 @Composable
-private fun CoinPile(minor: Long, cur: String, modifier: Modifier = Modifier) {
+internal fun CoinPile(minor: Long, cur: String, modifier: Modifier = Modifier) {
     val t = PT.c
     val split = Coins.split(minor, Money.digits(cur))
     FlowRow(
         modifier.semantics(mergeDescendants = true) { contentDescription = Money.format(minor, cur) },
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         split.stacks.forEach { (value, count) -> Money1(value.toString(), count, value) }
         if (split.restMinor > 0) Money1(Money.plain(split.restMinor, cur), 1, 0)
@@ -298,6 +238,7 @@ private enum class Pocket(val title: String) {
                 AddOpt("reports", "Reports", "Where your money went", ic.BarChart),
             )
             Due -> listOf(
+                AddOpt("due", "All due", "Everything to pay, one list", ic.Checklist),
                 AddOpt("tab:bills", "Bills", "Add, edit and mark paid", ic.Receipt),
                 AddOpt("plans", "EMI, DPS and FDR", "Add or edit instalment plans", ic.EventRepeat),
                 AddOpt("tab:repeat", "Salary and repeating", "Money that comes or goes every month", ic.Repeat),
@@ -313,7 +254,7 @@ private enum class Pocket(val title: String) {
                 AddOpt("review", "Needs review", if (reviews == 0) "Nothing waiting" else "$reviews waiting", ic.MarkEmailUnread),
                 AddOpt("ai", "Pursio AI", "Chat, history and setup", ic.AutoAwesome),
                 AddOpt("settings", "Settings", "Theme, currency, lock and backup", ic.Settings),
-                AddOpt("tab:more", "Full menu", "The list you had before", ic.GridView),
+                AddOpt("tab:more", "Full menu", "The whole list", ic.GridView),
             )
         }
     }
@@ -334,6 +275,6 @@ private fun PocketButton(name: String, dot: Boolean, modifier: Modifier, onClick
         contentAlignment = Alignment.Center,
     ) {
         Text(name, color = t.tx, style = MaterialTheme.typography.titleMedium)
-        if (dot) Box(Modifier.align(Alignment.TopEnd).padding(10.dp).size(9.dp).clip(CircleShape).background(t.acc))
+        if (dot) Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(9.dp).clip(CircleShape).background(t.acc))
     }
 }

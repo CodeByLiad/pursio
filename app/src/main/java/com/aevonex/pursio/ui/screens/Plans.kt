@@ -44,13 +44,17 @@ fun PlansScreen(vm: MainVm, onBack: () -> Unit, onOpen: (String?) -> Unit) {
     val cur = vm.settings.value.currency
     val plans by vm.instalments.collectAsState()
     ScreenScaffold("Instalment plans", onBack) {
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(20.dp, 4.dp, 20.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { PrimaryButton("Add a plan", { onOpen(null) }) }
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item {
+                val monthly = plans.filter { it.kind != "fdr" && it.paid < it.months }
+                HeroTile("Each month", Money.format(monthly.sumOf { it.amountMinor }, cur), "${monthly.size} running ${if (monthly.size == 1) "plan" else "plans"}")
+            }
             if (plans.isEmpty()) item { EmptyState("No plans yet", "Track an EMI, a DPS or an FDR. Pursio shows what is left to pay or what it will be worth when it matures.") }
             items(plans, key = { it.id }) { p ->
                 val done = Instalments.isComplete(p.kind, p.months, p.paid, p.startAt, System.currentTimeMillis())
                 PCard(onClick = { onOpen(p.id) }, gap = 8.dp) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        LetterCoin(p.name); Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(p.name, color = t.tx, style = MaterialTheme.typography.titleMedium)
                             Text(kindName(p.kind) + if (p.kind != "fdr") " \u00B7 ${Money.format(p.amountMinor, cur)} a month" else " \u00B7 ${Money.format(p.amountMinor, cur)} deposited", color = t.mut, style = MaterialTheme.typography.bodySmall)
@@ -62,6 +66,7 @@ fun PlansScreen(vm: MainVm, onBack: () -> Unit, onOpen: (String?) -> Unit) {
                 }
             }
         }
+        BottomAction("Add a plan") { onOpen(null) }
     }
 }
 
@@ -90,7 +95,7 @@ fun PlanEditScreen(vm: MainVm, id: String?, initialKind: String? = null, onDone:
     val av = Money.parse(amt, cur); val mv = months.toIntOrNull(); val rv = if (rate.isBlank()) 0.0 else rate.replace(',', '.').toDoubleOrNull()
     val valid = name.isNotBlank() && av != null && av > 0 && mv != null && mv in 1..600 && rv != null && rv in 0.0..60.0
     ScreenScaffold(if (existing == null) "New plan" else "Edit plan", onDone) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (existing == null) SegPills(listOf("emi" to "EMI", "dps" to "DPS", "fdr" to "FDR"), kind) { kind = it }
             Text(kindHelp(kind), color = t.mut, style = MaterialTheme.typography.bodyMedium)
             AmountHero(amt, { amt = it }, cur, if (kind == "fdr") "Amount you deposit" else "Amount each month", if (kind == "emi") t.neg else t.priText, error = if (amt.isNotEmpty() && (av == null || av <= 0)) "Use a positive number" else null)
@@ -131,7 +136,7 @@ fun PlanEditScreen(vm: MainVm, id: String?, initialKind: String? = null, onDone:
             }
             if (existing != null) TextAction("Delete plan") { confirmDel = true }
         }
-        Box(Modifier.padding(horizontal = 20.dp, vertical = 12.dp).navigationBarsPadding().imePadding()) {
+        Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).navigationBarsPadding().imePadding()) {
             PrimaryButton(if (existing == null) "Add plan" else "Save changes", {
                 vm.saveInstalment((existing ?: InstalmentE(kind = kind, name = "", amountMinor = 0, months = 1)).copy(kind = kind, name = name.trim(), amountMinor = av!!, months = mv!!,
                     dayOfMonth = day, rateBp = if (kind == "emi") 0 else (((rv ?: 0.0) * 100).toInt()), accountId = if (kind == "emi") payAcct else null))
@@ -163,13 +168,8 @@ fun NetWorthScreen(vm: MainVm, onBack: () -> Unit) {
     val editingAcct = live.firstOrNull { it.id == editAcctId }
     if (addAcct || editingAcct != null) AccountDialog(home, editingAcct, canArchive = live.size > 1, currentMinor = editingAcct?.let { bal[it.id] }, onDismiss = { addAcct = false; editAcctId = null }, { vm.archiveAccount(it.id); editAcctId = null }) { vm.saveAccount(it); addAcct = false; editAcctId = null }
     ScreenScaffold("Net worth", onBack) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 4.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            PCard(gap = 4.dp) {
-                Text("You are worth", color = t.mut, style = MaterialTheme.typography.labelLarge)
-                val netText = Money.format(net, home)
-                FitText(netText, if (net < 0) t.neg else t.tx, 40f, androidx.compose.ui.text.font.FontWeight.ExtraBold, Modifier.fillMaxWidth())
-                Text("In $home. Accounts, plus what you have put into DPS and FDR plans, minus what is left on EMIs.", color = t.mut, style = MaterialTheme.typography.bodySmall)
-            }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            HeroTile("You are worth", Money.format(net, home), "Accounts, plus DPS and FDR savings, minus what is left on EMIs.")
             if (missing.isNotEmpty()) Text("${missing.joinToString { it.name }} ${if (missing.size == 1) "is" else "are"} not counted yet. Add a rate for ${missing.map { it.currency }.distinct().joinToString()} below.", color = t.warn, style = MaterialTheme.typography.bodyMedium)
             PCard(gap = 12.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { Text("Accounts", color = t.mut, style = MaterialTheme.typography.labelLarge) }; TextAction("Add an account") { addAcct = true } }

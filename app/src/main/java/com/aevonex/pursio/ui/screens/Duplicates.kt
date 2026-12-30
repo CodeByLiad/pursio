@@ -38,9 +38,9 @@ fun DuplicatesScreen(vm: MainVm, onBack: () -> Unit) {
     ScreenScaffold("Duplicate captures", onBack) {
         val gs = groups
         when {
-            gs == null -> Text("Looking\u2026", color = t.mut, modifier = Modifier.padding(20.dp))
+            gs == null -> Text("Looking\u2026", color = t.mut, modifier = Modifier.padding(16.dp))
             gs.isEmpty() -> EmptyState(if (removed > 0) "All tidy" else "No duplicates", if (removed > 0) "Removed $removed repeated ${if (removed == 1) "copy" else "copies"}." else "Nothing was captured twice.", null) {}
-            else -> LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            else -> LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 item {
                     Text("${gs.size} ${if (gs.size == 1) "payment" else "payments"} seen more than once. A bank message can reach you as an SMS, again in Truecaller or Messages, and as an email alert. Same direction and amount within 4 hours is listed here. Choose the entry to keep in each group; the others are removed. Skip a group if they really are separate payments.",
                         color = t.mut, style = MaterialTheme.typography.bodyMedium)
@@ -70,8 +70,8 @@ fun DuplicatesScreen(vm: MainVm, onBack: () -> Unit) {
                         }
                         val kept = g.first { it.id == keep }
                         val betterName = g.firstOrNull { !it.merchant.equals("Unknown", true) && !generic.containsMatchIn(it.merchant) }?.merchant?.takeIf { it != kept.merchant }
-                        if (betterName != null) Text("The kept entry is called \u201C${kept.merchant}\u201D. Another copy knew it as \u201C$betterName\u201D.", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 10.dp))
-                        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (betterName != null) Text("The kept entry is called \u201C${kept.merchant}\u201D. Another copy knew it as \u201C$betterName\u201D.", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+                        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             GhostButton("Not duplicates", { groups = groups?.filter { it !== g } }, Modifier.weight(1f))
                             PrimaryButton(if (betterName != null) "Keep, use better name" else "Keep this one", {
                                 vm.mergeGroup(g, keep, betterName) { removed += it; groups = groups?.filter { x -> x !== g } }

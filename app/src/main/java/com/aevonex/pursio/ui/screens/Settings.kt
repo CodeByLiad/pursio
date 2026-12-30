@@ -68,7 +68,7 @@ fun SettingsScreen(vm: MainVm, section: String?, onOpen: (String) -> Unit, onBac
     }
     val titles = mapOf("profile" to "Profile", "currency" to "Currency", "theme" to "Theme", "capture" to "Auto-capture", "reminders" to "Bill reminders", "data" to "Your data")
     ScreenScaffold(titles[section] ?: "Settings", onBack) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (section == null) {
                 PCard(gap = 4.dp) {
                     NavRow(Icons.Rounded.Person, "Profile", st.profileName.ifBlank { "Your name" }) { onOpen("profile") }
@@ -87,7 +87,7 @@ fun SettingsScreen(vm: MainVm, section: String?, onOpen: (String) -> Unit, onBac
                     ToggleRow("App lock", if (st.lockEnabled) "PIN is set" else "Ask for a PIN when the app opens", st.lockEnabled) { v -> if (v) onPin() else vm.edit { clearPin() } }
                     if (st.lockEnabled) {
                         ToggleRow("Use fingerprint, face or phone screen lock", "Your Pursio PIN always works too", st.biometric) { v -> vm.edit { biometric = v } }
-                        Text("Lock after", color = t.mut, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp, bottom = 6.dp))
+                        Text("Lock after", color = t.mut, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp, bottom = 8.dp))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf(0 to "At once", 30 to "30 s", 300 to "5 min").forEach { (sec, l) -> Chip(st.lockAfterSec == sec, { vm.edit { lockAfterSec = sec } }, { Text(l) }, Modifier.heightIn(min = 48.dp)) }
                         }
@@ -102,7 +102,7 @@ fun SettingsScreen(vm: MainVm, section: String?, onOpen: (String) -> Unit, onBac
             }
             if (section == "profile") PCard {
                 Text("Profile", color = t.tx, style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
                 val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
                     if (uri != null && AvatarStore.save(ctx, uri)) vm.edit { avatarVersion = System.currentTimeMillis() } else if (uri != null) msg = "Could not use that picture"
                 }
@@ -152,9 +152,9 @@ fun SettingsScreen(vm: MainVm, section: String?, onOpen: (String) -> Unit, onBac
                             val tk = Themes.tokens(f, t.dark); val on = Themes.known(st.themeFamily) == f
                             val shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
                             Column(Modifier.weight(1f).clip(shape).background(t.surf).border(if (on) 2.dp else 0.dp, if (on) tk.pri else Color.Transparent, shape)
-                                .clickable(role = androidx.compose.ui.semantics.Role.RadioButton) { vm.edit { themeFamily = f } }.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Box(Modifier.fillMaxWidth().height(92.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).background(tk.bg).padding(10.dp)) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                .clickable(role = androidx.compose.ui.semantics.Role.RadioButton) { vm.edit { themeFamily = f } }.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(Modifier.fillMaxWidth().height(92.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).background(tk.bg).padding(8.dp)) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Box(Modifier.width(54.dp).height(8.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).background(tk.tx.copy(alpha = .75f)))
                                         Box(Modifier.fillMaxWidth().height(24.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).background(tk.surf))
                                         Box(Modifier.width(40.dp).height(14.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(7.dp)).background(tk.pri))
@@ -188,7 +188,7 @@ fun SettingsScreen(vm: MainVm, section: String?, onOpen: (String) -> Unit, onBac
     if (backupAsk) {
         var p1 by remember { mutableStateOf("") }; var p2 by remember { mutableStateOf("") }
         AlertDialog(onDismissRequest = { backupAsk = false }, title = { Text("Choose a backup password") }, text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("You will need it to restore. Pursio cannot recover it for you.", style = MaterialTheme.typography.bodyMedium)
                 Field(p1, { p1 = it }, "Password (8+ characters)", visual = true)
                 Field(p2, { p2 = it }, "Repeat password", visual = true, isError = p2.isNotEmpty() && p1 != p2)
@@ -200,7 +200,7 @@ fun SettingsScreen(vm: MainVm, section: String?, onOpen: (String) -> Unit, onBac
     restoreBlob?.let { blob ->
         var pw by remember { mutableStateOf("") }; var wrong by remember { mutableStateOf(false) }
         AlertDialog(onDismissRequest = { restoreBlob = null }, title = { Text("Restore backup?") }, text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Everything on this phone is replaced by the backup. This cannot be undone.", style = MaterialTheme.typography.bodyMedium)
                 Field(pw, { pw = it; wrong = false }, "Backup password", visual = true, isError = wrong, supporting = if (wrong) "Wrong password, or not a Pursio backup" else null)
             }
@@ -218,7 +218,7 @@ fun SettingsScreen(vm: MainVm, section: String?, onOpen: (String) -> Unit, onBac
 fun PrivacyScreen(onBack: () -> Unit) {
     val t = PT.c
     ScreenScaffold("Privacy policy", onBack) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("Pursio by Aevonex \u00B7 Version 0.3 \u00B7 Updated 17 December 2026", color = t.mut, style = MaterialTheme.typography.bodySmall)
             Spacer(Modifier.height(4.dp))
             Text("The short version: your money data stays on your phone. Aevonex has no server, no accounts and no analytics for Pursio, so we cannot see your data.", color = t.tx, style = MaterialTheme.typography.bodyLarge)
@@ -245,7 +245,7 @@ fun PrivacyScreen(onBack: () -> Unit) {
 fun SupportScreen(onBack: () -> Unit) {
     val t = PT.c
     ScreenScaffold("Support Pursio", onBack) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             PCard {
                 Text("Free, with no ads", color = t.tx, style = MaterialTheme.typography.titleMedium)
                 Text("Pursio is open source (GPLv3) and funded by donations. If it helps you, a donation keeps it going. Nothing is ever locked behind a payment.", color = t.mut, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
@@ -280,7 +280,7 @@ fun PinSetupScreen(vm: MainVm, onDone: () -> Unit) {
     var a by remember { mutableStateOf("") }; var b by remember { mutableStateOf("") }
     val ok = a.length >= 4 && a == b
     ScreenScaffold("Set a PIN", onDone) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("Use 4 to 8 digits. If you forget it, your data cannot be recovered. Keep an export somewhere safe.", color = t.mut, style = MaterialTheme.typography.bodyMedium)
             Field(a, { a = it.filter(Char::isDigit).take(8) }, "PIN", keyboard = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
             Field(b, { b = it.filter(Char::isDigit).take(8) }, "Repeat PIN", keyboard = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), isError = b.isNotEmpty() && a != b, supporting = if (b.isNotEmpty() && a != b) "PINs do not match" else null)
@@ -300,7 +300,7 @@ fun LockScreen(vm: MainVm, onUnlock: () -> Unit, onBiometric: (() -> Unit)?) {
         Icon(Icons.Rounded.Lock, null, tint = t.priText, modifier = Modifier.size(36.dp))
         Spacer(Modifier.height(12.dp))
         Text("Pursio is locked", color = t.tx, style = MaterialTheme.typography.titleLarge)
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(16.dp))
         Field(pin, { pin = it.filter(Char::isDigit).take(8); bad = false }, "PIN", keyboard = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), isError = bad || wait > 0, supporting = if (wait > 0) "Too many tries. Wait ${(wait + 999) / 1000} s" else if (bad) "Wrong PIN" else null)
         Spacer(Modifier.height(12.dp))
         PrimaryButton("Unlock", { if (vm.prefs.checkPin(pin)) { vm.prefs.clearPinFails(); onUnlock() } else { vm.prefs.recordWrongPin(); wait = vm.prefs.lockoutLeftMs(); bad = true; pin = "" } }, enabled = pin.length >= 4 && wait == 0L)
@@ -431,7 +431,7 @@ private fun RemindersPanel(vm: MainVm, st: com.aevonex.pursio.Settings) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 FilledTonalIconButton({ if (n > 0) n-- }, Modifier.size(52.dp)) { Icon(Icons.Rounded.Remove, "One day less") }
                 Column(Modifier.width(120.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("$n", color = t.tx, style = MaterialTheme.typography.displayLarge.copy(fontSize = 44.sp, lineHeight = 48.sp))
+                    Text("$n", color = t.tx, style = MaterialTheme.typography.displayLarge.copy(fontSize = 48.sp, lineHeight = 48.sp))
                     Spacer(Modifier.height(4.dp))
                     Text(if (n == 0) "on the day" else if (n == 1) "day before" else "days before", color = t.mut, style = MaterialTheme.typography.bodyMedium)
                 }

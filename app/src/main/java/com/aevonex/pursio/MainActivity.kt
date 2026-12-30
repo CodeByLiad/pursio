@@ -4,6 +4,9 @@ import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.biometric.BiometricPrompt
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -116,6 +119,34 @@ private fun tabEnter() = fadeIn(tween(190)) + scaleIn(tween(240, easing = FastOu
 
 private fun tabExit() = fadeOut(tween(120)) + scaleOut(tween(200, easing = FastOutSlowInEasing), targetScale = 1.02f)
 
+/** Routes that open over the current screen instead of replacing it. */
+private val sheetKinds = setOf("goal", "bill", "repeat", "debt", "plan", "cat", "splitadd")
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun EditSheet(vm: MainVm, route: String, close: () -> Unit) {
+    val parts = route.split('/')
+    val id = parts.getOrNull(1)?.takeIf { it != "new" }
+    androidx.compose.material3.ModalBottomSheet(close, Modifier.statusBarsPadding(), sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = com.aevonex.pursio.ui.theme.PT.c.bg) {
+        CompositionLocalProvider(com.aevonex.pursio.ui.components.LocalInSheet provides true) {
+            Box(Modifier.fillMaxHeight(.92f)) {
+                key(route) {
+                    when (parts[0]) {
+                        "budget" -> BudgetEditScreen(vm, close)
+                        "goal" -> GoalEditScreen(vm, id, close)
+                        "bill" -> BillEditScreen(vm, id, close)
+                        "repeat" -> RepeatEditScreen(vm, id, parts.getOrNull(2), close)
+                        "debt" -> DebtScreen(vm, parts.getOrNull(1) ?: "new", close)
+                        "plan" -> if (parts.getOrNull(1) == "new") PlanEditScreen(vm, null, parts.getOrNull(2), close) else PlanEditScreen(vm, id, onDone = close)
+                        "cat" -> CategoryEditScreen(vm, parts.getOrNull(1) ?: "new", close)
+                        "splitadd" -> SplitAddScreen(vm, parts.getOrNull(1) ?: "", close)
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun AppRoot(vm: MainVm) {
     val nav = rememberNavController()
@@ -124,7 +155,15 @@ private fun AppRoot(vm: MainVm) {
     val tabs = mapOf("home" to Tab.Home, "plan" to Tab.Plan, "accounts" to Tab.Accounts, "more" to Tab.More)
     val tab = tabs[route]
     val st by vm.settings.collectAsState()
-    fun go(r: String) = nav.navigate(r) { launchSingleTop = true }
+    // Adding and editing money is a sheet over the current screen, not a screen of its own.
+    fun go(r: String) {
+        when {
+            r == "add" -> vm.moneySheet.value = ""
+            r.startsWith("tx/") -> vm.moneySheet.value = r.removePrefix("tx/")
+            r == "budget" || r.substringBefore('/') in sheetKinds -> vm.editSheet.value = r
+            else -> nav.navigate(r) { launchSingleTop = true }
+        }
+    }
     fun goTab(r: String) = nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
     fun back() { nav.popBackStack() }
     val rev by vm.reviews.collectAsState()
@@ -189,27 +228,16 @@ private fun AppRoot(vm: MainVm) {
             composable("plan", enterTransition = { tabEnter() }, exitTransition = { tabExit() }, popEnterTransition = { tabEnter() }, popExitTransition = { tabExit() }) { TabFrame(Tab.Plan) { PlanScreen(vm, onGoal = { go("goal/${it ?: "new"}") }, onBudget = { go("budget") }, onAi = { go("ai") }, onCategories = { go("categories") }, onCategory = { go("cat/$it") },
                 onBill = { go("bill/${it ?: "new"}") }, onPlanItem = { go("plan/${it ?: "new"}") }, onRepeat = { id, kind -> go("repeat/${id ?: "new"}/$kind") }, onDebt = { go("debt/$it") }) } }
             composable("more", enterTransition = { tabEnter() }, exitTransition = { tabExit() }, popEnterTransition = { tabEnter() }, popExitTransition = { tabExit() }) { TabFrame(Tab.More) { MoreScreen(vm) { go(it) } } }
-            composable("add") { AddTxnScreen(vm, null, { go("cat/new") }) { back() } }
-            composable("tx/{id}") { AddTxnScreen(vm, it.arguments?.getString("id"), { go("cat/new") }) { back() } }
             composable("txns") { TxnsScreen(vm, { back() }) { go("tx/$it") } }
-            composable("budget") { BudgetEditScreen(vm) { back() } }
-            composable("goal/{id}") { GoalEditScreen(vm, it.arguments?.getString("id")?.takeIf { s -> s != "new" }) { back() } }
-            composable("bill/{id}") { BillEditScreen(vm, it.arguments?.getString("id")?.takeIf { s -> s != "new" }, { go("cat/new") }) { back() } }
-            composable("repeat/{id}") { RepeatEditScreen(vm, it.arguments?.getString("id")?.takeIf { s -> s != "new" }, null, { go("cat/new") }) { back() } }
-            composable("repeat/{id}/{kind}") { RepeatEditScreen(vm, it.arguments?.getString("id")?.takeIf { s -> s != "new" }, it.arguments?.getString("kind"), { go("cat/new") }) { back() } }
-            composable("debt/{id}") { DebtScreen(vm, it.arguments?.getString("id") ?: "new") { back() } }
+            composable("due") { DueScreen(vm, { back() }) { go(it) } }
             composable("plans") { PlansScreen(vm, { back() }) { go("plan/${it ?: "new"}") } }
-            composable("plan/new/{kind}") { PlanEditScreen(vm, null, it.arguments?.getString("kind")) { back() } }
-            composable("plan/{id}") { PlanEditScreen(vm, it.arguments?.getString("id")?.takeIf { s -> s != "new" }) { back() } }
             composable("networth") { NetWorthScreen(vm) { back() } }
             composable("categories") { CategoriesScreen(vm, { back() }) { go("cat/$it") } }
-            composable("cat/{id}") { CategoryEditScreen(vm, it.arguments?.getString("id") ?: "new") { back() } }
             composable("accounts", enterTransition = { tabEnter() }, exitTransition = { tabExit() }, popEnterTransition = { tabEnter() }, popExitTransition = { tabExit() }) { TabFrame(Tab.Accounts) { AccountsScreen(vm) { go("account/$it") } } }
             composable("account/{id}") { AccountDetailScreen(vm, it.arguments?.getString("id") ?: "", { back() }) { go("tx/$it") } }
             composable("review") { ReviewScreen(vm) { back() } }
             composable("split") { SplitGroupsScreen(vm, { back() }) { go("group/$it") } }
             composable("group/{id}") { GroupScreen(vm, it.arguments?.getString("id") ?: "", { back() }) { g -> go("splitadd/$g") } }
-            composable("splitadd/{id}") { SplitAddScreen(vm, it.arguments?.getString("id") ?: "") { back() } }
             composable("reports") { ReportsScreen(vm, { back() }) { go("tx/$it") } }
             composable("settings") { SettingsScreen(vm, null, { go("settings/$it") }, { back() }, { go("pin") }, { go("ai") }, { go("privacy") }, { go("support") }, { go("duplicates") }) }
             composable("settings/{s}") { e -> SettingsScreen(vm, e.arguments?.getString("s"), { go("settings/$it") }, { back() }, { go("pin") }, { go("ai") }, { go("privacy") }, { go("support") }, { go("duplicates") }) }
@@ -220,12 +248,17 @@ private fun AppRoot(vm: MainVm) {
             composable("privacy") { PrivacyScreen { back() } }
             composable("support") { SupportScreen { back() } }
         }
+        val edit by vm.editSheet.collectAsState()
+        edit?.let { r -> EditSheet(vm, r) { vm.editSheet.value = null } }
+        val money by vm.moneySheet.collectAsState()
+        money?.let { id ->
+            MoneySheet(vm, id, remember(id) { vm.pendingAmount.also { vm.pendingAmount = "" } }, "expense", { vm.lastSaved.value = it }) { vm.moneySheet.value = null }
+        }
         AnimatedVisibility(tab != null, Modifier.fillMaxSize(), enter = fadeIn(tween(160)), exit = fadeOut(tween(100))) {
             Box(Modifier.fillMaxSize()) {
                 if ((tab ?: lastTab) != Tab.Home) BentoNav(tab ?: lastTab, { goTab(it.name.lowercase()) }, { if (addOptions.size == 1) go(addOptions[0].route) else addMenu = true }, addLabel, Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
                 if (addMenu && addOptions.size > 1) AddSheet(addOptions, { addMenu = false }) { addMenu = false; go(it) }
-                val typing by vm.entryOpen.collectAsState()
-                if (!typing) AiButton({ go("ai") }, st.let { vm.prefs.aiButtonSide }, vm.prefs.aiButtonY, { side, y -> vm.prefs.aiButtonSide = side; vm.prefs.aiButtonY = y }, Modifier.fillMaxSize())
+                AiButton({ go("ai") }, st.let { vm.prefs.aiButtonSide }, vm.prefs.aiButtonY, { side, y -> vm.prefs.aiButtonSide = side; vm.prefs.aiButtonY = y }, Modifier.fillMaxSize())
             }
         }
     }

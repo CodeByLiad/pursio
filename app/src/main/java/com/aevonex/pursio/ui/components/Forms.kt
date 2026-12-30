@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -51,11 +52,11 @@ fun AmountHero(value: String, onChange: (String) -> Unit, currency: String, labe
     // A new entry starts with the keyboard up; the short wait lets the screen finish sliding in.
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     if (autoFocus) androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(300); focus.requestFocus() }
-    Column(modifier.fillMaxWidth().clip(CardShape).background(t.surf).padding(horizontal = 20.dp, vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.fillMaxWidth().clip(CardShape).background(t.surf).padding(horizontal = 16.dp, vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label, color = t.mut, style = MaterialTheme.typography.labelLarge)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.Center) {
-            Text(currency, color = t.mut, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(end = 8.dp, bottom = 10.dp))
+            Text(currency, color = t.mut, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(end = 8.dp, bottom = 8.dp))
             BasicTextField(value, { v -> onChange(v.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(14)) }, singleLine = true,
                 textStyle = TextStyle(color = tint, fontSize = 48.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Start, letterSpacing = (-1).sp),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), cursorBrush = SolidColor(tint),
@@ -88,7 +89,7 @@ fun SegPills(options: List<Pair<String, String>>, selected: String, modifier: Mo
 @Composable
 fun FormCard(title: String? = null, content: @Composable ColumnScope.() -> Unit) {
     val t = PT.c
-    Column(Modifier.fillMaxWidth().clip(CardShape).background(t.surf).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxWidth().clip(CardShape).background(t.surf).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (title != null) Text(title, color = t.mut, style = MaterialTheme.typography.labelLarge)
         content()
     }
@@ -107,15 +108,15 @@ fun CategoryGrid(cats: List<CategoryE>, selected: String?, onSelect: (String?) -
                 .border(if (on) 2.dp else 1.dp, if (on) t.pri else t.line, pill)
                 .clickable(role = Role.Button) { onSelect(if (on) null else c.id) }
                 .semantics { contentDescription = c.name + if (on) ", selected" else "" }
-                .padding(start = 8.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                CatBubble(c, 22); Spacer(Modifier.width(6.dp))
-                Text(c.name, color = if (on) t.priText else t.tx, fontSize = 13.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
+                .padding(start = 8.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                CatBubble(c, 22); Spacer(Modifier.width(8.dp))
+                Text(c.name, color = if (on) t.priText else t.tx, fontSize = 14.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
             }
         }
         if (onNew != null) Row(Modifier.heightIn(min = 36.dp).clip(pill).border(1.dp, t.line, pill).clickable(role = Role.Button, onClick = onNew)
             .semantics { contentDescription = "New category" }.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Add, null, tint = t.priText, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(4.dp))
-            Text("New", color = t.priText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Text("New", color = t.priText, fontSize = 14.sp, fontWeight = FontWeight.Medium)
         }
     }
 }
@@ -124,9 +125,9 @@ fun CategoryGrid(cats: List<CategoryE>, selected: String?, onSelect: (String?) -
 @Composable
 fun DayGrid(selected: Int?, onSelect: (Int) -> Unit) {
     val t = PT.c
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         (1..28).chunked(7).forEach { week ->
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 week.forEach { d ->
                     val on = d == selected
                     Box(Modifier.weight(1f).aspectRatio(1f).clip(CircleShape).background(if (on) t.pri else Color.Transparent)
@@ -151,11 +152,11 @@ fun IconBadge(icon: ImageVector, tint: Color, size: Int = 40) {
 @Composable
 fun AccountChips(accts: List<com.aevonex.pursio.data.AccountE>, bal: Map<String, Long>, selected: String?, onSelect: (String) -> Unit) {
     val t = PT.c
-    Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         accts.forEach { a ->
             val on = a.id == selected
             Column(Modifier.widthIn(min = 132.dp).clip(RoundedCornerShape(16.dp)).background(if (on) t.pri else t.surf2)
-                .clickable(role = Role.RadioButton) { onSelect(a.id) }.semantics { contentDescription = a.name + if (on) ", selected" else "" }.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                .clickable(role = Role.RadioButton) { onSelect(a.id) }.semantics { contentDescription = a.name + if (on) ", selected" else "" }.padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Text(a.name, color = if (on) t.onPri else t.tx, style = MaterialTheme.typography.titleMedium, maxLines = 1)
                 Text(com.aevonex.pursio.core.Money.format(bal[a.id] ?: 0L, a.currency), color = if (on) t.onPri.copy(alpha = .85f) else t.mut, style = MaterialTheme.typography.bodySmall, maxLines = 1)
             }
@@ -198,5 +199,32 @@ fun DateField(label: String, value: java.time.LocalDate?, onPick: (java.time.Loc
                 open = false
             }) { Text("OK") } },
             dismissButton = { androidx.compose.material3.TextButton({ open = false }) { Text("Cancel") } }) { androidx.compose.material3.DatePicker(ds) }
+    }
+}
+
+/**
+ * Categories you can type into. Typing narrows the list; a name that matches nothing can be added
+ * on the spot with [onCreate], which returns the new category's id.
+ */
+@OptIn(ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+fun CategoryPicker(cats: List<CategoryE>, selected: String?, onSelect: (String?) -> Unit, onCreate: (String) -> String) {
+    var query by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
+    val q = query.trim()
+    val exact = cats.firstOrNull { it.name.equals(q, true) }
+    // With nothing typed, the chosen one leads and a handful follow, so the sheet stays short.
+    val shown = if (q.isEmpty()) cats.sortedBy { it.id != selected }.take(8) else cats.filter { it.name.contains(q, true) }
+    fun pick(id: String?) { onSelect(id); query = "" }
+    // While typing, keep the suggestions above the keyboard and the Save button.
+    val view = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    androidx.compose.runtime.LaunchedEffect(q) { if (q.isNotEmpty()) view.bringIntoView() }
+    Column(Modifier.bringIntoViewRequester(view), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Field(query, { query = it.take(20) }, "Category", hint = "type to find or add",
+            keyboard = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+            // The keyboard's tick takes the match, or makes the category when nothing matches.
+            onDone = { if (q.isNotEmpty()) { val hit = exact ?: shown.singleOrNull(); if (hit != null) pick(hit.id) else if (shown.isEmpty()) pick(onCreate(q)) } })
+        CategoryGrid(shown, selected, ::pick, null)
+        if (q.isNotEmpty() && exact == null) Chip(false, { pick(onCreate(q)) }, { Text("+ New \u201C$q\u201D") }, Modifier.heightIn(min = 48.dp))
+        else if (q.isEmpty() && cats.size > shown.size) Text("Type to see the other ${cats.size - shown.size}", color = PT.c.mut, style = MaterialTheme.typography.bodySmall)
     }
 }

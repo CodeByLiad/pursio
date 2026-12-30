@@ -51,21 +51,15 @@ fun AccountsScreen(vm: MainVm, onOpen: (String) -> Unit) {
     val accts by vm.accounts.collectAsState(); val bal by vm.balances.collectAsState()
     var add by rememberSaveable { mutableStateOf(false) }
     val money = rememberTotalMoney(vm, accts, bal)
-    LazyColumn(Modifier.fillMaxSize().background(t.bg), contentPadding = PaddingValues(20.dp, 12.dp, 20.dp, 130.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(Modifier.fillMaxSize().background(t.bg), contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 130.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Column(Modifier.fillMaxWidth().clip(com.aevonex.pursio.ui.theme.CardShape).background(t.pri).padding(20.dp)) {
-                Text("Total money", color = t.onPri.copy(alpha = .85f), style = MaterialTheme.typography.bodyMedium)
-                Spacer(Modifier.height(8.dp))
-                FitText(Money.format(money.total, money.home), t.onPri, 44f, androidx.compose.ui.text.font.FontWeight.ExtraBold, Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
-                Text(money.sub, color = t.onPri.copy(alpha = .85f), style = MaterialTheme.typography.bodyMedium)
-            }
+            HeroTile("Total money", Money.format(money.total, money.home), money.sub)
         }
         item { Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { SectionLabel("Your accounts") }; TextAction("Add an account") { add = true } } }
         if (accts.isEmpty()) item { EmptyState("No accounts yet", "Add cash, a bank account, a card or a wallet.") }
         items(accts, key = { it.id }) { a ->
             PCard(onClick = { onOpen(a.id) }) { Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBadge(when (a.type) { "cash" -> Icons.Rounded.Payments; "card" -> Icons.Rounded.CreditCard; "wallet" -> Icons.Rounded.AccountBalanceWallet; else -> Icons.Rounded.AccountBalance }, t.priText)
+                LetterCoin(a.name)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) { Text(a.name, color = t.tx, style = MaterialTheme.typography.titleMedium, maxLines = 1); Text(a.type.replaceFirstChar { it.uppercase() } + " \u00B7 " + a.currency, color = t.mut, style = MaterialTheme.typography.bodySmall) }
                 Text(Money.format(bal[a.id] ?: 0, a.currency), color = if ((bal[a.id] ?: 0L) < 0) t.neg else t.tx, style = MaterialTheme.typography.titleMedium, maxLines = 1)
@@ -92,12 +86,12 @@ fun AccountDetailScreen(vm: MainVm, id: String, onBack: () -> Unit, onTxn: (Stri
     val moneyIn = month.filter { it.kind == "income" || it.kind == "transfer_in" }
     val moneyOut = month.filter { it.kind == "expense" || it.kind == "transfer_out" }
     ScreenScaffold(a.name, onBack) {
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(20.dp, 4.dp, 20.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Row(verticalAlignment = Alignment.Top) {
                     Column(Modifier.weight(1f)) {
                         Text(a.type.replaceFirstChar { it.uppercase() } + " \u00B7 " + a.currency, color = t.mut, style = MaterialTheme.typography.bodyMedium)
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(8.dp))
                         FitText(Money.format(bal[a.id] ?: 0L, a.currency), if ((bal[a.id] ?: 0L) < 0) t.neg else t.tx, 40f, androidx.compose.ui.text.font.FontWeight.ExtraBold, Modifier.fillMaxWidth())
                     }
                     TextAction("Edit") { edit = true }
@@ -130,17 +124,16 @@ private fun AccountDialogBody(defCur: String, existing: AccountE?, canArchive: B
     // A balance can be below zero (an overdrawn account), so a leading minus is allowed when correcting one.
     val negative = byCurrent && open.trim().startsWith("-")
     val ov = if (open.isBlank()) 0L else Money.parse(if (negative) open.trim().removePrefix("-") else open, cur)?.let { if (negative) -it else it }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (existing == null) "New account" else "Edit account") }, text = {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Field(name, { name = it }, "Name")
+    FormSheet(if (existing == null) "New account" else "Edit account", if (existing == null) "Add account" else "Save account",
+        enabled = name.isNotBlank() && cur.length == 3 && ov != null, onDismiss = onDismiss,
+        onSave = { onSave((existing ?: AccountE(name = "", type = type, currency = cur)).copy(name = name.trim(), type = type, currency = cur, openingMinor = if (byCurrent && ov != null) ov - (currentMinor!! - existing!!.openingMinor) else (ov ?: 0))) }) {
+            Field(name, { name = it }, "Name", hint = "bKash, City Bank")
             @OptIn(ExperimentalLayoutApi::class)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("cash", "bank", "card", "wallet").forEach { Chip(type == it, { type = it }, { Text(it.replaceFirstChar { c -> c.uppercase() }) }) } }
             if (existing == null) Field(cur, { cur = it.uppercase().take(3) }, "Currency code") else Text("Currency: $cur (cannot change once money has moved)", color = PT.c.mut, style = MaterialTheme.typography.bodySmall)
             Field(open, { open = it }, if (byCurrent) "Balance now" else "Opening balance", supporting = if (byCurrent) "Wrong amount? Type what is really in this account. Pursio adjusts the opening balance so the total matches. Your transactions stay as they are." else null, keyboard = KeyboardOptions(keyboardType = if (byCurrent) KeyboardType.Text else KeyboardType.Decimal), isError = ov == null)
             if (existing != null && canArchive) TextAction("Archive this account") { onArchive(existing) }
-        }
-    }, confirmButton = { TextButton({ onSave((existing ?: AccountE(name = "", type = type, currency = cur)).copy(name = name.trim(), type = type, currency = cur, openingMinor = if (byCurrent && ov != null) ov - (currentMinor!! - existing!!.openingMinor) else (ov ?: 0))) }, enabled = name.isNotBlank() && cur.length == 3 && ov != null) { Text("Save") } },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } })
+    }
 }
 
 // ---------------------------------------------------------------- Review queue
@@ -150,13 +143,13 @@ fun ReviewScreen(vm: MainVm, onBack: () -> Unit) {
     val rev by vm.reviews.collectAsState(); val cats by vm.categories.collectAsState()
     val cur = vm.settings.value.currency
     ScreenScaffold("Needs review", onBack) {
-        LazyColumn(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(top = 4.dp, bottom = 32.dp)) {
+        LazyColumn(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(top = 4.dp, bottom = 32.dp)) {
             item { if (rev.isNotEmpty()) Text("Pursio was not sure about these. Pick a category and add them, or ignore.", color = t.mut, style = MaterialTheme.typography.bodyMedium) }
             if (rev.isEmpty()) item { EmptyState("All clear", "Messages Pursio could not read with confidence show up here.") }
             items(rev, key = { it.id }) { r ->
                 var cat by rememberSaveable { mutableStateOf<String?>(null) }
                 val inc = r.amountMinor < 0
-                Column(Modifier.fillMaxWidth().clip(com.aevonex.pursio.ui.theme.CardShape).background(t.surf).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.fillMaxWidth().clip(com.aevonex.pursio.ui.theme.CardShape).background(t.surf).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Row(verticalAlignment = Alignment.Top) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(r.merchant.ifBlank { "Unknown" }, color = t.tx, style = MaterialTheme.typography.titleLarge)
@@ -169,7 +162,7 @@ fun ReviewScreen(vm: MainVm, onBack: () -> Unit) {
                     Spacer(Modifier.height(4.dp))
                     Text("Category", color = t.mut, style = MaterialTheme.typography.labelLarge)
                     @OptIn(ExperimentalLayoutApi::class)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         cats.filter { it.kind == if (inc) "income" else "expense" }.forEach { c -> Chip(cat == c.id, { cat = if (cat == c.id) null else c.id }, { Text(c.name) }, Modifier.heightIn(min = 44.dp)) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -194,16 +187,13 @@ fun ReportsScreen(vm: MainVm, onBack: () -> Unit, onEdit: (String) -> Unit) {
     val all by vm.allTxns.collectAsState()
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     ScreenScaffold("Reports", onBack) {
-        Column(Modifier.padding(horizontal = 20.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton({ vm.month.value = ym.minusMonths(1) }, Modifier.size(48.dp)) { Icon(Icons.Rounded.ChevronLeft, "Previous month", tint = t.tx) }
                 Text("${ym.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${ym.year}", color = t.tx, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 IconButton({ vm.month.value = ym.plusMonths(1) }, Modifier.size(48.dp), enabled = ym < YearMonth.now()) { Icon(Icons.Rounded.ChevronRight, "Next month", tint = if (ym < YearMonth.now()) t.tx else t.line) }
             }
-            PCard { Row {
-                Column(Modifier.weight(1f)) { Text("Spent", color = t.mut, style = MaterialTheme.typography.labelLarge); Text(Money.format(exp.sumOf { it.amountMinor }, cur), color = t.neg, style = MaterialTheme.typography.titleLarge) }
-                Column(Modifier.weight(1f)) { Text("Income", color = t.mut, style = MaterialTheme.typography.labelLarge); Text(Money.format(inc.sumOf { it.amountMinor }, cur), color = t.ok, style = MaterialTheme.typography.titleLarge) }
-            } }
+            HeroTile("Spent", Money.format(exp.sumOf { it.amountMinor }, cur), "Income ${Money.format(inc.sumOf { it.amountMinor }, cur)}")
             MonthBars(all, ym, cur) { vm.month.value = it; open = null }
             SectionLabel("By category")
             if (by.isEmpty()) EmptyState("No spending this month", "Nothing to chart yet.")
@@ -213,7 +203,7 @@ fun ReportsScreen(vm: MainVm, onBack: () -> Unit, onEdit: (String) -> Unit) {
                 val isOpen = open == key
                 PCard(onClick = { open = if (isOpen) null else key }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        CatBubble(c, 36); Spacer(Modifier.width(10.dp))
+                        CatBubble(c, 36); Spacer(Modifier.width(8.dp))
                         Column(Modifier.weight(1f)) {
                             Text(c?.name ?: "Uncategorised", color = t.tx, style = MaterialTheme.typography.titleMedium)
                             Text("${(v * 100.0 / total).roundToInt().let { if (it == 0) "<1" else "$it" }}% of spending", color = t.mut, style = MaterialTheme.typography.bodySmall)
@@ -221,7 +211,7 @@ fun ReportsScreen(vm: MainVm, onBack: () -> Unit, onEdit: (String) -> Unit) {
                         Text(Money.format(v, cur), color = t.tx, style = MaterialTheme.typography.titleMedium)
                         Icon(if (isOpen) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, if (isOpen) "Hide payments" else "Show payments", tint = t.mut)
                     }
-                    Spacer(Modifier.height(6.dp)); Meter(v, total)
+                    Spacer(Modifier.height(8.dp)); Meter(v, total)
                 }
                 if (isOpen) exp.filter { it.categoryId == cid }.sortedByDescending { it.occurredAt }.forEach { tx -> TxnRow(tx, vm, cats, onClick = { onEdit(tx.id) }) }
             }
@@ -246,7 +236,7 @@ private fun MonthBars(all: List<TxnE>, selected: YearMonth, currency: String, on
                     Box(Modifier.height(72.dp).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
                         Box(Modifier.width(22.dp).height((72f * sums[i] / peak).coerceAtLeast(4f).dp).clip(RoundedCornerShape(6.dp)).background(if (on) t.pri else t.line))
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                     Text(short, color = if (on) t.tx else t.mut, style = MaterialTheme.typography.bodySmall)
                 }
             }

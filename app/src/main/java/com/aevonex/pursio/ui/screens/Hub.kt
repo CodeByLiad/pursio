@@ -40,7 +40,7 @@ fun BillsScreen(vm: MainVm, onBill: (String?) -> Unit, onPlan: (String?) -> Unit
     val t = PT.c
     val seg by vm.billsSeg.collectAsState()
     Column(Modifier.fillMaxSize().background(t.bg)) {
-        SegPills(listOf("0" to "This month", "1" to "Repeating", "2" to "Debts"), seg.toString(), Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) { vm.billsSeg.value = it.toInt() }
+        SegPills(listOf("0" to "This month", "1" to "Repeating", "2" to "Debts"), seg.toString(), Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { vm.billsSeg.value = it.toInt() }
         when (seg) { 0 -> BillsPane(vm, onBill, onPlan); 1 -> RepeatPane(vm, onRepeat); else -> DebtsPane(vm, onDebt) }
     }
 }
@@ -76,23 +76,12 @@ private fun BillsPane(vm: MainVm, onEdit: (String?) -> Unit, onPlan: (String?) -
     val total = dueRows.size + doneRows.size
     val paidSum = doneRows.filter { !it.skipped }.sumOf { it.amount }
     val leftSum = dueRows.sumOf { it.amount }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp, 12.dp, 20.dp, 130.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 130.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Left to pay and paid so far, side by side with one bar under them (Copilot, Plum).
         item {
-            PCard(gap = 10.dp) {
-                Row(verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Left to pay", color = t.mut, style = MaterialTheme.typography.labelLarge)
-                        Text(Money.format(leftSum, cur), color = t.tx, style = MaterialTheme.typography.headlineMedium, maxLines = 1)
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text("Paid so far", color = t.mut, style = MaterialTheme.typography.labelLarge)
-                        Text(Money.format(paidSum, cur), color = t.ok, style = MaterialTheme.typography.titleLarge, maxLines = 1)
-                    }
-                }
-                if (total > 0) Meter(paidSum, (paidSum + leftSum).coerceAtLeast(1L), good = true)
-                Text(if (total == 0) "Nothing tracked yet" else if (dueRows.isEmpty()) "Everything is paid. Nice." else "${dueRows.size} of $total to pay", color = t.mut, style = MaterialTheme.typography.bodyMedium)
-            }
+            HeroTile("Left to pay", Money.format(leftSum, cur),
+                if (total == 0) "Nothing tracked yet" else if (dueRows.isEmpty()) "Everything is paid. Paid ${Money.format(paidSum, cur)}." else "${dueRows.size} of $total to pay \u00B7 paid ${Money.format(paidSum, cur)}",
+                if (total > 0) paidSum.toFloat() / (paidSum + leftSum).coerceAtLeast(1L) else null)
         }
         if (total == 0) item { EmptyState("No bills yet", "Add rent, internet, a phone plan or an EMI and Pursio keeps track of what is due.", "Add a bill") { onEdit(null) } }
         if (dueRows.isNotEmpty()) item { SectionLabel("Still to pay") }
@@ -108,7 +97,7 @@ private fun BillsPane(vm: MainVm, onEdit: (String?) -> Unit, onPlan: (String?) -
                         Text(r.name, color = t.tx, style = MaterialTheme.typography.titleMedium, maxLines = 1)
                         Text(
                             when { late -> "Overdue by ${-diff} ${if (-diff == 1) "day" else "days"}"; diff == 0 -> "Due today"; else -> "Due in $diff ${if (diff == 1) "day" else "days"}" } + r.tag,
-                            color = if (late || diff == 0) t.warn else t.mut, style = MaterialTheme.typography.bodySmall, maxLines = 1,
+                            color = if (late || diff == 0) t.warn else t.mut, style = MaterialTheme.typography.bodySmall, maxLines = 2,
                         )
                     }
                     Text(Money.format(r.amount, cur), color = t.tx, style = MaterialTheme.typography.titleMedium, maxLines = 1)
@@ -152,7 +141,7 @@ private fun DayBadge(day: Int, late: Boolean, muted: Boolean = false) {
     val fg = if (late) t.warn else if (muted) t.mut else t.priText
     Column(Modifier.size(48.dp).clip(SmallShape).background(fg.copy(alpha = .12f)), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Text("$day", color = fg, style = MaterialTheme.typography.titleMedium)
-        Text("due", color = fg, fontSize = 10.sp)
+        Text("due", color = fg, fontSize = 11.sp)
     }
 }
 
@@ -175,7 +164,7 @@ private fun RepeatPane(vm: MainVm, onEdit: (String?, String) -> Unit) {
         val inc = r.kind == "income"
         PCard(onClick = { onEdit(r.id, r.kind) }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBadge(Icons.Rounded.Repeat, if (inc) t.ok else t.neg); Spacer(Modifier.width(12.dp))
+                LetterCoin(r.merchant.ifBlank { if (inc) "Income" else "Expense" }); Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(r.merchant.ifBlank { if (inc) "Income" else "Expense" }, color = t.tx, style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(4.dp))
@@ -191,27 +180,11 @@ private fun RepeatPane(vm: MainVm, onEdit: (String?, String) -> Unit) {
         }
     }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp, 12.dp, 20.dp, 130.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 130.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            PCard(gap = 6.dp) {
-                Text("Every month", color = t.mut, style = MaterialTheme.typography.labelLarge)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Coming in", color = t.mut, style = MaterialTheme.typography.bodySmall)
-                        Text(Money.format(inSum, cur), color = t.ok, style = MaterialTheme.typography.titleMedium)
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text("Going out", color = t.mut, style = MaterialTheme.typography.bodySmall)
-                        Text(Money.format(outSum, cur), color = t.tx, style = MaterialTheme.typography.titleMedium)
-                    }
-                }
-                HorizontalDivider(color = t.line)
-                val left = inSum - outSum
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (left >= 0) "Left over" else "Short", color = t.mut, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                    Text(Money.format(kotlin.math.abs(left), cur), color = if (left >= 0) t.ok else t.neg, style = MaterialTheme.typography.titleMedium)
-                }
-            }
+            val left = inSum - outSum
+            HeroTile("Coming in each month", Money.format(inSum, cur),
+                "Going out ${Money.format(outSum, cur)} \u00B7 ${if (left >= 0) "left over" else "short"} ${Money.format(kotlin.math.abs(left), cur)}")
         }
         item { SectionLabel("Coming in") }
         items(income, key = { it.id }) { row(it) }
@@ -230,18 +203,15 @@ private fun DebtsPane(vm: MainVm, onOpen: (String) -> Unit) {
     fun left(d: DebtE) = if (d.settled) 0L else (d.amountMinor - pays.filter { it.debtId == d.id }.sumOf { it.amountMinor }).coerceAtLeast(0)
     val owedToMe = debts.filter { it.direction == "lent" }.sumOf { left(it) }
     val iOwe = debts.filter { it.direction == "borrowed" }.sumOf { left(it) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp, 12.dp, 20.dp, 130.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { PCard { Row {
-            Column(Modifier.weight(1f)) { Text("Owed to you", color = t.mut, style = MaterialTheme.typography.labelLarge); Text(Money.format(owedToMe, cur), color = t.ok, style = MaterialTheme.typography.titleLarge) }
-            Column(Modifier.weight(1f)) { Text("You owe", color = t.mut, style = MaterialTheme.typography.labelLarge); Text(Money.format(iOwe, cur), color = t.neg, style = MaterialTheme.typography.titleLarge) }
-        } } }
-        item { PrimaryButton("Add a debt or loan", { onOpen("new") }) }
+    Column(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { HeroTile("Owed to you", Money.format(owedToMe, cur), "You owe ${Money.format(iOwe, cur)}") }
         if (debts.isEmpty()) item { EmptyState("Nothing here", "Track money you lent or borrowed, record each payment, and see it reach zero.") }
         items(debts.sortedBy { it.settled }, key = { it.id }) { d ->
             val rem = left(d); val paidSum = d.amountMinor - rem; val lent = d.direction == "lent"
             PCard(onClick = { onOpen(d.id) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(if (lent) Icons.Rounded.CallMade else Icons.Rounded.CallReceived, if (lent) t.ok else t.neg); Spacer(Modifier.width(12.dp))
+                    LetterCoin(d.person); Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(d.person, color = t.tx, style = MaterialTheme.typography.titleMedium)
                         Spacer(Modifier.height(4.dp))
@@ -249,9 +219,12 @@ private fun DebtsPane(vm: MainVm, onOpen: (String) -> Unit) {
                     }
                     Text(Money.format(rem, cur), color = if (d.settled) t.mut else if (lent) t.ok else t.neg, style = MaterialTheme.typography.titleMedium)
                 }
-                if (!d.settled && paidSum > 0) { Spacer(Modifier.height(10.dp)); Meter(paidSum, d.amountMinor, good = true); Text("${Money.format(paidSum, cur)} of ${Money.format(d.amountMinor, cur)} paid back", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp)) }
+                if (!d.settled && paidSum > 0) { Spacer(Modifier.height(8.dp)); Meter(paidSum, d.amountMinor, good = true); Text("${Money.format(paidSum, cur)} of ${Money.format(d.amountMinor, cur)} paid back", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp)) }
             }
         }
+    }
+    // Kept clear of the floating navigation bar.
+    Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp).navigationBarsPadding()) { PrimaryButton("Add a debt or loan", { onOpen("new") }) }
     }
 }
 
@@ -276,7 +249,7 @@ fun DebtScreen(vm: MainVm, id: String, onDone: () -> Unit) {
     if (d == null && id != "new") { ScreenScaffold("Debt", onDone) { EmptyState("Not found", "It may have been deleted.") }; return }
     ScreenScaffold(if (d == null) "New debt or loan" else d.person, onDone) {
         if (editing) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 SegPills(listOf("lent" to "I lent money", "borrowed" to "I borrowed"), dir) { dir = it }
                 AmountHero(amt, { amt = it }, cur, if (dir == "lent") "They owe you" else "You owe them", if (dir == "lent") t.ok else t.neg, error = if (amt.isNotEmpty() && (av == null || av <= 0)) "Use a positive number" else null)
                 FormCard("Who") { Field(who, { who = it }, "Person's name", leading = Icons.Rounded.Person) }
@@ -284,7 +257,7 @@ fun DebtScreen(vm: MainVm, id: String, onDone: () -> Unit) {
                     DateField("Pay back on", due?.let { Dates.toDate(it) }, { d -> due = Dates.fromPickerMillis(d.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()) }, empty = "No date", onClear = { due = null })
                 }
             }
-            Box(Modifier.padding(horizontal = 20.dp, vertical = 12.dp).navigationBarsPadding().imePadding()) {
+            Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).navigationBarsPadding().imePadding()) {
                 PrimaryButton(if (d == null) "Save" else "Save changes", {
                     vm.saveDebt((d ?: DebtE(person = "", direction = dir, amountMinor = 0)).copy(person = who.trim(), direction = dir, amountMinor = av!!, dueDate = due, settled = d?.settled == true && av <= paidSum))
                     if (d == null) onDone() else editing = false
@@ -292,10 +265,10 @@ fun DebtScreen(vm: MainVm, id: String, onDone: () -> Unit) {
             }
         } else if (d != null) {
             val lent = d.direction == "lent"
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 FormCard {
                     Text(if (d.settled) "Settled" else if (lent) "${d.person} still owes you" else "You still owe ${d.person}", color = t.mut, style = MaterialTheme.typography.labelLarge)
-                    Text(Money.format(remaining, cur), color = if (d.settled) t.ok else if (lent) t.ok else t.neg, style = MaterialTheme.typography.displayLarge.copy(fontSize = 44.sp))
+                    Text(Money.format(remaining, cur), color = if (d.settled) t.ok else if (lent) t.ok else t.neg, style = MaterialTheme.typography.displayLarge.copy(fontSize = 48.sp))
                     Meter(if (d.settled) d.amountMinor else paidSum, d.amountMinor, good = true)
                     Text("${Money.format(if (d.settled) d.amountMinor else paidSum, cur)} of ${Money.format(d.amountMinor, cur)} paid back" + (d.dueDate?.let { " \u00B7 due ${shortDate(Dates.toDate(it))}" } ?: ""), color = t.mut, style = MaterialTheme.typography.bodyMedium)
                     if (!d.settled) { TonalButton(if (lent) "Record a payment received" else "Record a payment I made", Icons.Rounded.Add, { payDialog = true }); TextAction("Mark as fully paid") { vm.payDebt(d, remaining) } }
@@ -326,20 +299,20 @@ fun CategoriesScreen(vm: MainVm, onBack: () -> Unit, onOpen: (String) -> Unit) {
     val cats by vm.categories.collectAsState(); val txns by vm.allTxns.collectAsState()
     var kind by rememberSaveable { mutableStateOf("expense") }
     ScreenScaffold("Categories", onBack) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp, 4.dp, 20.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item { SegPills(listOf("expense" to "Expense", "income" to "Income"), kind) { kind = it } }
-            item { PrimaryButton(if (kind == "income") "New income category" else "New expense category", { onOpen(if (kind == "income") "new-income" else "new") }) }
             items(cats.filter { it.kind == kind }, key = { it.id }) { c ->
                 val n = txns.count { it.categoryId == c.id }
                 PCard(onClick = { onOpen(c.id) }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        CatBubble(c, 44); Spacer(Modifier.width(14.dp))
+                        CatBubble(c, 44); Spacer(Modifier.width(16.dp))
                         Column(Modifier.weight(1f)) { Text(c.name, color = t.tx, style = MaterialTheme.typography.titleMedium); Text(if (n == 1) "1 transaction" else "$n transactions", color = t.mut, style = MaterialTheme.typography.bodySmall) }
                         Icon(Icons.Rounded.ChevronRight, null, tint = t.mut)
                     }
                 }
             }
         }
+        BottomAction(if (kind == "income") "New income category" else "New expense category") { onOpen(if (kind == "income") "new-income" else "new") }
     }
 }
 
@@ -348,7 +321,7 @@ fun CategoriesScreen(vm: MainVm, onBack: () -> Unit, onOpen: (String) -> Unit) {
 fun MoreScreen(vm: MainVm, go: (String) -> Unit) {
     val t = PT.c
     val rev by vm.reviews.collectAsState()
-    Column(Modifier.fillMaxSize().background(t.bg).verticalScroll(rememberScrollState()).padding(20.dp, 8.dp, 20.dp, 130.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().background(t.bg).verticalScroll(rememberScrollState()).padding(16.dp, 8.dp, 16.dp, 130.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PCard {
             NavRow(Icons.Rounded.AccountBalanceWallet, "Accounts", "Cash, bank and cards") { go("accounts") }
             NavRow(Icons.AutoMirrored.Rounded.ReceiptLong, "Transactions", "Search, filter and edit") { go("txns") }

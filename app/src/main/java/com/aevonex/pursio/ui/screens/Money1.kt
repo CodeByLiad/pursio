@@ -50,11 +50,19 @@ fun TxnsScreen(vm: MainVm, onBack: () -> Unit, onEdit: (String) -> Unit) {
     val list = all.filter { it.kind != "transfer_in" && (f == "all" || (f == "expense" && it.kind == "expense") || (f == "income" && it.kind == "income") || (f == "transfer" && it.kind == "transfer_out")) && (q.isBlank() || it.merchant.contains(q, true) || vm.catName(it.categoryId).contains(q, true)) }
     Box {
         ScreenScaffold("Transactions", onBack) {
-            Column(Modifier.padding(horizontal = 20.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                val month = java.time.YearMonth.now()
+                val thisMonth = all.filter { java.time.YearMonth.from(Dates.toDate(it.occurredAt)) == month }
+                // Hidden while searching, so the results get the room.
+                if (q.isBlank()) {
+                    HeroTile("Spent this month", Money.format(thisMonth.filter { it.kind == "expense" }.sumOf { it.amountMinor }, vm.settings.value.currency),
+                        "Income ${Money.format(thisMonth.filter { it.kind == "income" }.sumOf { it.amountMinor }, vm.settings.value.currency)}")
+                    Spacer(Modifier.height(8.dp))
+                }
                 Field(q, { q = it }, "Search", leading = Icons.Rounded.Search)
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
                 SegPills(listOf("all" to "All", "expense" to "Spent", "income" to "Income", "transfer" to "Moved"), f) { f = it }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
                 if (list.isEmpty()) EmptyState(if (q.isBlank()) "No transactions yet" else "Nothing matches", if (q.isBlank()) "Tap + on Home to add one." else "Try another word.")
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
                     list.groupBy { Dates.toDate(it.occurredAt) }.forEach { (date, rows) ->
@@ -69,7 +77,7 @@ fun TxnsScreen(vm: MainVm, onBack: () -> Unit, onEdit: (String) -> Unit) {
                             } else false
                         })
                         SwipeToDismissBox(state, backgroundContent = {
-                            Box(Modifier.fillMaxSize().clip(SmallShape).background(t.warn.copy(alpha = .25f)).padding(horizontal = 20.dp), contentAlignment = Alignment.CenterEnd) {
+                            Box(Modifier.fillMaxSize().clip(SmallShape).background(t.warn.copy(alpha = .25f)).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterEnd) {
                                 Icon(Icons.Rounded.Delete, "Delete", tint = t.warn)
                             }
                         }) { TxnRow(tx, vm, cats, onClick = { onEdit(tx.id) }, showDay = false) }
@@ -110,17 +118,13 @@ private fun BudgetPane(vm: MainVm, onBudget: () -> Unit, onAi: () -> Unit, onCat
     val repeats by vm.recurring.collectAsState()
     val spentBy = txns.filter { it.kind == "expense" }.groupBy { it.categoryId }.mapValues { e -> e.value.sumOf { it.amountMinor } }
     val total = budgets.firstOrNull { it.categoryId == null }
-    LazyColumn(Modifier.fillMaxSize().background(t.bg), contentPadding = PaddingValues(20.dp, 12.dp, 20.dp, 130.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(Modifier.fillMaxSize().background(t.bg), contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 130.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            PCard(onClick = onBudget) {
-                Text("This month", color = t.mut, style = MaterialTheme.typography.labelLarge)
-                val spent = spentBy.values.sum()
-                if (total == null) { Text("No budget yet", color = t.tx, style = MaterialTheme.typography.titleMedium); Text("Tap to set one.", color = t.mut) }
-                else {
-                    Text("${Money.format(spent, cur)} of ${Money.format(total.limitMinor, cur)}", color = t.tx, style = MaterialTheme.typography.titleLarge)
-                    Spacer(Modifier.height(8.dp)); Meter(spent, total.limitMinor); Spacer(Modifier.height(6.dp))
-                    Text(if (total.limitMinor >= spent) "${Money.format(total.limitMinor - spent, cur)} left" else "${Money.format(spent - total.limitMinor, cur)} over budget", color = if (total.limitMinor >= spent) t.mut else t.neg, style = MaterialTheme.typography.bodyMedium)
-                }
+            val spent = spentBy.values.sum()
+            Box(Modifier.clip(PocketShape).clickable(onClickLabel = "Change budget", onClick = onBudget)) {
+                if (total == null) HeroTile("This month", Money.format(spent, cur), "No budget yet. Tap to set one.")
+                else HeroTile(if (total.limitMinor >= spent) "Left this month" else "Over budget", Money.format(kotlin.math.abs(total.limitMinor - spent), cur),
+                    "${Money.format(spent, cur)} of ${Money.format(total.limitMinor, cur)} spent", spent.toFloat() / total.limitMinor.coerceAtLeast(1L))
             }
         }
         // Two tiles, as Rocket Money and Copilot do: what comes in, and what still has to go out.
@@ -185,7 +189,7 @@ fun PlanScreen(vm: MainVm, onGoal: (String?) -> Unit, onBudget: () -> Unit, onAi
     val t = PT.c
     val seg by vm.planSeg.collectAsState()
     Column(Modifier.fillMaxSize().background(t.bg)) {
-        SegPills(listOf("0" to "Budget", "1" to "Bills", "2" to "Savings"), seg.toString(), Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) { vm.planSeg.value = it.toInt() }
+        SegPills(listOf("0" to "Budget", "1" to "Bills", "2" to "Savings"), seg.toString(), Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { vm.planSeg.value = it.toInt() }
         when (seg) {
             0 -> BudgetPane(vm, onBudget, onAi, onCategories, onRepeating = { vm.billsSeg.value = 1; vm.planSeg.value = 1 }, onBills = { vm.billsSeg.value = 0; vm.planSeg.value = 1 }, onCategory = onCategory)
             1 -> BillsScreen(vm, onBill, onPlanItem, onRepeat, onDebt)
@@ -202,13 +206,9 @@ private fun SavingsPane(vm: MainVm, onGoal: (String?) -> Unit, onPlanItem: (Stri
     val goals by vm.goals.collectAsState(); val plans by vm.instalments.collectAsState()
     val deposits = plans.filter { it.kind != "emi" }
     val put = deposits.sumOf { if (it.kind == "fdr") it.amountMinor else it.amountMinor * it.paid } + goals.sumOf { it.savedMinor }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp, 12.dp, 20.dp, 130.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 130.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            PCard(gap = 4.dp) {
-                Text("Put away so far", color = t.mut, style = MaterialTheme.typography.labelLarge)
-                Text(Money.format(put, cur), color = t.tx, style = MaterialTheme.typography.headlineMedium, maxLines = 1)
-                Text("${deposits.size} deposit ${if (deposits.size == 1) "plan" else "plans"} and ${goals.size} ${if (goals.size == 1) "goal" else "goals"}", color = t.mut, style = MaterialTheme.typography.bodySmall)
-            }
+            HeroTile("Put away so far", Money.format(put, cur), "${deposits.size} deposit ${if (deposits.size == 1) "plan" else "plans"} and ${goals.size} ${if (goals.size == 1) "goal" else "goals"}")
         }
         item { Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { SectionLabel("DPS and FDR") }; TextAction("Add") { onPlanItem(null) } } }
         if (deposits.isEmpty()) item { EmptyState("No DPS or FDR yet", "Track a bank deposit and Pursio shows what it will be worth when it matures.") }
@@ -237,12 +237,12 @@ private fun SavingsPane(vm: MainVm, onGoal: (String?) -> Unit, onPlanItem: (Stri
                 Spacer(Modifier.height(8.dp)); Meter(g.savedMinor, g.targetMinor, good = true)
                 val done = g.targetMinor > 0 && g.savedMinor >= g.targetMinor
                 Spacer(Modifier.height(8.dp))
-                if (done) Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.CheckCircle, null, tint = t.ok, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Goal reached", color = t.ok, style = MaterialTheme.typography.labelLarge) }
+                if (done) Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.CheckCircle, null, tint = t.ok, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Goal reached", color = t.ok, style = MaterialTheme.typography.labelLarge) }
                 else Text("${Money.format(g.targetMinor - g.savedMinor, cur)} to go", color = t.mut, style = MaterialTheme.typography.bodySmall)
                 if (!done) g.deadline?.let { d ->
                     val months = ChronoUnit.MONTHS.between(Dates.today(), Dates.toDate(d)).toInt().coerceAtLeast(1)
                     val per = BudgetEngine.monthlyForGoal(g.targetMinor, g.savedMinor, months)
-                    Text(if (per == 0L) "Reached" else "Save ${Money.format(per, cur)} a month to reach it by ${Dates.toDate(d).format(java.time.format.DateTimeFormatter.ofPattern("MMM yyyy"))}", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
+                    Text(if (per == 0L) "Reached" else "Save ${Money.format(per, cur)} a month to reach it by ${Dates.toDate(d).format(java.time.format.DateTimeFormatter.ofPattern("MMM yyyy"))}", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
                 }
             }
         }
@@ -283,10 +283,9 @@ private fun CatBudgetRow(c: CategoryE, spent: Long, limit: Long?, cur: String, o
 fun AmountDialog(title: String, cur: String, initial: Long?, onDismiss: () -> Unit, onSave: (Long) -> Unit) {
     var s by rememberSaveable { mutableStateOf(initial?.let { Money.plain(it, cur) } ?: "") }
     val v = Money.parse(s, cur)
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(title) },
-        text = { Field(s, { s = it }, "Amount ($cur)", keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), isError = s.isNotEmpty() && v == null, supporting = if (initial != null) "Set 0 to remove" else null) },
-        confirmButton = { TextButton({ onSave(v ?: 0) }, enabled = v != null) { Text("Save") } },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } })
+    FormSheet(title, "Save", enabled = v != null, onDismiss = onDismiss, onSave = { onSave(v ?: 0) }) {
+        Field(s, { s = it }, "Amount ($cur)", keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), isError = s.isNotEmpty() && v == null, supporting = if (initial != null) "Set 0 to remove" else null)
+    }
 }
 
 @Composable
@@ -305,7 +304,7 @@ fun BudgetEditScreen(vm: MainVm, onDone: () -> Unit) {
     val fixed = repeats.filter { it.kind != "income" }.sumOf { it.amountMinor }
     val suggestion = (income - fixed).takeIf { it > 0 && income > 0 }
     ScreenScaffold("Monthly budget", onDone) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(
                 "This is your everyday spending money for the month: what is left once your repeating costs are paid, before anything you put aside. Pursio divides it across the days left and adjusts as you spend.",
                 color = t.mut, style = MaterialTheme.typography.bodyLarge,

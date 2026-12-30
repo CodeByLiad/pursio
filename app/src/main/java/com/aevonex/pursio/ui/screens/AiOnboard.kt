@@ -66,11 +66,11 @@ fun OnboardingScreen(vm: MainVm) {
     }
     Column(Modifier.fillMaxSize().background(t.bg).statusBarsPadding().navigationBarsPadding().imePadding().padding(24.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) { repeat(last + 1) { i -> Box(Modifier.height(4.dp).width(if (i == step) 24.dp else 12.dp).clip(RoundedCornerShape(2.dp)).background(if (i <= step) t.pri else t.line)) } }
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) { repeat(last + 1) { i -> Box(Modifier.height(4.dp).width(if (i == step) 24.dp else 12.dp).clip(RoundedCornerShape(2.dp)).background(if (i <= step) t.pri else t.line)) } }
             TextAction("Skip") { if (step < last) step++ else finish(false) }
         }
         Spacer(Modifier.height(32.dp))
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             when (step) {
                 0 -> {
                     Text("Pursio", color = t.priText, style = MaterialTheme.typography.titleMedium)

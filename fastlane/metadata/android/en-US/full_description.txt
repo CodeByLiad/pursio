@@ -4,6 +4,8 @@ Everything stays on your phone. There is no account, no server, no ads and no an
 
 <b>What you get</b>
 • A pouch that shows what is safe to spend today, with a daily chart and your ideal pace
+• Money in, money out and moves in one sheet; type to find or add a category
+• Every due bill, EMI and debt on Home, and in one list
 • Monthly budget, category limits and savings goals
 • Bills with reminders, repeating items and debts
 • Several accounts and currencies, transfers between them

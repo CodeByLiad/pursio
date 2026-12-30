@@ -77,13 +77,13 @@ fun AiSetup(vm: MainVm, onBack: () -> Unit) {
     var key by remember { mutableStateOf("") }
     val urlOk = url.trim().startsWith("https://") && url.trim().length > 12
     ScreenScaffold("Set up AI", onBack) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 4.dp, bottom = 24.dp).imePadding(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 24.dp).imePadding(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("Pursio AI needs a model to think with. Nothing is sent anywhere until you choose, and the app's rules always check what it suggests.", color = t.mut, style = MaterialTheme.typography.bodyLarge)
             FormCard("1. Choose a service") {
                 Dropdown("Provider", AiProviders.all.map { it.id to it.label }, provider, { id ->
                     provider = id; val np = AiProviders.byId(id); url = np.baseUrl; model = np.model
                 })
-                if (p.keyUrl.isNotBlank()) Row(Modifier.fillMaxWidth().clip(SmallShape).background(AiViolet.copy(alpha = .12f)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (p.keyUrl.isNotBlank()) Row(Modifier.fillMaxWidth().clip(SmallShape).background(AiViolet.copy(alpha = .12f)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Key, null, tint = AiViolet); Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("Sign in at ${p.label}, create a key and copy it.", color = t.tx, style = MaterialTheme.typography.bodyMedium)
@@ -198,11 +198,11 @@ fun AiChat(vm: MainVm, onBack: () -> Unit, onHistory: () -> Unit) {
             IconButton({ vm.startBlankChat(); input = ""; searching = false; q = "" }, Modifier.size(44.dp)) { Icon(Icons.Rounded.AddComment, "New chat", tint = t.tx) }
         }
         if (searching) Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { Field(q, { q = it }, "Search this chat", leading = Icons.Rounded.Search, supporting = if (q.isNotBlank()) "${shown.size} match${if (shown.size == 1) "" else "es"}" else null) }
-        LazyColumn(Modifier.weight(1f).padding(horizontal = 16.dp), state = list, verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
+        LazyColumn(Modifier.weight(1f).padding(horizontal = 16.dp), state = list, verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
             if (msgs.isEmpty()) item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Ask about your plan, or pick one:", color = t.mut, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 8.dp))
-                    suggestions.forEach { s -> Box(Modifier.clip(RoundedCornerShape(16.dp)).background(t.surf).clickable { send(s) }.padding(horizontal = 16.dp, vertical = 14.dp)) { Text(s, color = t.tx, style = MaterialTheme.typography.bodyLarge) } }
+                    suggestions.forEach { s -> Box(Modifier.clip(RoundedCornerShape(16.dp)).background(t.surf).clickable { send(s) }.padding(horizontal = 16.dp, vertical = 16.dp)) { Text(s, color = t.tx, style = MaterialTheme.typography.bodyLarge) } }
                 }
             }
             items(shown, key = { it.id }) { m ->
@@ -216,18 +216,18 @@ fun AiChat(vm: MainVm, onBack: () -> Unit, onHistory: () -> Unit) {
                     // model chip, the suggestion card — but a bubble of your own text is yours,
                     // and in the red or matcha themes a violet one simply looked like a bug.
                     if (vis.isNotBlank()) Text(vis, color = if (m.fromUser) t.onPri else t.tx, style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.widthIn(max = 320.dp).clip(RoundedCornerShape(18.dp)).background(if (m.fromUser) t.pri else t.surf).padding(horizontal = 14.dp, vertical = 10.dp))
+                        modifier = Modifier.widthIn(max = 320.dp).clip(RoundedCornerShape(18.dp)).background(if (m.fromUser) t.pri else t.surf).padding(horizontal = 16.dp, vertical = 8.dp))
                     // A reply that tried to suggest changes but whose block could not be read.
                     // Saying so is the whole point: silence here is what made the assistant look
                     // like it was lying, because it had said "here are the items" and the app had
                     // quietly dropped them.
                     if (allActs.isEmpty() && !m.fromUser && AiActions.hadBlock(m.text)) Row(
                         Modifier.widthIn(max = 340.dp).clip(RoundedCornerShape(18.dp))
-                            .background(t.warn.copy(alpha = .12f)).padding(14.dp),
+                            .background(t.warn.copy(alpha = .12f)).padding(16.dp),
                         verticalAlignment = Alignment.Top,
                     ) {
                         Icon(Icons.Rounded.Warning, null, tint = t.warn, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(8.dp))
                         Text(
                             "The changes in this reply could not be read, so nothing was suggested. Ask again, or ask for one thing at a time.",
                             color = t.tx, style = MaterialTheme.typography.bodySmall,
@@ -235,7 +235,7 @@ fun AiChat(vm: MainVm, onBack: () -> Unit, onHistory: () -> Unit) {
                     }
                     if (acts.isNotEmpty()) Column(
                         Modifier.widthIn(max = 340.dp).clip(RoundedCornerShape(18.dp))
-                            .background(AiViolet.copy(alpha = .10f)).padding(horizontal = 12.dp, vertical = 14.dp),
+                            .background(AiViolet.copy(alpha = .10f)).padding(horizontal = 12.dp, vertical = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         Text(
@@ -261,11 +261,11 @@ fun AiChat(vm: MainVm, onBack: () -> Unit, onHistory: () -> Unit) {
                                     style = MaterialTheme.typography.bodyMedium,
                                     modifier = Modifier.weight(1f).padding(vertical = 8.dp),
                                 )
-                                Spacer(Modifier.width(10.dp))
+                                Spacer(Modifier.width(8.dp))
                                 Box(Modifier.widthIn(min = 88.dp), contentAlignment = Alignment.CenterEnd) {
                                     if (AiActions.isDone(a)) Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Rounded.Check, null, tint = t.ok, modifier = Modifier.size(18.dp))
-                                        Spacer(Modifier.width(6.dp))
+                                        Spacer(Modifier.width(8.dp))
                                         Text("Added", color = t.ok, style = MaterialTheme.typography.labelLarge)
                                     } else Row(verticalAlignment = Alignment.CenterVertically) {
                                     IconButton({ discarded = discarded + "${m.id}:$i" }, Modifier.size(40.dp)) {
@@ -274,7 +274,7 @@ fun AiChat(vm: MainVm, onBack: () -> Unit, onHistory: () -> Unit) {
                                     FilledTonalButton(
                                         { vm.applyChatAction(m, i) },
                                         shape = SmallShape,
-                                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                                         colors = ButtonDefaults.filledTonalButtonColors(
                                             containerColor = t.pri, contentColor = t.onPri,
                                         ),
@@ -285,7 +285,7 @@ fun AiChat(vm: MainVm, onBack: () -> Unit, onHistory: () -> Unit) {
                         }
                         val pending = shownIdx.filter { !AiActions.isDone(allActs[it]) }
                         if (pending.size > 1) {
-                            Spacer(Modifier.height(10.dp))
+                            Spacer(Modifier.height(8.dp))
                             // Outlined, not filled: this is a shortcut past the row buttons, and
                             // as a solid block it was the loudest thing on a screen of quiet rows.
                             OutlinedButton(
@@ -347,7 +347,7 @@ private fun ChatDrawer(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
                         .background(if (here) t.pri.copy(alpha = .12f) else androidx.compose.ui.graphics.Color.Transparent)
                         .clickable { vm.openChat(c.id); onOpen() }
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                 ) {
                     Text(c.title, color = if (here) t.pri else t.tx, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     mine.lastOrNull()?.let { last ->
@@ -374,11 +374,11 @@ private fun DrawerAction(icon: androidx.compose.ui.graphics.vector.ImageVector, 
     val t = PT.c
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, tint = t.mut, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(16.dp))
         Text(label, color = t.tx, style = MaterialTheme.typography.bodyLarge)
     }
 }
@@ -405,18 +405,18 @@ fun ModelPickerSheet(protocol: String, baseUrl: String, apiKey: String, current:
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
       Box(Modifier.fillMaxSize().clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { onDismiss() }.background(Color.Black.copy(alpha = .4f)), contentAlignment = Alignment.BottomCenter) {
        Surface(Modifier.fillMaxWidth().heightIn(max = 640.dp).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {}, color = t.bg, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) { Text("Choose a model", color = t.tx, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).padding(top = 16.dp)); TextAction("Close") { onDismiss() } }
             Text("Pursio tries the model once before keeping it. If one is busy or retired, pick another.", color = t.mut, style = MaterialTheme.typography.bodyMedium)
             failure?.let { Text(it, color = t.warn, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth().clip(SmallShape).background(t.warn.copy(alpha = .12f)).padding(12.dp)) }
             when {
                 listErr != null -> Text("$listErr You can still type a name below.", color = t.warn, style = MaterialTheme.typography.bodyMedium)
-                models == null -> Row(verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = AiViolet); Spacer(Modifier.width(10.dp)); Text("Loading your provider's list\u2026", color = t.mut) }
+                models == null -> Row(verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = AiViolet); Spacer(Modifier.width(8.dp)); Text("Loading your provider's list\u2026", color = t.mut) }
             }
             LazyColumn(Modifier.heightIn(max = 380.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(models.orEmpty(), key = { it }) { m ->
                     val on = m == current
-                    Row(Modifier.fillMaxWidth().clip(SmallShape).background(if (on) AiViolet.copy(alpha = .14f) else t.surf).clickable(enabled = checking == null) { choose(m) }.padding(horizontal = 14.dp, vertical = 12.dp),
+                    Row(Modifier.fillMaxWidth().clip(SmallShape).background(if (on) AiViolet.copy(alpha = .14f) else t.surf).clickable(enabled = checking == null) { choose(m) }.padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(m, color = t.tx, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -461,11 +461,11 @@ fun AiHistoryScreen(vm: MainVm, onBack: () -> Unit, onOpened: () -> Unit) {
     val needle = q.trim()
     val rows = chats.filter { c -> needle.isBlank() || c.title.contains(needle, true) || msgs.any { it.chatId == c.id && it.text.contains(needle, true) } }
     ScreenScaffold("Chat history", onBack, actions = { IconButton({ vm.startBlankChat(); onOpened() }, Modifier.size(44.dp)) { Icon(Icons.Rounded.AddComment, "New chat", tint = t.tx) } }) {
-        Column(Modifier.padding(horizontal = 20.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp)) {
             Field(q, { q = it }, "Search every chat", leading = Icons.Rounded.Search)
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             if (rows.isEmpty()) EmptyState(if (chats.isEmpty()) "No chats yet" else "Nothing matches", if (chats.isEmpty()) "Start one and it will be saved here, on this phone only." else "Try another word.", if (chats.isEmpty()) "New chat" else null) { vm.startBlankChat(); onOpened() }
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
                 items(rows, key = { it.id }) { c ->
                     val mine = msgs.filter { it.chatId == c.id }
                     val hit = if (needle.isBlank()) null else mine.firstOrNull { it.text.contains(needle, true) }
@@ -476,7 +476,7 @@ fun AiHistoryScreen(vm: MainVm, onBack: () -> Unit, onOpened: () -> Unit) {
                                 Spacer(Modifier.height(4.dp))
                                 Text((hit ?: mine.lastOrNull())?.text.orEmpty().replace('\n', ' '), color = t.mut, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                                 Spacer(Modifier.height(4.dp))
-                                Text(Dates.toDate(c.updatedAt).format(DateTimeFormatter.ofPattern("d MMM yyyy")) + " \u00B7 ${mine.size} messages", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
+                                Text(Dates.toDate(c.updatedAt).format(DateTimeFormatter.ofPattern("d MMM yyyy")) + " \u00B7 ${mine.size} messages", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
                             }
                             IconButton({ ren = c }, Modifier.size(40.dp)) { Icon(Icons.Rounded.Edit, "Rename chat", tint = t.mut) }
                             IconButton({ del = c }, Modifier.size(40.dp)) { Icon(Icons.Rounded.DeleteOutline, "Delete chat", tint = t.mut) }

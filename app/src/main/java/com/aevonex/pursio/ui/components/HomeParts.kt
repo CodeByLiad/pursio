@@ -58,9 +58,9 @@ enum class Tab(val label: String, val icon: ImageVector) {
 @Composable
 fun BentoNav(current: Tab, onSelect: (Tab) -> Unit, onAdd: () -> Unit, addLabel: String, modifier: Modifier = Modifier) {
     val t = PT.c
-    Row(modifier.padding(horizontal = 14.dp).navigationBarsPadding().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.padding(horizontal = 16.dp).navigationBarsPadding().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).height(64.dp).shadow(if (t.dark) 0.dp else 6.dp, RoundedCornerShape(32.dp)).clip(RoundedCornerShape(32.dp))
-            .background(t.navBg).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            .background(t.navBg).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Tab.entries.filter { it != Tab.Bills }.forEach { tab ->
                 val on = tab == current
                 // The ripple used to paint a hard-edged rectangle the full height of the tab,
@@ -86,12 +86,12 @@ fun BentoNav(current: Tab, onSelect: (Tab) -> Unit, onAdd: () -> Unit, addLabel:
                         tab.icon, null, tint = if (on) t.priText else t.mut,
                         modifier = Modifier.size(24.dp).graphicsLayer { scaleX = bump; scaleY = bump },
                     )
-                    Spacer(Modifier.height(3.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(tab.label, color = if (on) t.priText else t.mut, fontSize = 11.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium)
                 }
             }
         }
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(8.dp))
         Box(Modifier.size(60.dp).shadow(if (t.dark) 0.dp else 6.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp)).background(t.acc)
             .clickable(role = Role.Button, onClick = onAdd).semantics { contentDescription = addLabel }, contentAlignment = Alignment.Center) {
             Icon(Icons.Rounded.Add, null, tint = t.accOn, modifier = Modifier.size(28.dp))

@@ -54,7 +54,7 @@ fun HomeScreen(
     val money = rememberTotalMoney(vm, accts, bal)
     val due = rememberDue(vm)
     val repeatDue = rememberRepeatDue(vm)
-    LazyColumn(Modifier.fillMaxSize().background(t.bg), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 0.dp, bottom = 130.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(Modifier.fillMaxSize().background(t.bg), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 130.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // The greeting scrolls away with the page, so nothing is ever cut off under a fixed bar.
         item { Box(Modifier.layout { m, c -> val pl = m.measure(c.copy(maxWidth = c.maxWidth + 42.dp.roundToPx())); layout(c.maxWidth, pl.height) { pl.place(-22.dp.roundToPx(), 0) } }) { header() } }
         repeatDue?.let { rd -> item(key = "repeatDue") { RepeatDueCard(vm, rd) } }
@@ -90,7 +90,7 @@ fun HomeScreen(
         }
         if (h.reviewCount > 0) item {
             Row(Modifier.fillMaxWidth().clip(SmallShape).background(t.snackBg).clickable(role = Role.Button, onClick = onReview).heightIn(min = 52.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Warning, null, tint = t.snackTx, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(10.dp))
+                Icon(Icons.Rounded.Warning, null, tint = t.snackTx, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
                 Text(if (h.reviewCount == 1) "1 message needs review" else "${h.reviewCount} messages need review", color = t.snackTx, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
                 Text("Review", color = t.acc, style = MaterialTheme.typography.labelLarge)
             }
@@ -119,20 +119,20 @@ internal fun FitText(text: String, color: androidx.compose.ui.graphics.Color, ba
 private fun Hero(h: HomeState, onChart: () -> Unit) {
     val t = PT.c; val p = h.plan!!; val cur = h.currency
     val under = -p.paceDeltaMinor
-    Column(Modifier.fillMaxWidth().clip(CardShape).background(t.pri).padding(horizontal = 20.dp, vertical = 18.dp)) {
+    Column(Modifier.fillMaxWidth().clip(CardShape).background(t.pri).padding(horizontal = 16.dp, vertical = 16.dp)) {
         Column(Modifier.semantics(mergeDescendants = true) { contentDescription = "You can spend ${Money.format(h.canSpendMinor, cur)} today" }) {
             Text("You can spend today", color = t.onPri.copy(alpha = .85f), style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             FitText(Money.format(h.canSpendMinor, cur), t.onPri, 52f, FontWeight.ExtraBold, Modifier.fillMaxWidth())
         }
         Spacer(Modifier.height(8.dp))
         HeroChart(h.daily, p.daysInMonth, p.idealDailyMinor, cur, Modifier.clickable(role = Role.Button, onClickLabel = "Show or hide the daily table", onClick = onChart))
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Spent ${Money.format(p.spentMinor, cur)}", color = t.onPri.copy(alpha = .9f), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1)
             Spacer(Modifier.width(8.dp))
             Text(if (p.overPace) "${Money.format(p.paceDeltaMinor, cur)} over pace" else "${Money.format(under, cur)} under pace", color = t.onPri, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1,
-                modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape).background(t.onPri.copy(alpha = .2f)).padding(horizontal = 10.dp, vertical = 4.dp))
+                modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape).background(t.onPri.copy(alpha = .2f)).padding(horizontal = 8.dp, vertical = 4.dp))
         }
     }
 }
@@ -144,10 +144,10 @@ private fun SummaryCard(a: Pair<Triple<String, String, String>, () -> Unit>, b: 
     Row(Modifier.fillMaxWidth().clip(CardShape).background(t.surf).height(IntrinsicSize.Min)) {
         listOf(a to false, b to warnSecond, c to warnThird).forEachIndexed { i, (item, warn) ->
             val (label, value, sub) = item.first
-            if (i > 0) Box(Modifier.fillMaxHeight().padding(vertical = 14.dp).width(1.dp).background(t.line))
-            Column(Modifier.weight(1f).clickable(role = Role.Button, onClick = item.second).padding(horizontal = 14.dp, vertical = 14.dp)) {
+            if (i > 0) Box(Modifier.fillMaxHeight().padding(vertical = 16.dp).width(1.dp).background(t.line))
+            Column(Modifier.weight(1f).clickable(role = Role.Button, onClick = item.second).padding(horizontal = 16.dp, vertical = 16.dp)) {
                 Text(label, color = t.mut, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 FitText(value, t.tx, 18f, FontWeight.ExtraBold, Modifier.fillMaxWidth(), minSp = 11f)
                 Spacer(Modifier.height(2.dp))
                 Text(sub, color = if (warn) t.warn else t.mut, style = MaterialTheme.typography.bodySmall, maxLines = 1)
@@ -159,11 +159,11 @@ private fun SummaryCard(a: Pair<Triple<String, String, String>, () -> Unit>, b: 
 @Composable
 internal fun Tile(label: String, value: String, sub: String, onClick: () -> Unit, modifier: Modifier = Modifier, warn: Boolean = false) {
     val t = PT.c
-    Column(modifier.heightIn(min = 104.dp).clip(CardShape).background(t.surf).clickable(role = Role.Button, onClick = onClick).padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
+    Column(modifier.heightIn(min = 104.dp).clip(CardShape).background(t.surf).clickable(role = Role.Button, onClick = onClick).padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
         Text(label, color = t.mut, style = MaterialTheme.typography.labelLarge, maxLines = 1)
         Column {
             FitText(value, t.tx, 22f, FontWeight.ExtraBold, Modifier.fillMaxWidth(), minSp = 13f)
-            Spacer(Modifier.height(3.dp))
+            Spacer(Modifier.height(4.dp))
             Text(sub, color = if (warn) t.warn else t.mut, style = MaterialTheme.typography.bodySmall, maxLines = 1)
         }
     }
@@ -208,7 +208,7 @@ typealias HomeState = com.aevonex.pursio.HomeState
 @Composable
 private fun LowerNote(from: String, body: String) {
     val t = PT.c
-    Column(Modifier.fillMaxWidth().clip(SmallShape).background(t.surf).padding(14.dp)) {
+    Column(Modifier.fillMaxWidth().clip(SmallShape).background(t.surf).padding(16.dp)) {
         Text("Limit lowered from $from", color = t.tx, style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(4.dp))
         Text(body, color = t.mut, style = MaterialTheme.typography.bodyMedium)
@@ -220,7 +220,7 @@ private fun DayTable(daily: List<Long>, cur: String) {
     val t = PT.c
     Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
         daily.forEachIndexed { i, v ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                 Text("Day ${i + 1}", color = t.mut, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                 Text(Money.format(v, cur), color = t.tx, style = MaterialTheme.typography.bodyMedium)
             }
