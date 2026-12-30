@@ -3,7 +3,7 @@ Pursio tells you one thing every day: how much you can spend today. Set a monthl
 Everything stays on your phone. There is no account, no server, no ads and no analytics. The database is encrypted on the device.
 
 <b>What you get</b>
-• Safe-to-spend number with a daily chart and your ideal pace
+• A pouch that shows what is safe to spend today, with a daily chart and your ideal pace
 • Monthly budget, category limits and savings goals
 • Bills with reminders, repeating items and debts
 • Several accounts and currencies, transfers between them
@@ -11,7 +11,7 @@ Everything stays on your phone. There is no account, no server, no ads and no an
 • Optional auto-capture from payment SMS and notifications, with a review queue
 • Encrypted backup, CSV export and import
 • App lock with your own PIN, fingerprint, face or the phone's screen lock
-• Three light and three dark themes
+• Ten colour themes, each light and dark
 • Optional AI helper that uses your own key, never sends your transactions
 
 <b>Privacy</b>

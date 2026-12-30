@@ -1,0 +1,1 @@
+New home screen: a pouch showing what you can spend today. Tap it to type an expense, shown as notes and coins, or pull coins up. Four pockets lead to every other screen. Ten colour themes, each with a dark mode (Cocoa is now Orange). New pouch app icon.
