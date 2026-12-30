@@ -101,7 +101,7 @@ fun HomeScreen(
                 TextAction("View all", onTxns)
             }
         }
-        if (h.recent.isEmpty()) item { EmptyState("No transactions yet", "Tap + to add your first one.") }
+        if (h.recent.isEmpty()) item { EmptyState("No transactions yet", "Tap the pouch to add your first one.") }
         items(h.recent, key = { it.id }) { TxnRow(it, vm, cats, onClick = { onEdit(it.id) }) }
     }
 }

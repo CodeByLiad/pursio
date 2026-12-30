@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#000000" android:pathData="M37.08,54H39.96A2.52,2.52 0 0,1 42.48,56.52V65.88A2.52,2.52 0 0,1 39.96,68.4H37.08A2.52,2.52 0 0,1 34.56,65.88V56.52A2.52,2.52 0 0,1 37.08,54Z"/>
-    <path android:fillColor="#000000" android:pathData="M47.52,43.92H50.4A2.52,2.52 0 0,1 52.92,46.44V65.88A2.52,2.52 0 0,1 50.4,68.4H47.52A2.52,2.52 0 0,1 45,65.88V46.44A2.52,2.52 0 0,1 47.52,43.92Z"/>
-    <path android:fillColor="#000000" android:pathData="M57.96,49.68H60.84A2.52,2.52 0 0,1 63.36,52.2V65.88A2.52,2.52 0 0,1 60.84,68.4H57.96A2.52,2.52 0 0,1 55.44,65.88V52.2A2.52,2.52 0 0,1 57.96,49.68Z"/>
-    <path android:fillColor="#000000" android:pathData="M68.4,33.84H71.28A2.52,2.52 0 0,1 73.8,36.36V65.88A2.52,2.52 0 0,1 71.28,68.4H68.4A2.52,2.52 0 0,1 65.88,65.88V36.36A2.52,2.52 0 0,1 68.4,33.84Z"/>
-    <path android:fillColor="#59000000" android:pathData="M34.56,71.28H73.44A1.44,1.44 0 0,1 74.88,72.72V72.72A1.44,1.44 0 0,1 73.44,74.16H34.56A1.44,1.44 0 0,1 33.12,72.72V72.72A1.44,1.44 0 0,1 34.56,71.28Z"/>
+    <!-- The pouch from the home screen, on a 280 x 312 grid scaled into the icon's safe circle. -->
+    <group android:scaleX="0.18" android:scaleY="0.18" android:translateX="28.8" android:translateY="25.92">
+        <path android:pathData="M95,82 C40,92 0,166 6,232 C11,290 60,310 140,310 C220,310 269,290 274,232 C280,166 240,92 185,82 Z M90,164 a12,12 0,1 0,24 0 a12,12 0,1 0,-24 0 Z M166,164 a12,12 0,1 0,24 0 a12,12 0,1 0,-24 0 Z M106,204 Q140,252 174,204 Q175,197 167,200 Q140,232 113,200 Q105,197 106,204 Z" android:fillColor="#FFFFFF" android:fillType="evenOdd"/>
+        <path android:pathData="M95,44 L71,12 Q95,28 115,10 Q143,32 171,10 Q191,28 215,12 L185,44 Z M93,52 H187 A11.0,11.0 0,0 1,187,74 H93 A11.0,11.0 0,0 1,93,52 Z" android:fillColor="#FFFFFF"/>
+    </group>
 </vector>

@@ -31,18 +31,24 @@ Headline and top bar: Schibsted Grotesk (swap for a bundled face in Compose). Bo
 
 ## Themes
 
-Six themes, each a light theme with a dark counterpart. Names are tokens, not brand.
+Ten themes, each with a light and a dark version. Light themes share the Pampas ground (#F4F3EE, white cards). Dark themes share one charcoal base (ground #121214, surface #1B1B1E, raised #26262A, line #2E2E33, text #F2F2F3, muted #8F8F97).
 
-| Theme | Ground | Surface | Data (bars) | Accent (today, FAB) |
-| --- | --- | --- | --- | --- |
-| Porcelain | #ECEFF5 | #FFFFFF | #3452FF | #FF5A36 |
-| Matcha | #EFF3E4 | #FBFCF6 | #2E6A39 | #F0701F |
-| Lagoon | #E4F3F2 | #FFFFFF | #0B8A8F (text #08696D) | #FF7A59 |
-| Porcelain Dark | #121214 | #1B1B1E | #6F86FF | #FF6B45 |
-| Matcha Dark | #121214 | #1B1B1E | #6DB36A | #F2822E |
-| Lagoon Dark | #121214 | #1B1B1E | #2FB3B5 | #FF7F5F |
+The nine colour themes are built the same way: one vivid colour for buttons, highlights and the pouch, with text tinted towards it. Graphite is near-black with a red-orange accent.
 
-Dark themes share one charcoal base (ground #121214, surface #1B1B1E, raised #26262A, line #2E2E33, text #F2F2F3, muted #8F8F97). Only the data and accent colours change. The active navigation tab uses the theme's data colour. Status colours: ok and warn are darkened on light grounds to keep 4.5:1.
+| Theme | Stored id | Light | Dark |
+| --- | --- | --- | --- |
+| Orange | orange | #D4580A | #F59A4D |
+| Red | red | #D32F2F | #FF6F66 |
+| Blue (default) | porcelain | #2F5BE8 | #7E9BFF |
+| Green | matcha | #22863A | #5FCB74 |
+| Yellow (dark text on it) | honey | #F2B705 | #F5C542 |
+| Purple | purple | #7441E0 | #A98BFF |
+| Pink | pink | #D6246E | #FF6FAE |
+| Cyan | cyan | #067A99 | #3CC8E8 |
+| Ocean green | lagoon | #087F66 | #2FC9A0 |
+| Graphite | graphite | #1F1F23, accent #FF4D2E | #E6E6E8, accent #FF6B45 |
+
+Status colours: ok and warn are darkened on light grounds to keep 4.5:1. The app icon is the home screen's pouch, cream on orange.
 
 ## Rules
 

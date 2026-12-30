@@ -149,7 +149,7 @@ fun SettingsScreen(vm: MainVm, section: String?, onOpen: (String) -> Unit, onBac
                 Themes.families.chunked(2).forEach { pair ->
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                         pair.forEach { f ->
-                            val tk = Themes.tokens(f, t.dark); val on = st.themeFamily == f
+                            val tk = Themes.tokens(f, t.dark); val on = Themes.known(st.themeFamily) == f
                             val shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
                             Column(Modifier.weight(1f).clip(shape).background(t.surf).border(if (on) 2.dp else 0.dp, if (on) tk.pri else Color.Transparent, shape)
                                 .clickable(role = androidx.compose.ui.semantics.Role.RadioButton) { vm.edit { themeFamily = f } }.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

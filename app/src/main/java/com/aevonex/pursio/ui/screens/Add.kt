@@ -46,7 +46,7 @@ fun AddTxnScreen(vm: MainVm, editId: String?, onNewCategory: () -> Unit, onDone:
     val existing = remember(editId) { editId?.let { id -> vm.allTxns.value.firstOrNull { it.id == id } } }
     val isTransfer = existing?.kind == "transfer_out"
     var kind by rememberSaveable { mutableStateOf(when (existing?.kind) { "income" -> "income"; "transfer_out" -> "transfer"; else -> "expense" }) }
-    var amount by rememberSaveable { mutableStateOf(existing?.let { Money.plain(it.amountMinor, cur) } ?: "") }
+    var amount by rememberSaveable { mutableStateOf(existing?.let { Money.plain(it.amountMinor, cur) } ?: vm.pendingAmount.also { vm.pendingAmount = "" }) }
     var merchant by rememberSaveable { mutableStateOf(existing?.merchant ?: "") }
     var note by rememberSaveable { mutableStateOf(existing?.note ?: "") }
     var cat by rememberSaveable { mutableStateOf(existing?.categoryId) }

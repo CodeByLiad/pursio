@@ -83,6 +83,10 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     val billsSeg = MutableStateFlow(0)
     /** Which part of the Plan tab is showing: 0 Budget, 1 Bills, 2 Savings. */
     val planSeg = MutableStateFlow(0)
+    /** True while the pouch's typing screen is up, so floating buttons get out of its way. */
+    val entryOpen = MutableStateFlow(false)
+    /** An amount typed on the pouch, handed to the full entry form. */
+    var pendingAmount: String = ""
     fun payDebt(d: DebtE, minor: Long) = viewModelScope.launch { repo.payDebt(d, minor, debtPayments.value.filter { it.debtId == d.id }.sumOf { it.amountMinor }) }
     fun removeDebtPayment(d: DebtE, id: String) = viewModelScope.launch { repo.removeDebtPayment(d, id) }
     fun saveCategory(c: CategoryE) = viewModelScope.launch { repo.saveCategory(c) }

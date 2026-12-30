@@ -22,14 +22,14 @@ import com.aevonex.pursio.ui.theme.PT
 /** One thing the + button can add: where it goes, what it is called, one line saying what it is. */
 data class AddOpt(val route: String, val label: String, val desc: String, val icon: ImageVector)
 
-/** The + button's menu on the Plan tab: a bottom sheet in the app's own colours instead of the plain system dropdown. */
+/** A list of places to go, such as the + button's menu on the Plan tab or a pocket on the pouch: a bottom sheet in the app's own colours instead of the plain system dropdown. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddSheet(options: List<AddOpt>, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+fun AddSheet(options: List<AddOpt>, onDismiss: () -> Unit, title: String = "Add to your plan", onPick: (String) -> Unit) {
     val t = PT.c
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = t.surf, contentColor = t.tx) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 20.dp)) {
-            Text("Add to your plan", color = t.tx, style = MaterialTheme.typography.titleLarge)
+            Text(title, color = t.tx, style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(8.dp))
             options.forEach { o ->
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button) { onPick(o.route) }.heightIn(min = 64.dp).padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {

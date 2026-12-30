@@ -41,6 +41,7 @@ import com.aevonex.pursio.ui.components.AppTopBar
 import com.aevonex.pursio.ui.components.AddOpt
 import com.aevonex.pursio.ui.components.AddSheet
 import com.aevonex.pursio.ui.components.BentoNav
+import com.aevonex.pursio.ui.components.ScreenScaffold
 import com.aevonex.pursio.ui.components.Tab
 import com.aevonex.pursio.ui.screens.*
 import com.aevonex.pursio.ui.theme.PT
@@ -169,7 +170,22 @@ private fun AppRoot(vm: MainVm) {
             exitTransition = { slideOutHorizontally(tween(220, easing = ease)) { -(it * .12f).toInt() } + fadeOut(tween(140)) },
             popEnterTransition = { slideInHorizontally(tween(240, easing = ease)) { -(it * .12f).toInt() } + fadeIn(tween(150)) },
             popExitTransition = { slideOutHorizontally(tween(220, easing = ease)) { (it * .32f).toInt() } + fadeOut(tween(140)) }) {
-            composable("home", enterTransition = { tabEnter() }, exitTransition = { tabExit() }, popEnterTransition = { tabEnter() }, popExitTransition = { tabExit() }) { TabFrame(Tab.Home, fixedBar = false) { HomeScreen(vm, onReview = { go("review") }, onTxns = { go("txns") }, onSettings = { go("settings") }, onNotifications = { go("review") }, onBudget = { go("budget") }, onEdit = { go("tx/$it") }, onAccounts = { go("networth") }, onBills = { vm.billsSeg.value = 0; vm.planSeg.value = 1; goTab("plan") }, header = { val me by vm.settings.collectAsState(); AppTopBar("Pursio", true, rev.size, { go("review") }, { go("settings") }, me.profileName, me.avatarVersion, { go("settings/profile") }) }) } }
+            composable("home", enterTransition = { tabEnter() }, exitTransition = { tabExit() }, popEnterTransition = { tabEnter() }, popExitTransition = { tabExit() }) {
+                PouchScreen(vm, header = { val me by vm.settings.collectAsState(); AppTopBar("Pursio", true, rev.size, { go("review") }, { go("settings") }, me.profileName, me.avatarVersion, { go("settings/profile") }) }) { r ->
+                    // "tab:" routes open one of the tabs, on the right part of it.
+                    when (r) {
+                        "tab:bills" -> { vm.billsSeg.value = 0; vm.planSeg.value = 1; goTab("plan") }
+                        "tab:repeat" -> { vm.billsSeg.value = 1; vm.planSeg.value = 1; goTab("plan") }
+                        "tab:debts" -> { vm.billsSeg.value = 2; vm.planSeg.value = 1; goTab("plan") }
+                        "tab:budget" -> { vm.planSeg.value = 0; goTab("plan") }
+                        "tab:savings" -> { vm.planSeg.value = 2; goTab("plan") }
+                        "tab:accounts" -> goTab("accounts")
+                        "tab:more" -> goTab("more")
+                        else -> go(r)
+                    }
+                }
+            }
+            composable("overview") { ScreenScaffold("Today", { back() }) { Box(Modifier.weight(1f)) { HomeScreen(vm, onReview = { go("review") }, onTxns = { go("txns") }, onSettings = { go("settings") }, onNotifications = { go("review") }, onBudget = { go("budget") }, onEdit = { go("tx/$it") }, onAccounts = { go("networth") }, onBills = { vm.billsSeg.value = 0; vm.planSeg.value = 1; goTab("plan") }) } } }
             composable("plan", enterTransition = { tabEnter() }, exitTransition = { tabExit() }, popEnterTransition = { tabEnter() }, popExitTransition = { tabExit() }) { TabFrame(Tab.Plan) { PlanScreen(vm, onGoal = { go("goal/${it ?: "new"}") }, onBudget = { go("budget") }, onAi = { go("ai") }, onCategories = { go("categories") }, onCategory = { go("cat/$it") },
                 onBill = { go("bill/${it ?: "new"}") }, onPlanItem = { go("plan/${it ?: "new"}") }, onRepeat = { id, kind -> go("repeat/${id ?: "new"}/$kind") }, onDebt = { go("debt/$it") }) } }
             composable("more", enterTransition = { tabEnter() }, exitTransition = { tabExit() }, popEnterTransition = { tabEnter() }, popExitTransition = { tabExit() }) { TabFrame(Tab.More) { MoreScreen(vm) { go(it) } } }
@@ -206,9 +222,10 @@ private fun AppRoot(vm: MainVm) {
         }
         AnimatedVisibility(tab != null, Modifier.fillMaxSize(), enter = fadeIn(tween(160)), exit = fadeOut(tween(100))) {
             Box(Modifier.fillMaxSize()) {
-                BentoNav(tab ?: lastTab, { goTab(it.name.lowercase()) }, { if (addOptions.size == 1) go(addOptions[0].route) else addMenu = true }, addLabel, Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
+                if ((tab ?: lastTab) != Tab.Home) BentoNav(tab ?: lastTab, { goTab(it.name.lowercase()) }, { if (addOptions.size == 1) go(addOptions[0].route) else addMenu = true }, addLabel, Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
                 if (addMenu && addOptions.size > 1) AddSheet(addOptions, { addMenu = false }) { addMenu = false; go(it) }
-                AiButton({ go("ai") }, st.let { vm.prefs.aiButtonSide }, vm.prefs.aiButtonY, { side, y -> vm.prefs.aiButtonSide = side; vm.prefs.aiButtonY = y }, Modifier.fillMaxSize())
+                val typing by vm.entryOpen.collectAsState()
+                if (!typing) AiButton({ go("ai") }, st.let { vm.prefs.aiButtonSide }, vm.prefs.aiButtonY, { side, y -> vm.prefs.aiButtonSide = side; vm.prefs.aiButtonY = y }, Modifier.fillMaxSize())
             }
         }
     }
