@@ -47,14 +47,15 @@ import java.time.YearMonth
 // ---------------------------------------------------------------- Accounts
 @Composable
 fun AccountsScreen(vm: MainVm, onBack: () -> Unit, onOpen: (String) -> Unit) {
+    val addFirst = remember { vm.openAddAccount.also { vm.openAddAccount = false } }
     val t = PT.c
     val accts by vm.accounts.collectAsState(); val bal by vm.balances.collectAsState()
-    var add by rememberSaveable { mutableStateOf(false) }
+    var add by rememberSaveable { mutableStateOf(addFirst) }
     val money = rememberTotalMoney(vm, accts, bal)
     ScreenScaffold("Accounts", onBack) {
     LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            HeroTile("Total money", Money.format(money.total, money.home), money.sub)
+            HeroTile("Balance", Money.format(money.total, money.home), money.sub)
         }
         item { SectionLabel("Your accounts") }
         if (accts.isEmpty()) item { EmptyState("No accounts yet", "Add cash, a bank account, a card or a wallet.") }
@@ -67,7 +68,7 @@ fun AccountsScreen(vm: MainVm, onBack: () -> Unit, onOpen: (String) -> Unit) {
                 Icon(Icons.Rounded.ChevronRight, null, tint = t.mut)
             } }
         }
-        if (accts.isNotEmpty()) item { Text("Tap an account to see its transactions.", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 4.dp)) }
+        if (accts.isNotEmpty()) item { Text("Tap an account to see its entries.", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 4.dp)) }
     }
     BottomAction("Add an account") { add = true }
     }
@@ -102,12 +103,12 @@ fun AccountDetailScreen(vm: MainVm, id: String, onBack: () -> Unit, onTxn: (Stri
             }
             item {
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Tile("In this month", Money.format(moneyIn.sumOf { it.amountMinor }, a.currency), "${moneyIn.size} ${if (moneyIn.size == 1) "transaction" else "transactions"}", {}, Modifier.weight(1f).fillMaxHeight())
-                    Tile("Out this month", Money.format(moneyOut.sumOf { it.amountMinor }, a.currency), "${moneyOut.size} ${if (moneyOut.size == 1) "transaction" else "transactions"}", {}, Modifier.weight(1f).fillMaxHeight())
+                    Tile("In this month", Money.format(moneyIn.sumOf { it.amountMinor }, a.currency), "${moneyIn.size} ${if (moneyIn.size == 1) "entry" else "entries"}", {}, Modifier.weight(1f).fillMaxHeight())
+                    Tile("Out this month", Money.format(moneyOut.sumOf { it.amountMinor }, a.currency), "${moneyOut.size} ${if (moneyOut.size == 1) "entry" else "entries"}", {}, Modifier.weight(1f).fillMaxHeight())
                 }
             }
-            item { SectionLabel("Transactions") }
-            if (mine.isEmpty()) item { EmptyState("Nothing here yet", "Transactions you add to ${a.name} show up here.") }
+            item { SectionLabel("Entries") }
+            if (mine.isEmpty()) item { EmptyState("Nothing here yet", "Entries you add to ${a.name} show up here.") }
             items(mine, key = { it.id }) { TxnRow(it, vm, cats, onClick = { onTxn(it.id) }) }
         }
     }
@@ -134,8 +135,8 @@ private fun AccountDialogBody(defCur: String, existing: AccountE?, canArchive: B
             @OptIn(ExperimentalLayoutApi::class)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("cash", "bank", "card", "wallet").forEach { Chip(type == it, { type = it }, { Text(it.replaceFirstChar { c -> c.uppercase() }) }) } }
             if (existing == null) Field(cur, { cur = it.uppercase().take(3) }, "Currency code") else Text("Currency: $cur (cannot change once money has moved)", color = PT.c.mut, style = MaterialTheme.typography.bodySmall)
-            Field(open, { open = it }, if (byCurrent) "Balance now" else "Opening balance", supporting = if (byCurrent) "Wrong amount? Type what is really in this account. Pursio adjusts the opening balance so the total matches. Your transactions stay as they are." else null, keyboard = KeyboardOptions(keyboardType = if (byCurrent) KeyboardType.Text else KeyboardType.Decimal), isError = ov == null)
-            if (existing != null && canArchive) TextAction("Archive this account") { onArchive(existing) }
+            Field(open, { open = it }, if (byCurrent) "Balance now" else "Starting balance", supporting = if (byCurrent) "Wrong amount? Type what is really in this account. Pursio adjusts the starting balance so the total matches. Your entries stay as they are." else null, keyboard = KeyboardOptions(keyboardType = if (byCurrent) KeyboardType.Text else KeyboardType.Decimal), isError = ov == null)
+            if (existing != null && canArchive) TextAction("Archive") { onArchive(existing) }
     }
 }
 
@@ -145,9 +146,9 @@ fun ReviewScreen(vm: MainVm, onBack: () -> Unit) {
     val t = PT.c
     val rev by vm.reviews.collectAsState(); val cats by vm.categories.collectAsState()
     val cur = vm.settings.value.currency
-    ScreenScaffold("Needs review", onBack) {
+    ScreenScaffold("Review", onBack) {
         LazyColumn(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(top = 4.dp, bottom = 32.dp)) {
-            item { if (rev.isNotEmpty()) Text("Pursio was not sure about these. Pick a category and add them, or ignore.", color = t.mut, style = MaterialTheme.typography.bodyMedium) }
+            item { if (rev.isNotEmpty()) Text("Pursio was not sure about these. Pick a tag and add them, or ignore.", color = t.mut, style = MaterialTheme.typography.bodyMedium) }
             if (rev.isEmpty()) item { EmptyState("All clear", "Messages Pursio could not read with confidence show up here.") }
             items(rev, key = { it.id }) { r ->
                 var cat by rememberSaveable { mutableStateOf<String?>(null) }
@@ -163,7 +164,7 @@ fun ReviewScreen(vm: MainVm, onBack: () -> Unit) {
                     }
                     Text("\u201C${r.rawText}\u201D", color = t.mut, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth().clip(SmallShape).background(t.bg).padding(12.dp))
                     Spacer(Modifier.height(4.dp))
-                    Text("Category", color = t.mut, style = MaterialTheme.typography.labelLarge)
+                    Text("Tag", color = t.mut, style = MaterialTheme.typography.labelLarge)
                     @OptIn(ExperimentalLayoutApi::class)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         cats.filter { it.kind == if (inc) "income" else "expense" }.forEach { c -> Chip(cat == c.id, { cat = if (cat == c.id) null else c.id }, { Text(c.name) }, Modifier.heightIn(min = 44.dp)) }
@@ -198,7 +199,7 @@ fun ReportsScreen(vm: MainVm, onBack: () -> Unit, onEdit: (String) -> Unit) {
             }
             HeroTile("Spent", Money.format(exp.sumOf { it.amountMinor }, cur), "Income ${Money.format(inc.sumOf { it.amountMinor }, cur)}")
             MonthBars(all, ym, cur) { vm.month.value = it; open = null }
-            SectionLabel("By category")
+            SectionLabel("By tag")
             if (by.isEmpty()) EmptyState("No spending this month", "Nothing to chart yet.")
             by.forEach { (cid, v) ->
                 val c = cats.firstOrNull { it.id == cid }
@@ -208,7 +209,7 @@ fun ReportsScreen(vm: MainVm, onBack: () -> Unit, onEdit: (String) -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CatBubble(c, 36); Spacer(Modifier.width(8.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(c?.name ?: "Uncategorised", color = t.tx, style = MaterialTheme.typography.titleMedium)
+                            Text(c?.name ?: "No tag", color = t.tx, style = MaterialTheme.typography.titleMedium)
                             Text("${(v * 100.0 / total).roundToInt().let { if (it == 0) "<1" else "$it" }}% of spending", color = t.mut, style = MaterialTheme.typography.bodySmall)
                         }
                         Text(Money.format(v, cur), color = t.tx, style = MaterialTheme.typography.titleMedium)

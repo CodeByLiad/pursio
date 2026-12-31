@@ -3,10 +3,10 @@ Pursio tells you one thing every day: how much you can spend today. Set a monthl
 Everything stays on your phone. There is no account, no server, no ads and no analytics. The database is encrypted on the device.
 
 <b>What you get</b>
-• A pouch that shows what is safe to spend today, with a daily chart and your ideal pace
-• Money in, money out and moves in one sheet; type to find or add a category
-• Every due bill, EMI and debt on Home, and in one list
-• Monthly budget, category limits and savings goals
+• Home shows what is left today, with everything due circling it
+• Expense, income and transfer in one popup; type a tag and Pursio suggests yours
+• Every due bill, EMI and debt in one list
+• A monthly budget in three short steps, and savings goals
 • Bills with reminders, repeating items and debts
 • Several accounts and currencies, transfers between them
 • Split expenses with friends: equal, exact, percent or shares, with settle-up

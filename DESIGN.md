@@ -33,7 +33,7 @@ Headline and top bar: Schibsted Grotesk (swap for a bundled face in Compose). Bo
 
 Ten themes, each with a light and a dark version. Light themes share the Pampas ground (#F4F3EE, white cards). Dark themes share one charcoal base (ground #121214, surface #1B1B1E, raised #26262A, line #2E2E33, text #F2F2F3, muted #8F8F97).
 
-The nine colour themes are built the same way: one vivid colour for buttons, highlights and the pouch, with text tinted towards it. Graphite is near-black with a red-orange accent.
+The nine colour themes are built the same way: one vivid colour for buttons, highlights and the circle on Home, with text tinted towards it. Graphite is near-black with a red-orange accent.
 
 | Theme | Stored id | Light | Dark |
 | --- | --- | --- | --- |
@@ -48,7 +48,7 @@ The nine colour themes are built the same way: one vivid colour for buttons, hig
 | Ocean green | lagoon | #087F66 | #2FC9A0 |
 | Graphite | graphite | #1F1F23, accent #FF4D2E | #E6E6E8, accent #FF6B45 |
 
-Status colours: ok and warn are darkened on light grounds to keep 4.5:1. The app icon is the home screen's pouch, cream on orange.
+Status colours: ok and warn are darkened on light grounds to keep 4.5:1. The app icon is a pouch, cream on orange.
 
 ## Rules
 

@@ -56,7 +56,7 @@ fun SplitGroupsScreen(vm: MainVm, onBack: () -> Unit, onOpen: (String) -> Unit) 
     val t = PT.c
     val groups by vm.groups.collectAsState(); val cur = vm.settings.value.currency
     var adding by rememberSaveable { mutableStateOf(false) }
-    ScreenScaffold("Split expenses", onBack) {
+    ScreenScaffold("Split", onBack) {
         Column(Modifier.padding(horizontal = 16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (groups.isNotEmpty()) HeroTile("Your groups", "${groups.size}", "Only your own share counts as your spending.")
             else Text("Share a bill with friends or flatmates. They do not need the app. Only your own share counts as your spending.", color = t.mut, style = MaterialTheme.typography.bodyMedium)
@@ -181,7 +181,7 @@ fun SplitAddScreen(vm: MainVm, groupId: String, onDone: () -> Unit) {
     val entries = rememberSaveable(saver = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.snapshots.SnapshotStateMap<String, String>, String>(
         save = { m -> m.map { "${it.key}\u0000${it.value}" } },
         restore = { l -> mutableStateMapOf<String, String>().also { m -> l.forEach { s -> val i = s.indexOf('\u0000'); m[s.substring(0, i)] = s.substring(i + 1) } } })) { mutableStateMapOf<String, String>() }
-    var cat by rememberSaveable { mutableStateOf<String?>(null) }; var acct by rememberSaveable { mutableStateOf<String?>(null) }
+    var tag by rememberSaveable { mutableStateOf("") }; var acct by rememberSaveable { mutableStateOf<String?>(null) }
     val total = Money.parse(amount, cur)
     val ids = v.members.map { it.id }.filter { it in picked }
 
@@ -223,9 +223,7 @@ fun SplitAddScreen(vm: MainVm, groupId: String, onDone: () -> Unit) {
             if (v.me != null && v.me.id in picked) PCard {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Your share goes to", color = t.mut, style = MaterialTheme.typography.labelLarge)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        cats.filter { it.kind == "expense" }.forEach { c -> Chip(cat == c.id, { cat = c.id }, { Text(c.name) }, Modifier.heightIn(min = 48.dp)) }
-                    }
+                    TagInput(tag, { tag = it }, cats.filter { it.kind == "expense" }.map { it.name })
                     if (accts.size > 1) Dropdown("Account", accts.map { it.id to it.name }, acct ?: accts.first().id, { acct = it })
                     if (shares != null) Text("Your share: " + Money.format(shares[v.me.id] ?: 0, cur) + ". That is what counts as your spending.", color = t.mut, style = MaterialTheme.typography.bodySmall)
                 }
@@ -233,7 +231,7 @@ fun SplitAddScreen(vm: MainVm, groupId: String, onDone: () -> Unit) {
         }
         Box(Modifier.padding(16.dp).navigationBarsPadding().imePadding()) {
             PrimaryButton("Save", {
-                vm.addSplitExpense(groupId, title.trim().ifBlank { "Shared expense" }, total!!, paidBy, shares!!, cat, acct ?: accts.firstOrNull()?.id, System.currentTimeMillis(), v.me?.id)
+                vm.addSplitExpense(groupId, title.trim().ifBlank { "Shared expense" }, total!!, paidBy, shares!!, vm.tagId(tag, "expense"), acct ?: accts.firstOrNull()?.id, System.currentTimeMillis(), v.me?.id)
                 onDone()
             }, enabled = shares != null)
         }

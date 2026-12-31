@@ -50,13 +50,13 @@ internal fun RepeatDueCard(vm: MainVm, item: Pair<RecurringE, LocalDate>) {
             Text(Money.format(r.amountMinor, cur), color = if (income) t.ok else t.tx, style = MaterialTheme.typography.titleMedium)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            PrimaryButton(if (income) "Yes, received" else "Yes, paid", { open = true }, Modifier.weight(1f))
+            PrimaryButton(if (income) "Yes" else "Yes", { open = true }, Modifier.weight(1f))
             GhostButton("Not yet", { vm.snoozeRepeat(r) })
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Nothing is added until you say yes.", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
             Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { vm.skipRepeat(r, due) }.padding(start = 12.dp), contentAlignment = Alignment.Center) {
-                Text("Skip this month", color = t.priText, style = MaterialTheme.typography.labelLarge)
+                Text("Skip", color = t.priText, style = MaterialTheme.typography.labelLarge)
             }
         }
     }

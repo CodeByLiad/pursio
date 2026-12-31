@@ -82,7 +82,7 @@ fun AiButton(onClick: () -> Unit, initialSide: String, initialY: Float, onMoved:
                 ) { change, drag -> change.consume(); x = (x + drag.x).coerceIn(minX, maxX); y = (y + drag.y).coerceIn(topPx, botPx) }
             }
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = "Open Pursio AI. Drag to move along the screen edges." },
+            .semantics { contentDescription = "Open Ask AI. Drag to move along the screen edges." },
             contentAlignment = Alignment.Center) {
             Box(Modifier.size(if (dragging) 38.dp else 34.dp).shadow(4.dp, CircleShape).clip(CircleShape).background(AiViolet), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.AutoAwesome, null, tint = Color.White, modifier = Modifier.size(18.dp))

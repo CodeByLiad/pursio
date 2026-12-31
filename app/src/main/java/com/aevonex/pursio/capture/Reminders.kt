@@ -89,14 +89,14 @@ object Reminders {
         if (!canNotify(ctx)) return
         ctx.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(SAVING_CHANNEL, "Savings reminders", NotificationManager.IMPORTANCE_DEFAULT))
         val percent = GoalStamps.percent(goal.savedMinor, goal.targetMinor)
-        val title = if (percent == 0) "Your pouch is waiting \uD83D\uDC5B" else "Your pouch is $percent% full \uD83D\uDC5B"
-        val text = "Only ${Money.format(goal.targetMinor - goal.savedMinor, currency)} left for ${goal.name}."
+        val title = "${goal.name}: $percent% saved"
+        val text = "${Money.format(goal.targetMinor - goal.savedMinor, currency)} to go"
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         val open = PendingIntent.getActivity(ctx, 1, Intent(ctx, MainActivity::class.java).putExtra(EXTRA_GOAL, goal.id)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP), flags)
         val notToday = PendingIntent.getBroadcast(ctx, 2, Intent(ctx, NudgeDismiss::class.java), flags)
         val n = NotificationCompat.Builder(ctx, SAVING_CHANNEL).setSmallIcon(R.drawable.ic_launcher_monochrome).setContentTitle(title).setContentText(text)
-            .setContentIntent(open).addAction(0, "Add money", open).addAction(0, "Not today", notToday).setAutoCancel(true).build()
+            .setContentIntent(open).addAction(0, "Save today", open).addAction(0, "Not today", notToday).setAutoCancel(true).build()
         NotificationManagerCompat.from(ctx).notify(NUDGE_ID, n)
     }
     /** Runs once a day, starting at the time of day the user chose for reminders. */

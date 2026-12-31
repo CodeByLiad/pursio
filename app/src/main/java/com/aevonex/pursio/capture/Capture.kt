@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
 private fun record(app: PursioApp, source: String, r: Result<com.aevonex.pursio.data.Repository.Captured>) {
     val what = r.fold({ when (it) {
         com.aevonex.pursio.data.Repository.Captured.ADDED -> "added"
-        com.aevonex.pursio.data.Repository.Captured.REVIEW -> "sent to Needs review"
+        com.aevonex.pursio.data.Repository.Captured.REVIEW -> "sent to Review"
         com.aevonex.pursio.data.Repository.Captured.DUPLICATE -> "skipped, already captured"
         com.aevonex.pursio.data.Repository.Captured.IGNORED -> "ignored, it does not look like a payment"
     } }, { "could not be read" })

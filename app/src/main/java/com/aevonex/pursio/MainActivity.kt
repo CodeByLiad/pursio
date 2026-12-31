@@ -136,6 +136,8 @@ private fun tabExit() = fadeOut(tween(120)) + scaleOut(tween(200, easing = FastO
 /** Routes that open over the current screen instead of replacing it. */
 private val sheetKinds = setOf("goal", "bill", "repeat", "debt", "plan", "cat", "splitadd")
 
+private fun greeting() = java.time.LocalTime.now().hour.let { if (it < 12) "Good morning" else if (it < 17) "Good afternoon" else "Good evening" }
+
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun EditSheet(vm: MainVm, route: String, close: () -> Unit) {
@@ -171,6 +173,7 @@ private fun AppRoot(vm: MainVm) {
     fun go(r: String) {
         when {
             r == "add" -> vm.moneySheet.value = ""
+            r == "account/new" -> { vm.openAddAccount = true; nav.navigate("accounts") { launchSingleTop = true } }
             // Money set aside for a goal is changed on the goal, so its saved total stays right.
             r.startsWith("tx/") -> r.removePrefix("tx/").let { id ->
                 val goal = GoalStamps.goalId(id)?.takeIf { g -> vm.goals.value.any { it.id == g } }
@@ -194,7 +197,7 @@ private fun AppRoot(vm: MainVm) {
             popEnterTransition = { slideInHorizontally(tween(240, easing = ease)) { -(it * .12f).toInt() } + fadeIn(tween(150)) },
             popExitTransition = { slideOutHorizontally(tween(220, easing = ease)) { (it * .32f).toInt() } + fadeOut(tween(140)) }) {
             composable("home", enterTransition = { tabEnter() }, exitTransition = { tabExit() }, popEnterTransition = { tabEnter() }, popExitTransition = { tabExit() }) {
-                PouchScreen(vm, header = { val me by vm.settings.collectAsState(); AppTopBar("Pursio", true, rev.size, { go("review") }, { go("settings") }, me.profileName, me.avatarVersion, { go("settings/profile") }) }) { r ->
+                OrbitScreen(vm, header = { val me by vm.settings.collectAsState(); AppTopBar(greeting(), true, rev.size, { go("review") }, { go("settings") }, me.profileName, me.avatarVersion, { go("settings/profile") }) }) { r ->
                     go(r)
                 }
             }
@@ -229,7 +232,7 @@ private fun AppRoot(vm: MainVm) {
         edit?.let { r -> EditSheet(vm, r) { vm.editSheet.value = null } }
         val money by vm.moneySheet.collectAsState()
         money?.let { id ->
-            MoneySheet(vm, id, remember(id) { vm.pendingAmount.also { vm.pendingAmount = "" } }, "expense", { vm.lastSaved.value = it }) { vm.moneySheet.value = null }
+            MoneySheet(vm, id, { vm.lastSaved.value = it }) { vm.moneySheet.value = null }
         }
         AnimatedVisibility(route == "home", Modifier.fillMaxSize(), enter = fadeIn(tween(160)), exit = fadeOut(tween(100))) {
             AiButton({ go("ai") }, st.let { vm.prefs.aiButtonSide }, vm.prefs.aiButtonY, { side, y -> vm.prefs.aiButtonSide = side; vm.prefs.aiButtonY = y }, Modifier.fillMaxSize())

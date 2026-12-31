@@ -64,16 +64,16 @@ fun HomeScreen(
         if (p == null) {
             item {
                 PCard {
-                    Text("Set a monthly budget", color = t.tx, style = MaterialTheme.typography.titleMedium)
+                    Text("Set a budget", color = t.tx, style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(4.dp))
                     Text("Pursio turns it into one number: what you can spend today.", color = t.mut, style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.height(12.dp))
-                    PrimaryButton("Set budget", onBudget)
+                    PrimaryButton("Budget", onBudget)
                 }
             }
             item { Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Tile("Total money", Money.format(money.total, money.home), money.sub, onAccounts, Modifier.weight(1f).fillMaxHeight())
-                Tile("Bills to pay", Money.format(due.sum, cur), due.sub, onBills, Modifier.weight(1f).fillMaxHeight(), warn = due.soon)
+                Tile("Balance", Money.format(money.total, money.home), money.sub, onAccounts, Modifier.weight(1f).fillMaxHeight())
+                Tile("Due", Money.format(due.sum, cur), due.sub, onBills, Modifier.weight(1f).fillMaxHeight(), warn = due.soon)
             } }
         } else {
             item { Hero(h) { table = !table } }
@@ -85,8 +85,8 @@ fun HomeScreen(
                 )
             }
             item { SummaryCard(
-                Triple("Total money", Money.format(money.total, money.home), money.sub) to onAccounts,
-                Triple("Bills to pay", Money.format(due.sum, cur), due.sub) to onBills,
+                Triple("Balance", Money.format(money.total, money.home), money.sub) to onAccounts,
+                Triple("Due", Money.format(due.sum, cur), due.sub) to onBills,
                 Triple("Left", Money.format(p.leftMinor.coerceAtLeast(0), cur), if (p.leftMinor >= 0) "${p.daysToGo} days to go" else "Over by ${Money.format(-p.leftMinor, cur)}") to onBudget,
                 warnSecond = due.soon, warnThird = p.leftMinor < 0) }
             if (table) item { PCard { Text("Spending by day", color = t.mut, style = MaterialTheme.typography.labelLarge); DayTable(h.daily, cur); TextAction("Hide table") { table = false } } }
@@ -94,7 +94,7 @@ fun HomeScreen(
         if (h.reviewCount > 0) item {
             Row(Modifier.fillMaxWidth().clip(SmallShape).background(t.snackBg).clickable(role = Role.Button, onClick = onReview).heightIn(min = 52.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Warning, null, tint = t.snackTx, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
-                Text(if (h.reviewCount == 1) "1 message needs review" else "${h.reviewCount} messages need review", color = t.snackTx, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                Text(if (h.reviewCount == 1) "1 message needs review" else "${h.reviewCount} to review", color = t.snackTx, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
                 Text("Review", color = t.acc, style = MaterialTheme.typography.labelLarge)
             }
         }
@@ -104,7 +104,7 @@ fun HomeScreen(
                 TextAction("View all", onTxns)
             }
         }
-        if (h.recent.isEmpty()) item { EmptyState("No transactions yet", "Tap the pouch to add your first one.") }
+        if (h.recent.isEmpty()) item { EmptyState("No entries", "Tap the middle of Home to add one.") }
         items(h.recent, key = { it.id }) { TxnRow(it, vm, cats, onClick = { onEdit(it.id) }) }
     }
 }
@@ -123,8 +123,8 @@ private fun Hero(h: HomeState, onChart: () -> Unit) {
     val t = PT.c; val p = h.plan!!; val cur = h.currency
     val under = -p.paceDeltaMinor
     Column(Modifier.fillMaxWidth().clip(CardShape).background(t.pri).padding(horizontal = 16.dp, vertical = 16.dp)) {
-        Column(Modifier.semantics(mergeDescendants = true) { contentDescription = "You can spend ${Money.format(h.canSpendMinor, cur)} today" }) {
-            Text("You can spend today", color = t.onPri.copy(alpha = .85f), style = MaterialTheme.typography.bodyMedium)
+        Column(Modifier.semantics(mergeDescendants = true) { contentDescription = "Left today ${Money.format(h.canSpendMinor, cur)} today" }) {
+            Text("Left today", color = t.onPri.copy(alpha = .85f), style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(8.dp))
             FitText(Money.format(h.canSpendMinor, cur), t.onPri, 52f, FontWeight.ExtraBold, Modifier.fillMaxWidth())
         }
@@ -134,7 +134,7 @@ private fun Hero(h: HomeState, onChart: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Spent ${Money.format(p.spentMinor, cur)}", color = t.onPri.copy(alpha = .9f), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1)
             Spacer(Modifier.width(8.dp))
-            Text(if (p.overPace) "${Money.format(p.paceDeltaMinor, cur)} over pace" else "${Money.format(under, cur)} under pace", color = t.onPri, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1,
+            Text(if (p.overPace) "${Money.format(p.paceDeltaMinor, cur)} over" else "${Money.format(under, cur)} saved", color = t.onPri, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1,
                 modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape).background(t.onPri.copy(alpha = .2f)).padding(horizontal = 8.dp, vertical = 4.dp))
         }
     }
@@ -201,7 +201,7 @@ internal fun rememberDue(vm: MainVm): DueSummary {
     if (items.isEmpty()) return DueSummary(0L, "All paid", false)
     val next = items.minBy { it.third }
     val d = java.time.temporal.ChronoUnit.DAYS.between(today, next.third).toInt()
-    val whenText = when { d < 0 -> "overdue"; d == 0 -> "today"; d == 1 -> "tomorrow"; else -> "in $d days" }
+    val whenText = when { d < 0 -> "late"; d == 0 -> "today"; d == 1 -> "tomorrow"; else -> "in $d days" }
     return DueSummary(items.sumOf { it.second }, "${next.first} $whenText", d <= 3)
 }
 
@@ -249,9 +249,9 @@ fun TxnRow(tx: TxnE, vm: MainVm, cats: List<com.aevonex.pursio.data.CategoryE>, 
         CatBubble(cat)
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
-            Text(tx.merchant.ifBlank { if (tx.kind.startsWith("transfer")) "Transfer" else cat?.name ?: "Transaction" }, color = t.tx, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            Text(tx.merchant.ifBlank { if (tx.kind.startsWith("transfer")) "Transfer" else cat?.name ?: "Entry" }, color = t.tx, style = MaterialTheme.typography.titleMedium, maxLines = 1)
             Spacer(Modifier.height(4.dp))
-            Text(listOf(route ?: if (isGoal) "Savings goal" else cat?.name ?: "Uncategorised", day).filter { it.isNotBlank() }.joinToString(" \u00B7 "), color = t.mut, style = MaterialTheme.typography.bodySmall)
+            Text(listOf(route ?: if (isGoal) "Goal" else cat?.name ?: "No tag", day).filter { it.isNotBlank() }.joinToString(" \u00B7 "), color = t.mut, style = MaterialTheme.typography.bodySmall)
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(if (isTransfer) Money.format(tx.amountMinor, cur) else Money.format(if (income) tx.amountMinor else -tx.amountMinor, cur, signed = income), color = if (isTransfer || isGoal) t.tx else if (income) t.ok else t.neg, style = MaterialTheme.typography.titleMedium)

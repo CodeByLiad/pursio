@@ -368,7 +368,7 @@ class Repository(ctx: Context, val prefs: Prefs) {
     }
 
     suspend fun payBill(b: BillE, accountId: String, now: LocalDate = Dates.today()) {
-        dao.put(TxnE(accountId = accountId, kind = "expense", amountMinor = b.amountMinor, categoryId = b.categoryId,
+        dao.put(TxnE(id = "fix:" + newId(), accountId = accountId, kind = "expense", amountMinor = b.amountMinor, categoryId = b.categoryId,
             merchant = b.name, note = "Bill", occurredAt = System.currentTimeMillis(), source = "manual"))
         dao.put(b.copy(lastPaidMonth = Dates.ymKey(now)))
         dao.put(BillEventE(billId = b.id, monthKey = Dates.ymKey(now), status = "paid", amountMinor = b.amountMinor, at = System.currentTimeMillis()))

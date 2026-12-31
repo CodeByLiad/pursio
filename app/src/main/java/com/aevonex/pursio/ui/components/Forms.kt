@@ -114,7 +114,7 @@ fun CategoryGrid(cats: List<CategoryE>, selected: String?, onSelect: (String?) -
             }
         }
         if (onNew != null) Row(Modifier.heightIn(min = 36.dp).clip(pill).border(1.dp, t.line, pill).clickable(role = Role.Button, onClick = onNew)
-            .semantics { contentDescription = "New category" }.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            .semantics { contentDescription = "New tag" }.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Add, null, tint = t.priText, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(4.dp))
             Text("New", color = t.priText, fontSize = 14.sp, fontWeight = FontWeight.Medium)
         }
@@ -199,32 +199,5 @@ fun DateField(label: String, value: java.time.LocalDate?, onPick: (java.time.Loc
                 open = false
             }) { Text("OK") } },
             dismissButton = { androidx.compose.material3.TextButton({ open = false }) { Text("Cancel") } }) { androidx.compose.material3.DatePicker(ds) }
-    }
-}
-
-/**
- * Categories you can type into. Typing narrows the list; a name that matches nothing can be added
- * on the spot with [onCreate], which returns the new category's id.
- */
-@OptIn(ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
-@Composable
-fun CategoryPicker(cats: List<CategoryE>, selected: String?, onSelect: (String?) -> Unit, onCreate: (String) -> String) {
-    var query by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
-    val q = query.trim()
-    val exact = cats.firstOrNull { it.name.equals(q, true) }
-    // With nothing typed, the chosen one leads and a handful follow, so the sheet stays short.
-    val shown = if (q.isEmpty()) cats.sortedBy { it.id != selected }.take(8) else cats.filter { it.name.contains(q, true) }
-    fun pick(id: String?) { onSelect(id); query = "" }
-    // While typing, keep the suggestions above the keyboard and the Save button.
-    val view = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
-    androidx.compose.runtime.LaunchedEffect(q) { if (q.isNotEmpty()) view.bringIntoView() }
-    Column(Modifier.bringIntoViewRequester(view), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Field(query, { query = it.take(20) }, "Category", hint = "type to find or add",
-            keyboard = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
-            // The keyboard's tick takes the match, or makes the category when nothing matches.
-            onDone = { if (q.isNotEmpty()) { val hit = exact ?: shown.singleOrNull(); if (hit != null) pick(hit.id) else if (shown.isEmpty()) pick(onCreate(q)) } })
-        CategoryGrid(shown, selected, ::pick, null)
-        if (q.isNotEmpty() && exact == null) Chip(false, { pick(onCreate(q)) }, { Text("+ New \u201C$q\u201D") }, Modifier.heightIn(min = 48.dp))
-        else if (q.isEmpty() && cats.size > shown.size) Text("Type to see the other ${cats.size - shown.size}", color = PT.c.mut, style = MaterialTheme.typography.bodySmall)
     }
 }

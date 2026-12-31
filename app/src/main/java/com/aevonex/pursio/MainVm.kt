@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.time.YearMonth
 import com.aevonex.pursio.engine.GoalStamps
+import com.aevonex.pursio.engine.isFixedCost
 
 data class Settings(
     val onboarded: Boolean, val currency: String, val themeFamily: String, val themeMode: String,
@@ -90,14 +91,17 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     val editSheet = MutableStateFlow<String?>(null)
     /** The entry just added, so Home can offer to undo it. */
     val lastSaved = MutableStateFlow<TxnE?>(null)
-    /** An amount typed on the pouch, handed to the full entry form. */
-    var pendingAmount: String = ""
+    /** Set by the + on the Accounts row, so the screen opens with its form showing. */
+    var openAddAccount = false
     fun payDebt(d: DebtE, minor: Long) = viewModelScope.launch { repo.payDebt(d, minor, debtPayments.value.filter { it.debtId == d.id }.sumOf { it.amountMinor }) }
     fun removeDebtPayment(d: DebtE, id: String) = viewModelScope.launch { repo.removeDebtPayment(d, id) }
     fun saveCategory(c: CategoryE) = viewModelScope.launch { repo.saveCategory(c) }
-    /** A category made from a name typed into a picker. Returns its id so it can be selected at once. */
-    fun newCategory(name: String, kind: String): String {
-        val c = CategoryE(name = name.trim().take(20), kind = kind, hue = Math.floorMod(name.hashCode(), 360), icon = "other")
+    /** The id of the tag typed as [name], making it if nobody has it yet. Null when nothing was typed. */
+    fun tagId(name: String, kind: String): String? {
+        val n = name.trim().take(20)
+        if (n.isEmpty()) return null
+        categories.value.firstOrNull { it.kind == kind && it.name.equals(n, true) }?.let { return it.id }
+        val c = CategoryE(name = n, kind = kind, hue = Math.floorMod(n.lowercase().hashCode(), 360), icon = com.aevonex.pursio.ai.AiActions.guessIcon(n))
         saveCategory(c)
         return c.id
     }
@@ -190,7 +194,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     private val dueRead = combine(repo.bills, repo.instalments, repo.debts, repo.recurring) { _, _, _, _ -> }
     val home: StateFlow<HomeState> = combine(combine(repo.allTxns, dueRead) { l, _ -> l }, repo.budgets, settings, reviews, dayTick) { txns, bs, st, rv, _ ->
         val today = Dates.today(); val ym = YearMonth.from(today)
-        val inMonth = txns.filter { it.kind == "expense" && Dates.toDate(it.occurredAt).let { d -> YearMonth.from(d) == ym } }
+        val inMonth = txns.filter { it.kind == "expense" && !isFixedCost(it) && Dates.toDate(it.occurredAt).let { d -> YearMonth.from(d) == ym } }
         val spent = inMonth.sumOf { it.amountMinor }
         val spentToday = inMonth.filter { Dates.toDate(it.occurredAt) == today }.sumOf { it.amountMinor }
         val budget = bs.firstOrNull { it.categoryId == null }?.limitMinor
@@ -208,7 +212,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         h.copy(shownLimitMinor = shown, canSpendMinor = (shown - spentToday).coerceAtLeast(0), previousLimitMinor = prev)
     }.keep(home.value)
 
-    fun catName(id: String?) = categories.value.firstOrNull { it.id == id }?.name ?: "Uncategorised"
+    fun catName(id: String?) = categories.value.firstOrNull { it.id == id }?.name ?: "No tag"
 
     // ---- actions
     fun addExpense(accountId: String, minor: Long, merchant: String, categoryId: String?, note: String, kind: String = "expense", at: Long = System.currentTimeMillis()) =
@@ -227,6 +231,14 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     fun undoDelete(t: TxnE) = viewModelScope.launch { repo.restoreTxn(t) }
     fun setBudget(minor: Long) = viewModelScope.launch { repo.setOverallBudget(minor, budgets.value) }
     fun setCategoryBudget(cat: String, minor: Long) = viewModelScope.launch { repo.setCategoryBudget(cat, minor, budgets.value) }
+    /** Saves the three-step budget: the month is the sum of its tags, and each tag gets that limit. */
+    fun saveBudget(tags: List<Pair<String, Long>>) = viewModelScope.launch {
+        val old = budgets.value
+        val limits = tags.filter { it.second > 0 }.mapNotNull { (name, minor) -> tagId(name, "expense")?.let { it to minor } }.toMap()
+        repo.setOverallBudget(limits.values.sum(), old)
+        limits.forEach { (id, minor) -> repo.setCategoryBudget(id, minor, old) }
+        old.mapNotNull { it.categoryId }.filter { it !in limits }.forEach { repo.setCategoryBudget(it, 0, old) }
+    }
     fun approvePlan() { edit { planApproved = true } }
     fun saveGoal(g: GoalE) = viewModelScope.launch { repo.saveGoal(g) }
     fun saveInstalment(i: com.aevonex.pursio.data.InstalmentE) = viewModelScope.launch { repo.saveInstalment(i) }
@@ -235,7 +247,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     fun payInstalment(i: com.aevonex.pursio.data.InstalmentE) = viewModelScope.launch {
         if (i.paid >= i.months) return@launch
         repo.saveInstalment(i.copy(paid = i.paid + 1, lastPaidMonth = Dates.ymKey(Dates.today())))
-        if (i.kind == "emi") payFrom(i.accountId)?.let { repo.addTxn(TxnE(accountId = it.id, kind = "expense", amountMinor = i.amountMinor, categoryId = null, merchant = i.name, note = "Instalment ${i.paid + 1} of ${i.months}", occurredAt = System.currentTimeMillis(), source = "manual")) }
+        if (i.kind == "emi") payFrom(i.accountId)?.let { repo.addTxn(TxnE(id = "fix:" + newId(), accountId = it.id, kind = "expense", amountMinor = i.amountMinor, categoryId = null, merchant = i.name, note = "Instalment ${i.paid + 1} of ${i.months}", occurredAt = System.currentTimeMillis(), source = "manual")) }
     }
     fun deleteGoal(id: String) = viewModelScope.launch { repo.deleteGoal(id) }
     /** The goal that has just been reached, while its celebration is on screen. */

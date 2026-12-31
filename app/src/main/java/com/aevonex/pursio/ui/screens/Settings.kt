@@ -66,7 +66,7 @@ fun SettingsScreen(vm: MainVm, section: String?, onOpen: (String) -> Unit, onBac
     val restorePick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) restoreBlob = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }
     }
-    val titles = mapOf("profile" to "Profile", "currency" to "Currency", "theme" to "Theme", "capture" to "Auto-capture", "reminders" to "Reminders", "data" to "Your data")
+    val titles = mapOf("profile" to "Profile", "currency" to "Currency", "theme" to "Theme", "capture" to "Payment alerts", "reminders" to "Reminders", "data" to "Backup")
     ScreenScaffold(titles[section] ?: "Settings", onBack) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (section == null) {
@@ -74,13 +74,13 @@ fun SettingsScreen(vm: MainVm, section: String?, onOpen: (String) -> Unit, onBac
                     NavRow(Icons.Rounded.Person, "Profile", st.profileName.ifBlank { "Your name" }) { onOpen("profile") }
                     NavRow(Icons.Rounded.Paid, "Currency", st.currency + "  " + Money.symbol(st.currency).trim()) { onOpen("currency") }
                     NavRow(Icons.Rounded.Palette, "Theme", Themes.label(st.themeFamily) + ", " + st.themeMode) { onOpen("theme") }
-                    NavRow(Icons.Rounded.AutoAwesome, "Pursio AI", when (st.aiMode) { "api" -> "Using your ${com.aevonex.pursio.ai.AiProviders.byId(st.aiProvider).label} key"; "local" -> "Model on this phone"; "rules" -> "Built-in rules only"; else -> "Not set up" }, onAi)
+                    NavRow(Icons.Rounded.AutoAwesome, "Ask AI", when (st.aiMode) { "api" -> "Using your ${com.aevonex.pursio.ai.AiProviders.byId(st.aiProvider).label} key"; "local" -> "Model on this phone"; "rules" -> "Built-in rules only"; else -> "Not set up" }, onAi)
                 }
                 PCard(gap = 4.dp) {
-                    ToggleRow("Auto-adjust my daily limit", "Within 20% a day, after you approve your first plan", st.autoAdjust) { v -> vm.edit { autoAdjust = v } }
+                    ToggleRow("Flexible daily limit", "Within 20% a day, after you approve your first plan", st.autoAdjust) { v -> vm.edit { autoAdjust = v } }
                 }
                 PCard(gap = 4.dp) {
-                    NavRow(Icons.Rounded.Sms, "Auto-capture", if (st.captureNotif || st.captureSms) "Reads payment alerts you allow" else "Off") { onOpen("capture") }
+                    NavRow(Icons.Rounded.Sms, "Payment alerts", if (st.captureNotif || st.captureSms) "Reads payment alerts you allow" else "Off") { onOpen("capture") }
                     NavRow(Icons.Rounded.Notifications, "Reminders", (if (st.goalNudge) "Savings, and bills: " else "Bills: ") + if (st.billReminders) (if (st.reminderDays == 0) "On the day" else "${st.reminderDays} day${if (st.reminderDays == 1) "" else "s"} before") + " at " + java.time.LocalTime.of(st.reminderMinute / 60, st.reminderMinute % 60).format(java.time.format.DateTimeFormatter.ofPattern("h:mm a")) else "Off") { onOpen("reminders") }
                 }
                 PCard(gap = 4.dp) {
@@ -95,9 +95,9 @@ fun SettingsScreen(vm: MainVm, section: String?, onOpen: (String) -> Unit, onBac
                 }
                 PCard(gap = 4.dp) {
                     NavRow(Icons.Rounded.PrivacyTip, "Privacy policy", "What Pursio stores, reads and sends", onPrivacy)
-                    NavRow(Icons.Rounded.Storage, "Your data", "Backup, restore, export, erase") { onOpen("data") }
+                    NavRow(Icons.Rounded.Storage, "Backup", "Backup, restore, export, erase") { onOpen("data") }
                 }
-                PCard { NavRow(Icons.Rounded.Favorite, "Support Pursio", "Free and open source", onSupport) }
+                PCard { NavRow(Icons.Rounded.Favorite, "Support", "Free and open source", onSupport) }
                 Text("Pursio ${LocalContext.current.let { c -> runCatching { c.packageManager.getPackageInfo(c.packageName, 0).versionName }.getOrNull() ?: "" }} \u00B7 by Aevonex \u00B7 GPLv3", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(4.dp))
             }
             if (section == "profile") PCard {
@@ -174,10 +174,10 @@ fun SettingsScreen(vm: MainVm, section: String?, onOpen: (String) -> Unit, onBac
             if (section == "capture") CapturePanel(vm, st, onDuplicates)
             if (section == "reminders") RemindersPanel(vm, st)
             if (section == "data") PCard {
-                Text("Your data", color = t.tx, style = MaterialTheme.typography.titleMedium)
+                Text("Backup", color = t.tx, style = MaterialTheme.typography.titleMedium)
                 NavRow(Icons.Rounded.Lock, "Encrypted backup", "A password-protected file you keep safe") { backupAsk = true }
                 NavRow(Icons.Rounded.Restore, "Restore from backup", "Replaces what is on this phone") { restorePick.launch(arrayOf("*/*")) }
-                NavRow(Icons.Rounded.FileUpload, "Export CSV", "All transactions") { export.launch("pursio-export.csv") }
+                NavRow(Icons.Rounded.FileUpload, "Export CSV", "All entries") { export.launch("pursio-export.csv") }
                 NavRow(Icons.Rounded.FileDownload, "Import CSV", "A file in the same format") { import.launch(arrayOf("text/*", "application/csv")) }
                 if (st.demoData) NavRow(Icons.Rounded.DeleteSweep, "Remove sample data", "Keeps your settings") { vm.removeDemo() } else NavRow(Icons.Rounded.Science, "Load sample data", "A month of example spending") { vm.loadDemo() }
                 NavRow(Icons.Rounded.DeleteForever, "Erase everything", "Cannot be undone") { confirmWipe = true }
@@ -209,7 +209,7 @@ fun SettingsScreen(vm: MainVm, section: String?, onOpen: (String) -> Unit, onBac
         }, dismissButton = { TextButton({ restoreBlob = null }) { Text("Cancel") } })
     }
     if (confirmWipe) AlertDialog(onDismissRequest = { confirmWipe = false }, title = { Text("Erase everything?") },
-        text = { Text("All accounts, transactions, budgets and goals on this phone will be deleted. This cannot be undone.") },
+        text = { Text("All accounts, entries, budgets and goals on this phone will be deleted. This cannot be undone.") },
         confirmButton = { TextButton({ vm.wipe(); confirmWipe = false }) { Text("Erase", color = t.warn) } },
         dismissButton = { TextButton({ confirmWipe = false }) { Text("Cancel") } })
 }
@@ -224,7 +224,7 @@ fun PrivacyScreen(onBack: () -> Unit) {
             Text("The short version: your money data stays on your phone. Aevonex has no server, no accounts and no analytics for Pursio, so we cannot see your data.", color = t.tx, style = MaterialTheme.typography.bodyLarge)
             listOf(
                 "What Pursio stores" to "Your name if you enter one, accounts, transactions, budgets, goals, bills, debts and their payments, repeating items, instalment plans, split groups and your AI chats. They live in a database on this phone, encrypted with a key that is kept in the Android Keystore. Settings such as your theme, currency and any exchange rates you type are stored on the phone too, and so is your profile picture if you add one. Android backup is switched off for Pursio, so this data is not copied to your Google account.",
-                "What Pursio can read, only if you allow it" to "Payment notifications: off until you turn it on here and give Notification access in Android. Pursio looks at notifications from all apps to find payments, keeps only what looks like a payment, and ignores the rest.\nText messages: off until you turn it on and allow SMS. One-time codes and promotions are ignored.\nA message Pursio is not sure about is kept for 7 days in Needs review so you can decide, then deleted. Messages are never uploaded.\nNotifications from Pursio itself, such as bill reminders, are optional.",
+                "What Pursio can read, only if you allow it" to "Payment notifications: off until you turn it on here and give Notification access in Android. Pursio looks at notifications from all apps to find payments, keeps only what looks like a payment, and ignores the rest.\nText messages: off until you turn it on and allow SMS. One-time codes and promotions are ignored.\nA message Pursio is not sure about is kept for 7 days in Review so you can decide, then deleted. Messages are never uploaded.\nNotifications from Pursio itself, such as bill reminders, are optional.",
                 "What leaves your phone" to "With every optional feature off, Pursio makes no network requests.\nDownloading an on-phone AI model: only if you tap Download, Pursio fetches the model file from huggingface.co (a plain file request, nothing about you is sent). After that the model runs on the phone.\nAI with your own key: when you chat, Pursio sends a short summary of your plan figures and your question to the service address you entered, over https. It never sends your transactions or message text. Your key is stored encrypted on the phone. The AI provider's own privacy terms apply to what you send them.\nThe Support screen has a button that opens patreon.com/aevonex in your browser, only when you tap it. Pursio itself sends nothing.\nPursio has no ads, tracking, crash reporting, Firebase or Google Play Services.",
                 "App lock" to "A PIN you choose, optionally with fingerprint or face. The PIN is stored as a salted hash. After five wrong tries the lock makes you wait. While the lock is on, Pursio hides its content from screenshots and the recent-apps view.",
                 "Backups and exports" to "An encrypted backup is a file protected by a password only you know. If you lose the password, nobody can recover it, including Aevonex. A CSV export is plain text: keep it somewhere safe. Pursio only writes these files where you choose.",
@@ -244,7 +244,7 @@ fun PrivacyScreen(onBack: () -> Unit) {
 @Composable
 fun SupportScreen(onBack: () -> Unit) {
     val t = PT.c
-    ScreenScaffold("Support Pursio", onBack) {
+    ScreenScaffold("Support", onBack) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             PCard {
                 Text("Free, with no ads", color = t.tx, style = MaterialTheme.typography.titleMedium)
@@ -362,7 +362,7 @@ private fun CapturePanel(vm: MainVm, st: com.aevonex.pursio.Settings, onDuplicat
     }
     PCard(gap = 4.dp) {
         Text("What happens next", color = t.mut, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(bottom = 4.dp))
-        ToggleRow("Add confident matches for me", "Others wait in Needs review. Every captured item can be undone.", st.autoAdd) { v -> vm.edit { autoAdd = v } }
+        ToggleRow("Add confident matches for me", "Others wait in Review. Every captured item can be undone.", st.autoAdd) { v -> vm.edit { autoAdd = v } }
     }
     PCard(gap = 10.dp) {
         Text("Last seen", color = t.mut, style = MaterialTheme.typography.labelLarge)
@@ -380,7 +380,7 @@ private fun CapturePanel(vm: MainVm, st: com.aevonex.pursio.Settings, onDuplicat
         Field(sample, { sample = it }, "Paste a message", singleLine = false, supporting = "Pursio shows how it reads it. Nothing is saved.")
         if (sample.isNotBlank()) {
             val r = com.aevonex.pursio.engine.MessageParser.parse(sample)
-            Text(if (r == null) "Ignored: this does not look like a payment." else (if (r.credit) "Income " else "Expense ") + Money.format(r.amountMinor, r.currency ?: st.currency) + (if (r.merchant.isNotBlank()) " at ${r.merchant}" else "") + if (r.currency != null && r.currency != st.currency) ". Different currency from your app (${st.currency}), so it would go to Needs review." else if (r.confidence >= com.aevonex.pursio.engine.MessageParser.CONFIDENT) ". Would be added." else ". Would go to Needs review.",
+            Text(if (r == null) "Ignored: this does not look like a payment." else (if (r.credit) "Income " else "Expense ") + Money.format(r.amountMinor, r.currency ?: st.currency) + (if (r.merchant.isNotBlank()) " at ${r.merchant}" else "") + if (r.currency != null && r.currency != st.currency) ". Different currency from your app (${st.currency}), so it would go to Review." else if (r.confidence >= com.aevonex.pursio.engine.MessageParser.CONFIDENT) ". Would be added." else ". Would go to Review.",
                 color = t.tx, style = MaterialTheme.typography.bodyMedium)
         }
     }

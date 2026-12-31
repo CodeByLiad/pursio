@@ -70,11 +70,11 @@ fun BillsScreen(vm: MainVm, onBack: () -> Unit, onBill: (String?) -> Unit, onPla
     LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Left to pay and paid so far, side by side with one bar under them (Copilot, Plum).
         item {
-            HeroTile("Left to pay", Money.format(leftSum, cur),
+            HeroTile("Unpaid", Money.format(leftSum, cur),
                 if (total == 0) "Nothing tracked yet" else if (dueRows.isEmpty()) "Everything is paid. Paid ${Money.format(paidSum, cur)}." else "${dueRows.size} of $total to pay \u00B7 paid ${Money.format(paidSum, cur)}",
                 if (total > 0) paidSum.toFloat() / (paidSum + leftSum).coerceAtLeast(1L) else null)
         }
-        if (total == 0) item { EmptyState("No bills yet", "Add rent, internet, a phone plan or an EMI and Pursio keeps track of what is due.", "Add a bill") { onBill(null) } }
+        if (total == 0) item { EmptyState("No bills yet", "Add rent, internet, a phone plan or an EMI and Pursio keeps track of what is due.", "New bill") { onBill(null) } }
         if (dueRows.isNotEmpty()) item { SectionLabel("Still to pay") }
         items(dueRows, key = { it.key }) { r ->
             val diff = java.time.temporal.ChronoUnit.DAYS.between(today, r.date).toInt()
@@ -87,7 +87,7 @@ fun BillsScreen(vm: MainVm, onBack: () -> Unit, onBill: (String?) -> Unit, onPla
                     Column(Modifier.weight(1f)) {
                         Text(r.name, color = t.tx, style = MaterialTheme.typography.titleMedium, maxLines = 1)
                         Text(
-                            when { late -> "Overdue by ${-diff} ${if (-diff == 1) "day" else "days"}"; diff == 0 -> "Due today"; else -> "Due in $diff ${if (diff == 1) "day" else "days"}" } + r.tag,
+                            when { late -> "Late by ${-diff} ${if (-diff == 1) "day" else "days"}"; diff == 0 -> "Due today"; else -> "Due in $diff ${if (diff == 1) "day" else "days"}" } + r.tag,
                             color = if (late || diff == 0) t.warn else t.mut, style = MaterialTheme.typography.bodySmall, maxLines = 2,
                         )
                     }
@@ -97,7 +97,7 @@ fun BillsScreen(vm: MainVm, onBack: () -> Unit, onBill: (String?) -> Unit, onPla
                     Box {
                         IconButton({ menu = true }, Modifier.size(40.dp)) { Icon(Icons.Rounded.MoreVert, "More for ${r.name}", tint = t.mut) }
                         DropdownMenu(menu, { menu = false }) {
-                            if (r.bill != null) DropdownMenuItem({ Text("Skip this month") }, { menu = false; vm.skipBill(r.bill) })
+                            if (r.bill != null) DropdownMenuItem({ Text("Skip") }, { menu = false; vm.skipBill(r.bill) })
                             DropdownMenuItem({ Text(if (r.bill != null) "Edit bill" else "Edit EMI") }, { menu = false; if (r.bill != null) onBill(r.bill.id) else onPlan(r.plan!!.id) })
                         }
                     }
@@ -123,7 +123,7 @@ fun BillsScreen(vm: MainVm, onBack: () -> Unit, onBill: (String?) -> Unit, onPla
             }
         }
     }
-    BottomAction("Add a bill") { onBill(null) }
+    BottomAction("New bill") { onBill(null) }
     }
 }
 
@@ -173,7 +173,7 @@ fun RepeatScreen(vm: MainVm, onBack: () -> Unit, onEdit: (String?, String) -> Un
         }
     }
 
-    ScreenScaffold("Salary and repeating", onBack) {
+    ScreenScaffold("Recurring", onBack) {
     LazyColumn(Modifier.weight(1f).navigationBarsPadding(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             val left = inSum - outSum
@@ -198,7 +198,7 @@ fun DebtsScreen(vm: MainVm, onBack: () -> Unit, onOpen: (String) -> Unit) {
     fun left(d: DebtE) = if (d.settled) 0L else (d.amountMinor - pays.filter { it.debtId == d.id }.sumOf { it.amountMinor }).coerceAtLeast(0)
     val owedToMe = debts.filter { it.direction == "lent" }.sumOf { left(it) }
     val iOwe = debts.filter { it.direction == "borrowed" }.sumOf { left(it) }
-    ScreenScaffold("Debts and loans", onBack) {
+    ScreenScaffold("Debts", onBack) {
     LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { HeroTile("Owed to you", Money.format(owedToMe, cur), "You owe ${Money.format(iOwe, cur)}") }
         if (debts.isEmpty()) item { EmptyState("Nothing here", "Track money you lent or borrowed, record each payment, and see it reach zero.") }
@@ -265,7 +265,7 @@ fun DebtScreen(vm: MainVm, id: String, onDone: () -> Unit) {
                     Text(Money.format(remaining, cur), color = if (d.settled) t.ok else if (lent) t.ok else t.neg, style = MaterialTheme.typography.displayLarge.copy(fontSize = 48.sp))
                     Meter(if (d.settled) d.amountMinor else paidSum, d.amountMinor, good = true)
                     Text("${Money.format(if (d.settled) d.amountMinor else paidSum, cur)} of ${Money.format(d.amountMinor, cur)} paid back" + (d.dueDate?.let { " \u00B7 due ${shortDate(Dates.toDate(it))}" } ?: ""), color = t.mut, style = MaterialTheme.typography.bodyMedium)
-                    if (!d.settled) { TonalButton(if (lent) "Record a payment received" else "Record a payment I made", Icons.Rounded.Add, { payDialog = true }); TextAction("Mark as fully paid") { vm.payDebt(d, remaining) } }
+                    if (!d.settled) { TonalButton(if (lent) "Add payment" else "Add payment", Icons.Rounded.Add, { payDialog = true }); TextAction("Mark as fully paid") { vm.payDebt(d, remaining) } }
                     else TextAction("Reopen") { vm.saveDebt(d.copy(settled = false)) }
                 }
                 if (pays.isNotEmpty()) FormCard("Payments") {
@@ -292,7 +292,7 @@ fun CategoriesScreen(vm: MainVm, onBack: () -> Unit, onOpen: (String) -> Unit) {
     val t = PT.c
     val cats by vm.categories.collectAsState(); val txns by vm.allTxns.collectAsState()
     var kind by rememberSaveable { mutableStateOf("expense") }
-    ScreenScaffold("Categories", onBack) {
+    ScreenScaffold("Tags", onBack) {
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item { SegPills(listOf("expense" to "Expense", "income" to "Income"), kind) { kind = it } }
             items(cats.filter { it.kind == kind }, key = { it.id }) { c ->
@@ -300,13 +300,13 @@ fun CategoriesScreen(vm: MainVm, onBack: () -> Unit, onOpen: (String) -> Unit) {
                 PCard(onClick = { onOpen(c.id) }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CatBubble(c, 44); Spacer(Modifier.width(16.dp))
-                        Column(Modifier.weight(1f)) { Text(c.name, color = t.tx, style = MaterialTheme.typography.titleMedium); Text(if (n == 1) "1 transaction" else "$n transactions", color = t.mut, style = MaterialTheme.typography.bodySmall) }
+                        Column(Modifier.weight(1f)) { Text(c.name, color = t.tx, style = MaterialTheme.typography.titleMedium); Text(if (n == 1) "1 entry" else "$n entries", color = t.mut, style = MaterialTheme.typography.bodySmall) }
                         Icon(Icons.Rounded.ChevronRight, null, tint = t.mut)
                     }
                 }
             }
         }
-        BottomAction(if (kind == "income") "New income category" else "New expense category") { onOpen(if (kind == "income") "new-income" else "new") }
+        BottomAction(if (kind == "income") "New income tag" else "New expense tag") { onOpen(if (kind == "income") "new-income" else "new") }
     }
 }
 
@@ -316,12 +316,12 @@ fun MoreScreen(vm: MainVm, onBack: () -> Unit, go: (String) -> Unit) {
     val t = PT.c
     val rev by vm.reviews.collectAsState()
     val items = listOf(
-        "Accounts" to "accounts", "Transactions" to "txns", "Bills" to "bills", "EMI, DPS and FDR" to "plans",
-        "Salary and repeating" to "repeating", "Debts and loans" to "debts", "Split expenses" to "split", "Budget" to "budgets",
-        "Savings goals" to "savings", "Categories" to "categories", "Net worth" to "networth", "Reports" to "reports",
-        "Needs review" to "review", "Pursio AI" to "ai", "Settings" to "settings",
+        "Accounts" to "accounts", "Entries" to "txns", "Bills" to "bills", "EMI / Deposits" to "plans",
+        "Recurring" to "repeating", "Debts" to "debts", "Split" to "split", "Budget" to "budgets",
+        "Goals" to "savings", "Tags" to "categories", "Net worth" to "networth", "Reports" to "reports",
+        "Review" to "review", "Ask AI" to "ai", "Settings" to "settings",
     )
-    ScreenScaffold("Everything", onBack) {
+    ScreenScaffold("All features", onBack) {
         LazyColumn(Modifier.weight(1f).navigationBarsPadding(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(items, key = { it.second }) { (name, route) ->
                 PCard(onClick = { go(route) }) {

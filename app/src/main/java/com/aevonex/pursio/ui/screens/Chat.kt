@@ -78,7 +78,7 @@ fun AiSetup(vm: MainVm, onBack: () -> Unit) {
     val urlOk = url.trim().startsWith("https://") && url.trim().length > 12
     ScreenScaffold("Set up AI", onBack) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 24.dp).imePadding(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("Pursio AI needs a model to think with. Nothing is sent anywhere until you choose, and the app's rules always check what it suggests.", color = t.mut, style = MaterialTheme.typography.bodyLarge)
+            Text("AI needs a model to think with. Nothing is sent anywhere until you choose, and the app's rules always check what it suggests.", color = t.mut, style = MaterialTheme.typography.bodyLarge)
             FormCard("1. Choose a service") {
                 Dropdown("Provider", AiProviders.all.map { it.id to it.label }, provider, { id ->
                     provider = id; val np = AiProviders.byId(id); url = np.baseUrl; model = np.model

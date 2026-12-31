@@ -47,7 +47,7 @@ fun BillEditScreen(vm: MainVm, id: String?, onDone: () -> Unit) {
     var name by rememberSaveable { mutableStateOf(b?.name ?: "") }
     var amt by rememberSaveable { mutableStateOf(b?.let { Money.plain(it.amountMinor, cur) } ?: "") }
     var day by rememberSaveable { mutableStateOf(b?.dueDay ?: Dates.today().dayOfMonth.coerceAtMost(28)) }
-    var cat by rememberSaveable { mutableStateOf(b?.categoryId ?: "c-bills") }
+    var tag by rememberSaveable { mutableStateOf(vm.categories.value.firstOrNull { it.id == (b?.categoryId ?: "c-bills") }?.name ?: "") }
     var once by rememberSaveable { mutableStateOf((b?.onceMonth ?: 0) != 0) }
     var onceKey by rememberSaveable { mutableStateOf(b?.onceMonth?.takeIf { it != 0 } ?: Dates.ymKey(Dates.today())) }
     var payAcct by rememberSaveable { mutableStateOf(b?.accountId) }
@@ -70,18 +70,18 @@ fun BillEditScreen(vm: MainVm, id: String?, onDone: () -> Unit) {
                 }
                 if (!once) Text("Days run 1 to 28 so the bill falls due in every month, including February.", color = t.mut, style = MaterialTheme.typography.bodySmall)
             }
-            FormCard("Category") { CategoryPicker(cats.filter { it.kind == "expense" }, cat, { cat = it ?: "c-bills" }) { vm.newCategory(it, "expense") } }
+            FormCard { TagInput(tag, { tag = it }, cats.filter { it.kind == "expense" }.map { it.name }) }
             val open = accts.filter { !it.archived }
             if (open.size > 1) FormCard("Pay from") { AccountChips(open, bal, payAcct ?: open.first().id, { payAcct = it }); Text("When you tick this bill as paid, ${if (av != null) Money.format(av, cur) else "the amount"} leaves ${open.firstOrNull { it.id == (payAcct ?: open.first().id) }?.name ?: "this account"}.", color = PT.c.mut, style = MaterialTheme.typography.bodySmall) }
             if (b != null && !once) BillHistoryCard(vm, b, cur)
             if (b != null) TextAction("Delete bill") { confirmDel = true }
         }
         Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).navigationBarsPadding().imePadding()) {
-            PrimaryButton(if (b == null) "Add bill" else "Save changes", { vm.saveBill((b ?: BillE(name = "", amountMinor = 0, dueDay = 1)).copy(name = name.trim(), amountMinor = av!!, dueDay = day, categoryId = cat, onceMonth = if (once) onceKey else 0, accountId = payAcct)); onDone() },
+            PrimaryButton(if (b == null) "Add bill" else "Save changes", { vm.saveBill((b ?: BillE(name = "", amountMinor = 0, dueDay = 1)).copy(name = name.trim(), amountMinor = av!!, dueDay = day, categoryId = vm.tagId(tag, "expense") ?: "c-bills", onceMonth = if (once) onceKey else 0, accountId = payAcct)); onDone() },
                 enabled = name.isNotBlank() && av != null && av > 0)
         }
     }
-    if (confirmDel && b != null) AlertDialog(onDismissRequest = { confirmDel = false }, title = { Text("Delete ${b.name}?") }, text = { Text("Past payments stay in your transactions.") },
+    if (confirmDel && b != null) AlertDialog(onDismissRequest = { confirmDel = false }, title = { Text("Delete ${b.name}?") }, text = { Text("Past payments stay in your entries.") },
         confirmButton = { TextButton({ vm.deleteBill(b.id); confirmDel = false; onDone() }) { Text("Delete", color = t.warn) } },
         dismissButton = { TextButton({ confirmDel = false }) { Text("Cancel") } })
 }
@@ -131,7 +131,7 @@ fun RepeatEditScreen(vm: MainVm, id: String?, startKind: String? = null, onDone:
     var name by rememberSaveable { mutableStateOf(r?.merchant ?: "") }
     var amt by rememberSaveable { mutableStateOf(r?.let { Money.plain(it.amountMinor, cur) } ?: "") }
     var day by rememberSaveable { mutableStateOf(r?.dayOfMonth?.coerceAtMost(28) ?: Dates.today().dayOfMonth.coerceAtMost(28)) }
-    var cat by rememberSaveable { mutableStateOf(r?.categoryId) }
+    var tag by rememberSaveable { mutableStateOf(vm.categories.value.firstOrNull { it.id == r?.categoryId }?.name ?: "") }
     var acct by rememberSaveable { mutableStateOf(r?.accountId) }
     var confirmDel by rememberSaveable { mutableStateOf(false) }
     var askFirst by rememberSaveable { mutableStateOf(r?.askFirst ?: ((r?.kind ?: startKind ?: "expense") == "income")) }
@@ -148,15 +148,15 @@ fun RepeatEditScreen(vm: MainVm, id: String?, startKind: String? = null, onDone:
     }
     ScreenScaffold(titled, onDone) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            if (startKind == null && r == null) SegPills(listOf("expense" to "Subscription or expense", "income" to "Income"), kind) { kind = it; cat = null }
+            if (startKind == null && r == null) SegPills(listOf("expense" to "Subscription or expense", "income" to "Income"), kind) { kind = it; tag = "" }
             AmountHero(amt, { amt = it }, cur, "Amount each month", if (kind == "income") t.ok else t.neg, error = if (amt.isNotEmpty() && (av == null || av <= 0)) "Use a positive number" else null)
             FormCard("Name") { Field(name, { name = it }, if (kind == "income") "For example Salary or Allowance" else "For example Spotify or Gym", leading = Icons.Rounded.Repeat) }
             FormCard("Added on day") {
                 DayGrid(day) { day = it }
-                Text(if (askFirst) "On the ${Dates.ordinal(day)} of every month Pursio asks you on Home, using the account below." else "Pursio adds it to your transactions on the ${Dates.ordinal(day)} of every month, using the account below.", color = t.mut, style = MaterialTheme.typography.bodySmall)
+                Text(if (askFirst) "On the ${Dates.ordinal(day)} of every month Pursio asks you on Home, using the account below." else "Pursio adds it to your entries on the ${Dates.ordinal(day)} of every month, using the account below.", color = t.mut, style = MaterialTheme.typography.bodySmall)
                 if (accts.size > 1) { Text(if (kind == "income") "Paid into" else "Paid from", color = t.mut, style = MaterialTheme.typography.labelLarge); AccountChips(accts, bal, from, { acct = it }) }
             }
-            FormCard("Category") { CategoryPicker(cats.filter { it.kind == if (kind == "income") "income" else "expense" }, cat, { cat = it }) { vm.newCategory(it, if (kind == "income") "income" else "expense") } }
+            FormCard { TagInput(tag, { tag = it }, cats.filter { it.kind == if (kind == "income") "income" else "expense" }.map { it.name }) }
             FormCard("Ask me first") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (kind == "income") "On pay day, ask if it arrived. Nothing is added until you say yes." else "On the due day, ask if you paid. Nothing is added until you say yes.", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
@@ -172,7 +172,7 @@ fun RepeatEditScreen(vm: MainVm, id: String?, startKind: String? = null, onDone:
         Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).navigationBarsPadding().imePadding()) {
             PrimaryButton(if (r != null) "Save changes" else if (kind == "income") "Add monthly income" else "Add monthly expense", {
                 vm.addRecurring((r ?: RecurringE(accountId = from ?: "", kind = kind, amountMinor = 0, categoryId = null, merchant = "", dayOfMonth = day,
-                    lastRunKey = Dates.ymKey(Dates.today().let { d -> if (day > d.dayOfMonth || (askFirst && day == d.dayOfMonth)) d.minusMonths(1) else d }))).copy(accountId = from ?: "", kind = kind, amountMinor = av!!, categoryId = cat, merchant = name.trim(), dayOfMonth = day, askFirst = askFirst, endsOn = endsOn ?: 0L))
+                    lastRunKey = Dates.ymKey(Dates.today().let { d -> if (day > d.dayOfMonth || (askFirst && day == d.dayOfMonth)) d.minusMonths(1) else d }))).copy(accountId = from ?: "", kind = kind, amountMinor = av!!, categoryId = vm.tagId(tag, if (kind == "income") "income" else "expense"), merchant = name.trim(), dayOfMonth = day, askFirst = askFirst, endsOn = endsOn ?: 0L))
                 onDone()
             }, enabled = name.isNotBlank() && av != null && av > 0 && from != null)
         }
@@ -195,14 +195,14 @@ fun CategoryEditScreen(vm: MainVm, idArg: String, onDone: () -> Unit) {
     var confirmDel by rememberSaveable { mutableStateOf(false) }
     val uses = if (c == null) 0 else txns.count { it.categoryId == c.id }
     val dup = cats.any { it.id != c?.id && it.kind == kind && it.name.equals(name.trim(), true) }
-    ScreenScaffold(if (c == null) "New category" else "Edit category", onDone) {
+    ScreenScaffold(if (c == null) "New tag" else "Edit tag", onDone) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(Modifier.fillMaxWidth().clip(com.aevonex.pursio.ui.theme.CardShape).background(t.surf).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 CatBubble(CategoryE(name = name, kind = kind, hue = hue, icon = icon), 64); Spacer(Modifier.width(16.dp))
-                Column { Text(name.ifBlank { "Category name" }, color = if (name.isBlank()) t.mut else t.tx, style = MaterialTheme.typography.titleLarge); Text(if (kind == "income") "Income" else "Expense", color = t.mut, style = MaterialTheme.typography.bodyMedium) }
+                Column { Text(name.ifBlank { "Tag name" }, color = if (name.isBlank()) t.mut else t.tx, style = MaterialTheme.typography.titleLarge); Text(if (kind == "income") "Income" else "Expense", color = t.mut, style = MaterialTheme.typography.bodyMedium) }
             }
             if (c == null) SegPills(listOf("expense" to "Expense", "income" to "Income"), kind) { kind = it }
-            FormCard("Name") { Field(name, { name = it.take(20) }, "Category name", isError = dup, supporting = if (dup) "You already have one with this name" else null, leading = Icons.Rounded.Label) }
+            FormCard("Name") { Field(name, { name = it.take(20) }, "Tag name", isError = dup, supporting = if (dup) "You already have one with this name" else null, leading = Icons.Rounded.Label) }
             FormCard("Icon") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     categoryIconKeys.forEach { k ->
@@ -225,14 +225,14 @@ fun CategoryEditScreen(vm: MainVm, idArg: String, onDone: () -> Unit) {
                     }
                 }
             }
-            if (c != null) TextAction("Delete category") { confirmDel = true }
+            if (c != null) TextAction("Delete tag") { confirmDel = true }
         }
         Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).navigationBarsPadding().imePadding()) {
-            PrimaryButton(if (c == null) "Create category" else "Save changes", { vm.saveCategory((c ?: CategoryE(name = "", kind = kind, hue = hue, icon = icon)).copy(name = name.trim(), hue = hue, icon = icon)); onDone() }, enabled = name.isNotBlank() && !dup)
+            PrimaryButton(if (c == null) "Create tag" else "Save changes", { vm.saveCategory((c ?: CategoryE(name = "", kind = kind, hue = hue, icon = icon)).copy(name = name.trim(), hue = hue, icon = icon)); onDone() }, enabled = name.isNotBlank() && !dup)
         }
     }
     if (confirmDel && c != null) AlertDialog(onDismissRequest = { confirmDel = false }, title = { Text("Delete ${c.name}?") },
-        text = { Text(if (uses > 0) "$uses transactions use it. They stay, and show as Uncategorised. Its budget limit is removed." else "Its budget limit, if any, is removed.") },
+        text = { Text(if (uses > 0) "$uses entries use it. They stay, and show with no tag. Its budget limit is removed." else "Its budget limit, if any, is removed.") },
         confirmButton = { TextButton({ vm.deleteCategory(c.id); confirmDel = false; onDone() }) { Text("Delete", color = t.warn) } },
         dismissButton = { TextButton({ confirmDel = false }) { Text("Cancel") } })
 }

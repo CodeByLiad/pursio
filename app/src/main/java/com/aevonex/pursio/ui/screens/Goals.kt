@@ -73,9 +73,9 @@ private fun GoalForm(vm: MainVm, g: GoalE?, onClose: () -> Unit, onDone: () -> U
     val tv = Money.parse(target, cur); val mv = months.toIntOrNull()
     ScreenScaffold(if (g == null) "New goal" else "Edit ${g.name}", onClose) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            AmountHero(target, { target = it }, cur, "How much do you need", t.priText, error = if (target.isNotEmpty() && (tv == null || tv <= 0)) "Use a positive number" else null)
+            AmountHero(target, { target = it }, cur, "Target", t.priText, error = if (target.isNotEmpty() && (tv == null || tv <= 0)) "Use a positive number" else null)
             FormCard("What for") { Field(name, { name = it }, "Name, for example Laptop or Trip", leading = Icons.Rounded.Flag) }
-            FormCard("Reach it in") {
+            FormCard("By when") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("" to "No deadline", "3" to "3 months", "6" to "6 months", "12" to "1 year", "24" to "2 years").forEach { (v, l) -> Chip(months == v, { months = v }, { Text(l) }, Modifier.heightIn(min = 48.dp)) }
                 }
@@ -135,13 +135,13 @@ private fun GoalCard(vm: MainVm, g: GoalE, onDone: () -> Unit, go: (String) -> U
             }
             StampCard(days, day)
             Note(if (done) "Goal met. You kept your promise to yourself." else GoalStamps.cheer(days, GoalStamps.percent(g.savedMinor, g.targetMinor), day))
-            if (g.savedMinor > 0) TextAction("Take money back") { go("take") }
+            if (g.savedMinor > 0) TextAction("Withdraw") { go("take") }
         }
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (done) {
                 PrimaryButton("I bought it", { vm.finishGoal(g.id); onDone() })
                 GhostButton("Add more", { go("add") }, Modifier.fillMaxWidth())
-            } else PrimaryButton(if (day in days) "Add money" else "Stamp today", { go("add") })
+            } else PrimaryButton(if (day in days) "Save today" else "Save today", { go("add") })
         }
     }
 }
@@ -204,7 +204,7 @@ private fun GoalMoney(vm: MainVm, g: GoalE, adding: Boolean, onClose: () -> Unit
     val tooMuch = !adding && v != null && v > g.savedMinor
     val fromAccounts = GoalStamps.moved(txns).coerceAtLeast(0)
     val stampsToday = Dates.today() in GoalStamps.days(txns)
-    ScreenScaffold(if (adding) "Add to ${g.name}" else "Take back from ${g.name}", onClose) {
+    ScreenScaffold(if (adding) "Add to ${g.name}" else "Withdraw from ${g.name}", onClose) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             AmountHero(amount, { amount = it }, cur, if (adding) "How much" else "How much to take back", t.priText,
                 error = if (tooMuch) "Only ${Money.format(g.savedMinor, cur)} is saved" else null, autoFocus = false)
@@ -245,7 +245,7 @@ private fun GoalMoney(vm: MainVm, g: GoalE, adding: Boolean, onClose: () -> Unit
         }
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).navigationBarsPadding().imePadding(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PrimaryButton(
-                if (v == null || from == null) (if (adding) "Add money" else "Take back")
+                if (v == null || from == null) (if (adding) "Save today" else "Withdraw")
                 else if (adding) "Add ${Money.format(v, cur)} from ${from.name}" else "Put ${Money.format(v, cur)} into ${from.name}",
                 { if (adding) vm.contribute(g, v!!, from!!.id) else vm.takeBack(g, v!!, from!!.id); onClose() },
                 enabled = v != null && from != null && !tooMuch)
