@@ -1,0 +1,1 @@
+Home no longer shows a full-size pouch that shrinks while the app is starting. It waits for your records and draws the pouch at its real size.

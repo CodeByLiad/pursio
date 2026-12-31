@@ -90,9 +90,9 @@ fun PouchScreen(vm: MainVm, header: @Composable () -> Unit, open: (String) -> Un
                     Modifier.weight(1f).clip(SmallShape).clickable(role = Role.Button, onClickLabel = "Open today and the chart") { open("overview") }.padding(horizontal = 8.dp, vertical = 4.dp)
                         .semantics(mergeDescendants = true) { contentDescription = if (left == null) "No budget yet. Open overview" else "Left today $left" },
                 ) {
-                    Text(if (p == null) "No budget yet" else "Left today", color = t.mut, style = MaterialTheme.typography.labelLarge)
-                    FitText(left ?: "Overview", t.tx, if (left == null) 32f else 48f, FontWeight.ExtraBold, Modifier.fillMaxWidth())
-                    Text(if (p == null) "Today and history" else "Spent ${Money.format(p.spentMinor, cur)} this month \u203A", color = t.mut, style = MaterialTheme.typography.bodySmall)
+                    Text(if (!h.loaded) " " else if (p == null) "No budget yet" else "Left today", color = t.mut, style = MaterialTheme.typography.labelLarge)
+                    FitText(left ?: if (h.loaded) "Overview" else " ", t.tx, if (left == null) 32f else 48f, FontWeight.ExtraBold, Modifier.fillMaxWidth())
+                    Text(if (!h.loaded) " " else if (p == null) "Today and history" else "Spent ${Money.format(p.spentMinor, cur)} this month \u203A", color = t.mut, style = MaterialTheme.typography.bodySmall)
                 }
                 Spacer(Modifier.width(12.dp))
                 Box(
@@ -101,13 +101,14 @@ fun PouchScreen(vm: MainVm, header: @Composable () -> Unit, open: (String) -> Un
                     contentAlignment = Alignment.Center,
                 ) { Icon(Icons.Rounded.Add, null, tint = t.accOn, modifier = Modifier.size(28.dp)) }
             }
-            if (p == null) Box(Modifier.padding(horizontal = 16.dp)) { PrimaryButton("Set budget", { open("budget") }) }
+            if (h.loaded && p == null) Box(Modifier.padding(horizontal = 16.dp)) { PrimaryButton("Set budget", { open("budget") }) }
 
             if (due.isNotEmpty()) DueSlips(due, cur, slips, open)
 
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val haptic = LocalHapticFeedback.current
-                Pouch(
+                // Not drawn until the numbers are in, so it appears at its real size.
+                if (h.loaded) Pouch(
                     full,
                     Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 4.dp)
                         .pointerInput(Unit) { detectTapGestures { open("add") } }

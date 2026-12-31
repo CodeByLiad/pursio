@@ -25,7 +25,7 @@ data class Settings(
 
 data class HomeState(
     val plan: Plan?, val shownLimitMinor: Long, val canSpendMinor: Long, val previousLimitMinor: Long?,
-    val daily: List<Long>, val recent: List<TxnE>, val reviewCount: Int, val currency: String,
+    val daily: List<Long>, val recent: List<TxnE>, val reviewCount: Int, val currency: String, val loaded: Boolean = false,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -182,7 +182,10 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         }
     }.keep(emptyMap())
 
-    val home: StateFlow<HomeState> = combine(allTxns, budgets, settings, reviews, dayTick) { txns, bs, st, rv, _ ->
+    // Read straight from the database, not the StateFlows above: those start out empty, which drew a full
+    // pouch with no due slips for a moment at launch and then shrank it.
+    private val dueRead = combine(repo.bills, repo.instalments, repo.debts, repo.recurring) { _, _, _, _ -> }
+    val home: StateFlow<HomeState> = combine(combine(repo.allTxns, dueRead) { l, _ -> l }, repo.budgets, settings, reviews, dayTick) { txns, bs, st, rv, _ ->
         val today = Dates.today(); val ym = YearMonth.from(today)
         val inMonth = txns.filter { it.kind == "expense" && Dates.toDate(it.occurredAt).let { d -> YearMonth.from(d) == ym } }
         val spent = inMonth.sumOf { it.amountMinor }
@@ -191,7 +194,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         val plan = budget?.let { BudgetEngine.plan(it, spent, spentToday, today.dayOfMonth, ym.lengthOfMonth()) }
         val daily = (1..today.dayOfMonth).map { d -> inMonth.filter { Dates.toDate(it.occurredAt).dayOfMonth == d }.sumOf { it.amountMinor } }
         HomeState(plan, plan?.dailyLimitMinor ?: 0, plan?.canSpendTodayMinor ?: 0, null, daily,
-            txns.filter { it.kind != "transfer_in" }.take(5), rv.size, st.currency)
+            txns.filter { it.kind != "transfer_in" }.take(5), rv.size, st.currency, loaded = true)
     }.keep(HomeState(null, 0, 0, null, emptyList(), emptyList(), 0, "USD"))
 
     /** Applies the 20% rule and stores the snapshot, producing what the headline shows. */
