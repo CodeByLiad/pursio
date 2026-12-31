@@ -13,6 +13,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.time.YearMonth
+import com.aevonex.pursio.engine.GoalStamps
 
 data class Settings(
     val onboarded: Boolean, val currency: String, val themeFamily: String, val themeMode: String,
@@ -21,6 +22,7 @@ data class Settings(
     val lockEnabled: Boolean, val biometric: Boolean, val lockAfterSec: Int,
     val captureNotif: Boolean = false, val captureSms: Boolean = false, val autoAdd: Boolean = true, val billReminders: Boolean = false,
     val profileName: String = "", val aiProvider: String = "openai", val reminderDays: Int = 2, val reminderMinute: Int = 540, val avatarVersion: Long = 0L,
+    val goalNudge: Boolean = false, val goalNudgeMinute: Int = 1230,
 )
 
 data class HomeState(
@@ -41,6 +43,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         prefs.onboarded, prefs.currency, prefs.themeFamily, prefs.themeMode, prefs.autoAdjust, prefs.planApproved,
         prefs.demoData, prefs.aiMode, prefs.aiBaseUrl, prefs.aiModel, secrets.hasApiKey(), prefs.lockEnabled, prefs.biometric, prefs.lockAfterSec, prefs.captureNotif, prefs.captureSms, prefs.autoAdd, prefs.billReminders,
         prefs.profileName, prefs.aiProvider, prefs.reminderDays, prefs.reminderMinute, prefs.avatarVersion,
+        prefs.goalNudge, prefs.goalNudgeMinute,
     )
     fun refreshSettings() { _settings.value = read() }
     fun edit(block: Prefs.() -> Unit) { prefs.block(); refreshSettings() }
@@ -194,7 +197,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         val plan = budget?.let { BudgetEngine.plan(it, spent, spentToday, today.dayOfMonth, ym.lengthOfMonth()) }
         val daily = (1..today.dayOfMonth).map { d -> inMonth.filter { Dates.toDate(it.occurredAt).dayOfMonth == d }.sumOf { it.amountMinor } }
         HomeState(plan, plan?.dailyLimitMinor ?: 0, plan?.canSpendTodayMinor ?: 0, null, daily,
-            txns.filter { it.kind != "transfer_in" }.take(5), rv.size, st.currency, loaded = true)
+            txns.filter { it.kind != "transfer_in" || GoalStamps.isGoalTxn(it.id) }.take(5), rv.size, st.currency, loaded = true)
     }.keep(HomeState(null, 0, 0, null, emptyList(), emptyList(), 0, "USD"))
 
     /** Applies the 20% rule and stores the snapshot, producing what the headline shows. */
@@ -221,7 +224,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     fun mergeGroup(g: List<TxnE>, keepId: String, name: String?, done: (Int) -> Unit) { viewModelScope.launch { done(repo.mergeGroup(g, keepId, name)) } }
     fun mergeGroups(g: List<List<TxnE>>, done: (Int) -> Unit) { viewModelScope.launch { done(repo.mergeGroups(g)) } }
     fun deleteTxn(id: String) = viewModelScope.launch { repo.deleteTxn(id) }
-    fun undoDelete(t: TxnE) = viewModelScope.launch { repo.addTxn(t) }
+    fun undoDelete(t: TxnE) = viewModelScope.launch { repo.restoreTxn(t) }
     fun setBudget(minor: Long) = viewModelScope.launch { repo.setOverallBudget(minor, budgets.value) }
     fun setCategoryBudget(cat: String, minor: Long) = viewModelScope.launch { repo.setCategoryBudget(cat, minor, budgets.value) }
     fun approvePlan() { edit { planApproved = true } }
@@ -235,7 +238,16 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         if (i.kind == "emi") payFrom(i.accountId)?.let { repo.addTxn(TxnE(accountId = it.id, kind = "expense", amountMinor = i.amountMinor, categoryId = null, merchant = i.name, note = "Instalment ${i.paid + 1} of ${i.months}", occurredAt = System.currentTimeMillis(), source = "manual")) }
     }
     fun deleteGoal(id: String) = viewModelScope.launch { repo.deleteGoal(id) }
-    fun contribute(g: GoalE, minor: Long) = viewModelScope.launch { repo.contribute(g, minor) }
+    /** The goal that has just been reached, while its celebration is on screen. */
+    val cheer = MutableStateFlow<GoalE?>(null)
+    fun contribute(g: GoalE, minor: Long, accountId: String) = viewModelScope.launch {
+        if (repo.contribute(g.id, minor, accountId)) {
+            editSheet.value = null
+            cheer.value = g.copy(savedMinor = g.savedMinor + minor)
+        }
+    }
+    fun takeBack(g: GoalE, minor: Long, accountId: String) = viewModelScope.launch { repo.takeBack(g.id, minor, accountId) }
+    fun finishGoal(id: String) = viewModelScope.launch { repo.finishGoal(id) }
     fun saveBill(b: BillE) = viewModelScope.launch { repo.saveBill(b) }
     fun deleteBill(id: String) = viewModelScope.launch { repo.deleteBill(id) }
     val billEvents = repo.billEvents.keep(emptyList())

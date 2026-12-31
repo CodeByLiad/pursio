@@ -83,6 +83,8 @@ interface PursioDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun put(s: LimitSnapshotE)
 
     @Query("DELETE FROM TxnE WHERE id = :id") suspend fun deleteTxn(id: String)
+    @Query("SELECT * FROM TxnE WHERE id LIKE :prefix || '%'") suspend fun txnsWithId(prefix: String): List<TxnE>
+    @Query("SELECT * FROM GoalE WHERE id = :id") suspend fun goal(id: String): GoalE?
     @Query("DELETE FROM GoalE WHERE id = :id") suspend fun deleteGoal(id: String)
     @Query("DELETE FROM BillE WHERE id = :id") suspend fun deleteBill(id: String)
     @Query("SELECT * FROM BillEventE ORDER BY monthKey DESC, at DESC") fun billEvents(): Flow<List<BillEventE>>

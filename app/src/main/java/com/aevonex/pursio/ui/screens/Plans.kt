@@ -1,5 +1,7 @@
 package com.aevonex.pursio.ui.screens
 
+import com.aevonex.pursio.engine.GoalStamps
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -154,6 +156,7 @@ fun NetWorthScreen(vm: MainVm, onBack: () -> Unit) {
     val t = PT.c
     val home = vm.settings.value.currency
     val accts by vm.accounts.collectAsState(); val bal by vm.balances.collectAsState(); val plans by vm.instalments.collectAsState()
+    val goals by vm.goals.collectAsState(); val txns by vm.allTxns.collectAsState()
     var rates by remember { mutableStateOf(Rates.parse(vm.prefs.rates)) }
     var addAcct by rememberSaveable { mutableStateOf(false) }
     var editAcctId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -164,12 +167,14 @@ fun NetWorthScreen(vm: MainVm, onBack: () -> Unit) {
     val missing = live.filter { conv(bal[it.id] ?: 0L, it.currency) == null }
     val deposits = plans.filter { it.kind != "emi" }.sumOf { if (it.kind == "fdr") it.amountMinor else it.amountMinor * it.paid }
     val owed = plans.filter { it.kind == "emi" }.sumOf { Instalments.remaining(it.amountMinor, it.months, it.paid) }
-    val net = accountsTotal + deposits - owed
+    // Money set aside for open goals has left the accounts but is still yours.
+    val inGoals = goals.sumOf { g -> GoalStamps.moved(txns.filter { it.id.startsWith(GoalStamps.prefix(g.id)) }) }
+    val net = accountsTotal + deposits + inGoals - owed
     val editingAcct = live.firstOrNull { it.id == editAcctId }
     if (addAcct || editingAcct != null) AccountDialog(home, editingAcct, canArchive = live.size > 1, currentMinor = editingAcct?.let { bal[it.id] }, onDismiss = { addAcct = false; editAcctId = null }, { vm.archiveAccount(it.id); editAcctId = null }) { vm.saveAccount(it); addAcct = false; editAcctId = null }
     ScreenScaffold("Net worth", onBack) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            HeroTile("You are worth", Money.format(net, home), "Accounts, plus DPS and FDR savings, minus what is left on EMIs.")
+            HeroTile("You are worth", Money.format(net, home), "Accounts, plus DPS, FDR and goal savings, minus what is left on EMIs.")
             if (missing.isNotEmpty()) Text("${missing.joinToString { it.name }} ${if (missing.size == 1) "is" else "are"} not counted yet. Add a rate for ${missing.map { it.currency }.distinct().joinToString()} below.", color = t.warn, style = MaterialTheme.typography.bodyMedium)
             PCard(gap = 12.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { Text("Accounts", color = t.mut, style = MaterialTheme.typography.labelLarge) }; TextAction("Add an account") { addAcct = true } }
@@ -186,8 +191,9 @@ fun NetWorthScreen(vm: MainVm, onBack: () -> Unit) {
                     }
                 }
             }
-            if (plans.isNotEmpty()) PCard(gap = 12.dp) {
+            if (plans.isNotEmpty() || inGoals > 0) PCard(gap = 12.dp) {
                 Text("Plans", color = t.mut, style = MaterialTheme.typography.labelLarge)
+                if (inGoals > 0) Row(verticalAlignment = Alignment.CenterVertically) { Text("Set aside in savings goals", color = t.tx, modifier = Modifier.weight(1f)); Text(Money.format(inGoals, home), color = t.ok, style = MaterialTheme.typography.titleMedium) }
                 if (deposits > 0) Row(verticalAlignment = Alignment.CenterVertically) { Text("Saved in DPS and FDR", color = t.tx, modifier = Modifier.weight(1f)); Text(Money.format(deposits, home), color = t.ok, style = MaterialTheme.typography.titleMedium) }
                 if (owed > 0) Row(verticalAlignment = Alignment.CenterVertically) { Text("Left to pay on EMIs", color = t.tx, modifier = Modifier.weight(1f)); Text("\u2212" + Money.format(owed, home), color = t.neg, style = MaterialTheme.typography.titleMedium) }
             }

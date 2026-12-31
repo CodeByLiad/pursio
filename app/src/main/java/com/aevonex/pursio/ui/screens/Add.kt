@@ -37,64 +37,6 @@ import com.aevonex.pursio.ui.theme.neg
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
-// ---------------------------------------------------------------- Goal
-@Composable
-fun GoalEditScreen(vm: MainVm, id: String?, onDone: () -> Unit) {
-    val t = PT.c
-    val cur = vm.settings.value.currency
-    val goals by vm.goals.collectAsState()
-    val g = goals.firstOrNull { it.id == id }
-    var name by rememberSaveable { mutableStateOf(g?.name ?: "") }
-    var target by rememberSaveable { mutableStateOf(g?.let { Money.plain(it.targetMinor, cur) } ?: "") }
-    var months by rememberSaveable { mutableStateOf(g?.deadline?.let { ChronoUnit.MONTHS.between(Dates.today(), Dates.toDate(it)).coerceAtLeast(1).toString() } ?: "") }
-    var add by rememberSaveable { mutableStateOf("") }
-    var added by rememberSaveable { mutableStateOf<String?>(null) }
-    var confirmDel by rememberSaveable { mutableStateOf(false) }
-    val tv = Money.parse(target, cur); val av = Money.parse(add, cur); val mv = months.toIntOrNull()
-    val saved = g?.savedMinor ?: 0L
-    ScreenScaffold(if (g == null) "New goal" else g.name, onDone) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            AmountHero(target, { target = it }, cur, "How much do you need", t.priText, error = if (target.isNotEmpty() && (tv == null || tv <= 0)) "Use a positive number" else null)
-            FormCard("What for") { Field(name, { name = it }, "Name, for example Laptop or Trip", leading = Icons.Rounded.Flag) }
-            FormCard("Reach it in") {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("" to "No deadline", "3" to "3 months", "6" to "6 months", "12" to "1 year", "24" to "2 years").forEach { (v, l) -> Chip(months == v, { months = v }, { Text(l) }, Modifier.heightIn(min = 48.dp)) }
-                }
-                Field(months, { months = it.filter(Char::isDigit).take(3) }, "Or type the number of months", keyboard = KeyboardOptions(keyboardType = KeyboardType.Number), leading = Icons.Rounded.CalendarMonth)
-                if (tv != null && tv > 0 && mv != null && mv > 0) {
-                    val per = BudgetEngine.monthlyForGoal(tv, saved, mv)
-                    Row(Modifier.fillMaxWidth().clip(SmallShape).background(t.pri.copy(alpha = .12f)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Lightbulb, null, tint = t.priText); Spacer(Modifier.width(8.dp))
-                        Text(if (per == 0L) "Already there." else "Put away ${Money.format(per, cur)} a month to finish by ${Dates.today().plusMonths(mv.toLong()).format(DateTimeFormatter.ofPattern("MMM yyyy"))}.", color = t.tx, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-            }
-            if (g != null) FormCard("Saved so far") {
-                Text("${Money.format(g.savedMinor, cur)} of ${Money.format(g.targetMinor, cur)}", color = t.tx, style = MaterialTheme.typography.titleMedium)
-                Meter(g.savedMinor, g.targetMinor, good = true)
-                if (g.targetMinor > 0 && g.savedMinor >= g.targetMinor) Row(Modifier.fillMaxWidth().clip(SmallShape).background(t.ok.copy(alpha = .14f)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.CheckCircle, null, tint = t.ok); Spacer(Modifier.width(8.dp))
-                    Text("Goal reached. You saved ${Money.format(g.savedMinor, cur)} for a target of ${Money.format(g.targetMinor, cur)}.", color = t.tx, style = MaterialTheme.typography.bodyMedium)
-                } else Text("${Money.format(g.targetMinor - g.savedMinor, cur)} still to save.", color = t.mut, style = MaterialTheme.typography.bodyMedium)
-                Field(add, { add = it; added = null }, "Add to savings ($cur)", keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), isError = add.isNotEmpty() && av == null, leading = Icons.Rounded.Savings)
-                TonalButton("Add to savings", Icons.Rounded.Add, { vm.contribute(g, av!!); added = Money.format(av, cur); add = "" }, enabled = av != null && av > 0)
-                added?.let { Text("Added $it", color = t.ok, style = MaterialTheme.typography.bodyMedium) }
-            }
-            if (g != null) TextAction("Delete goal") { confirmDel = true }
-        }
-        Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).navigationBarsPadding().imePadding()) {
-            PrimaryButton(if (g == null) "Create goal" else "Save changes", {
-                val dl = mv?.takeIf { it > 0 }?.let { Dates.startOfDay(Dates.today().plusMonths(it.toLong())) }
-                vm.saveGoal((g ?: GoalE(name = name, targetMinor = 0)).copy(name = name.trim(), targetMinor = tv!!, deadline = dl)); onDone()
-            }, enabled = name.isNotBlank() && tv != null && tv > 0)
-        }
-    }
-    if (confirmDel && g != null) AlertDialog(onDismissRequest = { confirmDel = false }, title = { Text("Delete ${g.name}?") },
-        text = { Text("The goal and its savings record are removed.") },
-        confirmButton = { TextButton({ vm.deleteGoal(g.id); confirmDel = false; onDone() }) { Text("Delete", color = t.warn) } },
-        dismissButton = { TextButton({ confirmDel = false }) { Text("Cancel") } })
-}
-
 // ---------------------------------------------------------------- Bill
 @Composable
 fun BillEditScreen(vm: MainVm, id: String?, onDone: () -> Unit) {

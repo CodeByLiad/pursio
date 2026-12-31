@@ -15,5 +15,6 @@ class PursioApp : Application() {
         prefs = Prefs(this)
         secrets = Secrets(this)
         com.aevonex.pursio.capture.Reminders.schedule(this)
+        com.aevonex.pursio.capture.Reminders.scheduleNudge(this)
     }
 }

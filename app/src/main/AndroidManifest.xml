@@ -38,6 +38,9 @@
             </intent-filter>
         </service>
         <receiver
+            android:name=".capture.NudgeDismiss"
+            android:exported="false" />
+        <receiver
             android:name=".capture.SmsReceiver"
             android:exported="true"
             android:permission="android.permission.BROADCAST_SMS">

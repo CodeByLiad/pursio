@@ -38,6 +38,8 @@ class Prefs(ctx: Context) {
     var reminderDays: Int get() = p.getInt("remDays", 2); set(v) = p.edit().putInt("remDays", v.coerceIn(0, 30)).apply()
     /** Minutes after midnight when the bill reminder is sent. */
     var reminderMinute: Int get() = p.getInt("remMin", 9 * 60); set(v) = p.edit().putInt("remMin", v.coerceIn(0, 1439)).apply()
+    var goalNudge: Boolean get() = p.getBoolean("goalNudge", false); set(v) = p.edit().putBoolean("goalNudge", v).apply()
+    var goalNudgeMinute: Int get() = p.getInt("goalNudgeMin", 20 * 60 + 30); set(v) = p.edit().putInt("goalNudgeMin", v.coerceIn(0, 1439)).apply()
     /** Changes whenever the profile picture is set or removed; 0 means none. */
     var avatarVersion: Long get() = p.getLong("avatarV", 0L); set(v) = p.edit().putLong("avatarV", v).apply()
     /** Exchange rates the user typed in: JSON map of currency code to how many units of the home currency one unit is worth. */

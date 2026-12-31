@@ -1,0 +1,4 @@
+Savings goals have a new stamp card: one stamp for each day you save, with a kind line to keep you going.
+Adding to a goal now takes the money from an account you pick. It is not counted as spending, and you can take it back.
+Reach a goal and the whole screen celebrates.
+An optional daily reminder, off until you turn it on in Settings, Reminders.

@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.room.withTransaction
 import com.aevonex.pursio.core.Dates
 import com.aevonex.pursio.engine.BudgetEngine
+import com.aevonex.pursio.engine.GoalStamps
 import com.aevonex.pursio.engine.Plan
 import kotlinx.coroutines.flow.Flow
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
@@ -103,7 +104,18 @@ class Repository(ctx: Context, val prefs: Prefs) {
 
     // ---- writes
     suspend fun addTxn(t: TxnE) = dao.put(t)
-    suspend fun deleteTxn(id: String) { dao.deleteTxn(id); dao.deleteTxn(id + "-in") }
+    suspend fun deleteTxn(id: String) = db.withTransaction {
+        // Removing money set aside for a goal also takes it off that goal.
+        GoalStamps.goalId(id)?.let { g -> dao.txnsWithId(id).firstOrNull()?.let { adjustGoal(g, -GoalStamps.moved(listOf(it))) } }
+        dao.deleteTxn(id); dao.deleteTxn(id + "-in")
+    }
+    /** Puts back a deleted entry (Undo). */
+    suspend fun restoreTxn(t: TxnE) = db.withTransaction {
+        dao.put(t)
+        GoalStamps.goalId(t.id)?.let { adjustGoal(it, GoalStamps.moved(listOf(t))) }
+        Unit
+    }
+    private suspend fun adjustGoal(id: String, by: Long) { dao.goal(id)?.let { dao.put(it.copy(savedMinor = (it.savedMinor + by).coerceAtLeast(0))) } }
     /** A transfer is two linked rows so each account balance stays right; neither counts as spending. */
     suspend fun transfer(from: String, to: String, minor: Long, note: String, at: Long) {
         val id = newId()
@@ -292,7 +304,13 @@ class Repository(ctx: Context, val prefs: Prefs) {
 
     suspend fun saveAccount(a: AccountE) = dao.put(a)
     suspend fun saveGoal(g: GoalE) = dao.put(g)
-    suspend fun deleteGoal(id: String) = dao.deleteGoal(id)
+    /** Deleting a goal gives back whatever accounts paid into it. */
+    suspend fun deleteGoal(id: String) = db.withTransaction {
+        dao.txnsWithId(GoalStamps.prefix(id)).forEach { dao.deleteTxn(it.id) }
+        dao.deleteGoal(id)
+    }
+    /** "I bought it": the goal is closed and the money stays gone from the accounts. */
+    suspend fun finishGoal(id: String) = dao.deleteGoal(id)
     suspend fun saveBill(b: BillE) = dao.put(b)
     suspend fun deleteBill(id: String) { dao.deleteBillEventsOf(id); dao.deleteBill(id) }
     suspend fun saveDebt(d: DebtE) = dao.put(d)
@@ -330,7 +348,24 @@ class Repository(ctx: Context, val prefs: Prefs) {
         dao.put(BudgetE(id, categoryId, limitMinor))
     }
 
-    suspend fun contribute(g: GoalE, amountMinor: Long) = dao.put(g.copy(savedMinor = (g.savedMinor + amountMinor).coerceAtLeast(0)))
+    /** Sets money aside from an account. Returns true when this is the addition that reaches the target. */
+    suspend fun contribute(goalId: String, amountMinor: Long, accountId: String, at: Long = System.currentTimeMillis()): Boolean = db.withTransaction {
+        val g = dao.goal(goalId) ?: return@withTransaction false
+        dao.put(TxnE(id = GoalStamps.newTxnId(g.id), accountId = accountId, kind = "transfer_out", amountMinor = amountMinor, categoryId = null, merchant = "Saved for ${g.name}", occurredAt = at))
+        dao.put(g.copy(savedMinor = g.savedMinor + amountMinor))
+        GoalStamps.reaches(g.savedMinor, g.savedMinor + amountMinor, g.targetMinor)
+    }
+    /**
+     * Takes money back out of a goal. Only what accounts really paid in is credited to the account: amounts
+     * recorded before goals used accounts never left one, so they only come off the goal.
+     */
+    suspend fun takeBack(goalId: String, amountMinor: Long, accountId: String, at: Long = System.currentTimeMillis()) = db.withTransaction {
+        val g = dao.goal(goalId) ?: return@withTransaction
+        val take = amountMinor.coerceAtMost(g.savedMinor)
+        val credit = take.coerceAtMost(GoalStamps.moved(dao.txnsWithId(GoalStamps.prefix(g.id))).coerceAtLeast(0))
+        if (credit > 0) dao.put(TxnE(id = GoalStamps.newTxnId(g.id), accountId = accountId, kind = "transfer_in", amountMinor = credit, categoryId = null, merchant = "Taken back from ${g.name}", occurredAt = at))
+        dao.put(g.copy(savedMinor = g.savedMinor - take))
+    }
 
     suspend fun payBill(b: BillE, accountId: String, now: LocalDate = Dates.today()) {
         dao.put(TxnE(accountId = accountId, kind = "expense", amountMinor = b.amountMinor, categoryId = b.categoryId,

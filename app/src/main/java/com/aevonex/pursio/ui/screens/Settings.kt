@@ -66,7 +66,7 @@ fun SettingsScreen(vm: MainVm, section: String?, onOpen: (String) -> Unit, onBac
     val restorePick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) restoreBlob = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }
     }
-    val titles = mapOf("profile" to "Profile", "currency" to "Currency", "theme" to "Theme", "capture" to "Auto-capture", "reminders" to "Bill reminders", "data" to "Your data")
+    val titles = mapOf("profile" to "Profile", "currency" to "Currency", "theme" to "Theme", "capture" to "Auto-capture", "reminders" to "Reminders", "data" to "Your data")
     ScreenScaffold(titles[section] ?: "Settings", onBack) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (section == null) {
@@ -81,7 +81,7 @@ fun SettingsScreen(vm: MainVm, section: String?, onOpen: (String) -> Unit, onBac
                 }
                 PCard(gap = 4.dp) {
                     NavRow(Icons.Rounded.Sms, "Auto-capture", if (st.captureNotif || st.captureSms) "Reads payment alerts you allow" else "Off") { onOpen("capture") }
-                    NavRow(Icons.Rounded.Notifications, "Bill reminders", if (st.billReminders) (if (st.reminderDays == 0) "On the day" else "${st.reminderDays} day${if (st.reminderDays == 1) "" else "s"} before") + " at " + java.time.LocalTime.of(st.reminderMinute / 60, st.reminderMinute % 60).format(java.time.format.DateTimeFormatter.ofPattern("h:mm a")) else "Off") { onOpen("reminders") }
+                    NavRow(Icons.Rounded.Notifications, "Reminders", (if (st.goalNudge) "Savings, and bills: " else "Bills: ") + if (st.billReminders) (if (st.reminderDays == 0) "On the day" else "${st.reminderDays} day${if (st.reminderDays == 1) "" else "s"} before") + " at " + java.time.LocalTime.of(st.reminderMinute / 60, st.reminderMinute % 60).format(java.time.format.DateTimeFormatter.ofPattern("h:mm a")) else "Off") { onOpen("reminders") }
                 }
                 PCard(gap = 4.dp) {
                     ToggleRow("App lock", if (st.lockEnabled) "PIN is set" else "Ask for a PIN when the app opens", st.lockEnabled) { v -> if (v) onPin() else vm.edit { clearPin() } }
@@ -386,6 +386,38 @@ private fun CapturePanel(vm: MainVm, st: com.aevonex.pursio.Settings, onDuplicat
     }
 }
 
+/** The optional daily nudge to set money aside. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun SavingsNudge(vm: MainVm, st: com.aevonex.pursio.Settings) {
+    val t = PT.c
+    val ctx = LocalContext.current
+    fun set(on: Boolean) { vm.edit { goalNudge = on }; com.aevonex.pursio.capture.Reminders.scheduleNudge(ctx, replace = true) }
+    fun setTime(m: Int) { vm.edit { goalNudgeMinute = m }; com.aevonex.pursio.capture.Reminders.scheduleNudge(ctx, replace = true) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> set(ok) }
+    var picking by remember { mutableStateOf(false) }
+    PCard {
+        ToggleRow("Daily savings reminder", "A nudge for your savings goal, skipped on days you already saved", st.goalNudge) { v ->
+            if (v && !com.aevonex.pursio.capture.Reminders.canNotify(ctx)) ask.launch(android.Manifest.permission.POST_NOTIFICATIONS) else set(v)
+        }
+        if (st.goalNudge) {
+            val presets = listOf(9 * 60 to "9:00 AM", 18 * 60 to "6:00 PM", 20 * 60 + 30 to "8:30 PM")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                presets.forEach { (m, l) -> Chip(st.goalNudgeMinute == m, { setTime(m) }, { Text(l) }, Modifier.heightIn(min = 48.dp)) }
+                val custom = presets.none { it.first == st.goalNudgeMinute }
+                Chip(custom, { picking = true }, { Text(if (custom) java.time.LocalTime.of(st.goalNudgeMinute / 60, st.goalNudgeMinute % 60).format(java.time.format.DateTimeFormatter.ofPattern("h:mm a")) else "Pick a time") }, Modifier.heightIn(min = 48.dp))
+            }
+            Text("It arrives at about this time.", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+        }
+    }
+    if (picking) {
+        val state = rememberTimePickerState(st.goalNudgeMinute / 60, st.goalNudgeMinute % 60, false)
+        AlertDialog(onDismissRequest = { picking = false }, title = { Text("Reminder time") }, text = { TimePicker(state) },
+            confirmButton = { TextButton({ setTime(state.hour * 60 + state.minute); picking = false }) { Text("Set") } },
+            dismissButton = { TextButton({ picking = false }) { Text("Cancel") } })
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun RemindersPanel(vm: MainVm, st: com.aevonex.pursio.Settings) {
@@ -425,6 +457,7 @@ private fun RemindersPanel(vm: MainVm, st: com.aevonex.pursio.Settings) {
             }
         }
     }
+    SavingsNudge(vm, st)
     if (pickingDays) {
         var n by remember { mutableIntStateOf(st.reminderDays.coerceAtLeast(1)) }
         AlertDialog(onDismissRequest = { pickingDays = false }, title = { Text("Days before the due date") }, text = {

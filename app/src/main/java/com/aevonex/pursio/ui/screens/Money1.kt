@@ -2,6 +2,8 @@
 
 package com.aevonex.pursio.ui.screens
 
+import com.aevonex.pursio.engine.GoalStamps
+
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -47,7 +49,7 @@ fun TxnsScreen(vm: MainVm, onBack: () -> Unit, onEdit: (String) -> Unit) {
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var f by rememberSaveable { mutableStateOf("all") }
-    val list = all.filter { it.kind != "transfer_in" && (f == "all" || (f == "expense" && it.kind == "expense") || (f == "income" && it.kind == "income") || (f == "transfer" && it.kind == "transfer_out")) && (q.isBlank() || it.merchant.contains(q, true) || vm.catName(it.categoryId).contains(q, true)) }
+    val list = all.filter { (it.kind != "transfer_in" || GoalStamps.isGoalTxn(it.id)) && (f == "all" || (f == "expense" && it.kind == "expense") || (f == "income" && it.kind == "income") || (f == "transfer" && (it.kind == "transfer_out" || GoalStamps.isGoalTxn(it.id)))) && (q.isBlank() || it.merchant.contains(q, true) || vm.catName(it.categoryId).contains(q, true)) }
     Box {
         ScreenScaffold("Transactions", onBack) {
             Column(Modifier.padding(horizontal = 16.dp)) {
