@@ -108,7 +108,7 @@ private fun DayHeading(date: LocalDate, rows: List<TxnE>, currency: String) {
 
 // ---------------------------------------------------------------- Plan: budget + goals
 @Composable
-private fun BudgetPane(vm: MainVm, onBudget: () -> Unit, onAi: () -> Unit, onCategories: () -> Unit, onRepeating: () -> Unit, onBills: () -> Unit, onCategory: (String) -> Unit) {
+fun BudgetScreen(vm: MainVm, onBack: () -> Unit, onBudget: () -> Unit, onAi: () -> Unit, onCategories: () -> Unit, onRepeating: () -> Unit, onBills: () -> Unit, onCategory: (String) -> Unit) {
     val t = PT.c
     val cur = vm.settings.value.currency
     val bills by vm.bills.collectAsState()
@@ -118,7 +118,8 @@ private fun BudgetPane(vm: MainVm, onBudget: () -> Unit, onAi: () -> Unit, onCat
     val repeats by vm.recurring.collectAsState()
     val spentBy = txns.filter { it.kind == "expense" }.groupBy { it.categoryId }.mapValues { e -> e.value.sumOf { it.amountMinor } }
     val total = budgets.firstOrNull { it.categoryId == null }
-    LazyColumn(Modifier.fillMaxSize().background(t.bg), contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 130.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    ScreenScaffold("Budget", onBack) {
+    LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             val spent = spentBy.values.sum()
             Box(Modifier.clip(PocketShape).clickable(onClickLabel = "Change budget", onClick = onBudget)) {
@@ -179,34 +180,21 @@ private fun BudgetPane(vm: MainVm, onBudget: () -> Unit, onAi: () -> Unit, onCat
             CatBudgetRow(c, spent, lim, cur, { onCategory(c.id) }) { amt -> vm.setCategoryBudget(c.id, amt) }
         }
     }
-}
-
-
-/** Plan tab: one switch for the three things that make up a plan. Budget, the bills and EMIs you must pay, and what you put away. */
-@Composable
-fun PlanScreen(vm: MainVm, onGoal: (String?) -> Unit, onBudget: () -> Unit, onAi: () -> Unit, onCategories: () -> Unit, onCategory: (String) -> Unit,
-    onBill: (String?) -> Unit, onPlanItem: (String?) -> Unit, onRepeat: (String?, String) -> Unit, onDebt: (String) -> Unit) {
-    val t = PT.c
-    val seg by vm.planSeg.collectAsState()
-    Column(Modifier.fillMaxSize().background(t.bg)) {
-        SegPills(listOf("0" to "Budget", "1" to "Bills", "2" to "Savings"), seg.toString(), Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { vm.planSeg.value = it.toInt() }
-        when (seg) {
-            0 -> BudgetPane(vm, onBudget, onAi, onCategories, onRepeating = { vm.billsSeg.value = 1; vm.planSeg.value = 1 }, onBills = { vm.billsSeg.value = 0; vm.planSeg.value = 1 }, onCategory = onCategory)
-            1 -> BillsScreen(vm, onBill, onPlanItem, onRepeat, onDebt)
-            else -> SavingsPane(vm, onGoal, onPlanItem)
-        }
+    BottomAction(if (total == null) "Set budget" else "Change budget", onBudget)
     }
 }
 
+
 /** DPS and FDR plans with what they will be worth, then the savings goals. */
 @Composable
-private fun SavingsPane(vm: MainVm, onGoal: (String?) -> Unit, onPlanItem: (String?) -> Unit) {
+fun SavingsScreen(vm: MainVm, onBack: () -> Unit, onGoal: (String?) -> Unit, onPlanItem: (String?) -> Unit) {
     val t = PT.c
     val cur = vm.settings.value.currency
     val goals by vm.goals.collectAsState(); val plans by vm.instalments.collectAsState()
     val deposits = plans.filter { it.kind != "emi" }
     val put = deposits.sumOf { if (it.kind == "fdr") it.amountMinor else it.amountMinor * it.paid } + goals.sumOf { it.savedMinor }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 130.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    ScreenScaffold("Savings goals", onBack) {
+    LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             HeroTile("Put away so far", Money.format(put, cur), "${deposits.size} deposit ${if (deposits.size == 1) "plan" else "plans"} and ${goals.size} ${if (goals.size == 1) "goal" else "goals"}")
         }
@@ -226,7 +214,7 @@ private fun SavingsPane(vm: MainVm, onGoal: (String?) -> Unit, onPlanItem: (Stri
                 Text(summary(p, cur, done), color = if (done) t.ok else t.tx, style = MaterialTheme.typography.bodyMedium)
             }
         }
-        item { Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { SectionLabel("Savings goals") }; TextAction("Add a goal") { onGoal(null) } } }
+        item { SectionLabel("Savings goals") }
         if (goals.isEmpty()) item { EmptyState("No goals yet", "Save for a laptop, a trip, or a rainy day.") }
         items(goals, key = { it.id }) { g ->
             PCard(onClick = { onGoal(g.id) }) {
@@ -246,6 +234,8 @@ private fun SavingsPane(vm: MainVm, onGoal: (String?) -> Unit, onPlanItem: (Stri
                 }
             }
         }
+    }
+    BottomAction("New goal") { onGoal(null) }
     }
 }
 

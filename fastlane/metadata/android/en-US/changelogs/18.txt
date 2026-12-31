@@ -1,0 +1,1 @@
+The old tab bar is gone. Accounts, Budget, Bills, Savings goals, Debts, Repeating and the full menu now open as their own screens in the pouch design, with a back arrow and the main action at the bottom. The AI button stays on Home.

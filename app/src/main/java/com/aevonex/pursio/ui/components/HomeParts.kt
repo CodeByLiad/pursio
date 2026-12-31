@@ -50,55 +50,6 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-enum class Tab(val label: String, val icon: ImageVector) {
-    Home("Home", Icons.Rounded.Home), Plan("Plan", Icons.Rounded.PieChart), Accounts("Accounts", Icons.Rounded.AccountBalanceWallet), Bills("Bills", Icons.Rounded.Receipt), More("More", Icons.Rounded.GridView)
-}
-
-/** Floating Bento navigation: a rounded bar of four tabs and one "+" action. */
-@Composable
-fun BentoNav(current: Tab, onSelect: (Tab) -> Unit, onAdd: () -> Unit, addLabel: String, modifier: Modifier = Modifier) {
-    val t = PT.c
-    Row(modifier.padding(horizontal = 16.dp).navigationBarsPadding().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f).height(64.dp).shadow(if (t.dark) 0.dp else 6.dp, RoundedCornerShape(32.dp)).clip(RoundedCornerShape(32.dp))
-            .background(t.navBg).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Tab.entries.filter { it != Tab.Bills }.forEach { tab ->
-                val on = tab == current
-                // The ripple used to paint a hard-edged rectangle the full height of the tab,
-                // because the clickable area was never clipped: that was the grey box that
-                // appeared on tap and sat there inside a bar whose every other edge is round.
-                // Clipping it to a pill makes the press look like part of the bar, and the pill
-                // doubles as the selected indicator.
-                // A small, quick overshoot when a tab takes over. Fast enough not to be in the
-                // way, big enough to feel like something happened.
-                val bump by animateFloatAsState(
-                    if (on) 1f else .9f,
-                    spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessHigh),
-                    label = "navBump",
-                )
-                Column(
-                    Modifier.weight(1f).height(52.dp).padding(horizontal = 2.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .clickable(role = Role.Tab) { onSelect(tab) }
-                        .semantics { contentDescription = tab.label + if (on) ", selected" else "" },
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-                ) {
-                    Icon(
-                        tab.icon, null, tint = if (on) t.priText else t.mut,
-                        modifier = Modifier.size(24.dp).graphicsLayer { scaleX = bump; scaleY = bump },
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(tab.label, color = if (on) t.priText else t.mut, fontSize = 11.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium)
-                }
-            }
-        }
-        Spacer(Modifier.width(8.dp))
-        Box(Modifier.size(60.dp).shadow(if (t.dark) 0.dp else 6.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp)).background(t.acc)
-            .clickable(role = Role.Button, onClick = onAdd).semantics { contentDescription = addLabel }, contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.Add, null, tint = t.accOn, modifier = Modifier.size(28.dp))
-        }
-    }
-}
-
 /**
  * Small AI button, fixed violet in every theme. Drag it anywhere; on release it snaps to the nearest
  * screen edge. It never sits over the navigation area. Tap opens the AI chat (or setup).

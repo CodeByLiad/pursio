@@ -233,28 +233,28 @@ private enum class Pocket(val title: String) {
             Money -> listOf(
                 AddOpt("overview", "Today and chart", "Spending by day and recent entries", ic.Today),
                 AddOpt("txns", "Transactions", "Search, filter and edit", ic.ReceiptLong),
-                AddOpt("tab:accounts", "Accounts", "Cash, bank and cards", ic.AccountBalanceWallet),
+                AddOpt("accounts", "Accounts", "Cash, bank and cards", ic.AccountBalanceWallet),
                 AddOpt("networth", "Net worth", "All accounts together", ic.AccountBalance),
                 AddOpt("reports", "Reports", "Where your money went", ic.BarChart),
             )
             Due -> listOf(
                 AddOpt("due", "All due", "Everything to pay, one list", ic.Checklist),
-                AddOpt("tab:bills", "Bills", "Add, edit and mark paid", ic.Receipt),
+                AddOpt("bills", "Bills", "Add, edit and mark paid", ic.Receipt),
                 AddOpt("plans", "EMI, DPS and FDR", "Add or edit instalment plans", ic.EventRepeat),
-                AddOpt("tab:repeat", "Salary and repeating", "Money that comes or goes every month", ic.Repeat),
-                AddOpt("tab:debts", "Debts and loans", "What you owe and are owed", ic.Handshake),
+                AddOpt("repeating", "Salary and repeating", "Money that comes or goes every month", ic.Repeat),
+                AddOpt("debts", "Debts and loans", "What you owe and are owed", ic.Handshake),
                 AddOpt("split", "Split expenses", "Groups and settling up", ic.Group),
             )
             Plan -> listOf(
-                AddOpt("tab:budget", "Budget", "Monthly and category limits", ic.PieChart),
-                AddOpt("tab:savings", "Savings goals", "Save for something", ic.Savings),
+                AddOpt("budgets", "Budget", "Monthly and category limits", ic.PieChart),
+                AddOpt("savings", "Savings goals", "Save for something", ic.Savings),
                 AddOpt("categories", "Categories", "Add and customise", ic.Category),
             )
             More -> listOf(
                 AddOpt("review", "Needs review", if (reviews == 0) "Nothing waiting" else "$reviews waiting", ic.MarkEmailUnread),
                 AddOpt("ai", "Pursio AI", "Chat, history and setup", ic.AutoAwesome),
                 AddOpt("settings", "Settings", "Theme, currency, lock and backup", ic.Settings),
-                AddOpt("tab:more", "Full menu", "The whole list", ic.GridView),
+                AddOpt("menu", "Full menu", "The whole list", ic.GridView),
             )
         }
     }

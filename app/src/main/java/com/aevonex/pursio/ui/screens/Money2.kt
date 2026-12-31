@@ -46,16 +46,17 @@ import java.time.YearMonth
 
 // ---------------------------------------------------------------- Accounts
 @Composable
-fun AccountsScreen(vm: MainVm, onOpen: (String) -> Unit) {
+fun AccountsScreen(vm: MainVm, onBack: () -> Unit, onOpen: (String) -> Unit) {
     val t = PT.c
     val accts by vm.accounts.collectAsState(); val bal by vm.balances.collectAsState()
     var add by rememberSaveable { mutableStateOf(false) }
     val money = rememberTotalMoney(vm, accts, bal)
-    LazyColumn(Modifier.fillMaxSize().background(t.bg), contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 130.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    ScreenScaffold("Accounts", onBack) {
+    LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             HeroTile("Total money", Money.format(money.total, money.home), money.sub)
         }
-        item { Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { SectionLabel("Your accounts") }; TextAction("Add an account") { add = true } } }
+        item { SectionLabel("Your accounts") }
         if (accts.isEmpty()) item { EmptyState("No accounts yet", "Add cash, a bank account, a card or a wallet.") }
         items(accts, key = { it.id }) { a ->
             PCard(onClick = { onOpen(a.id) }) { Row(verticalAlignment = Alignment.CenterVertically) {
@@ -67,6 +68,8 @@ fun AccountsScreen(vm: MainVm, onOpen: (String) -> Unit) {
             } }
         }
         if (accts.isNotEmpty()) item { Text("Tap an account to see its transactions.", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 4.dp)) }
+    }
+    BottomAction("Add an account") { add = true }
     }
     if (add) AccountDialog(vm.settings.value.currency, null, canArchive = false, onDismiss = { add = false }, onArchive = {}) { vm.saveAccount(it); add = false }
 }

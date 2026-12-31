@@ -34,17 +34,7 @@ import java.time.format.DateTimeFormatter
 
 private fun shortDate(d: java.time.LocalDate) = d.format(DateTimeFormatter.ofPattern(if (d.year == Dates.today().year) "d MMM" else "d MMM yyyy"))
 
-// ---------------------------------------------------------------- Bills hub: bills, repeating items, debts
-@Composable
-fun BillsScreen(vm: MainVm, onBill: (String?) -> Unit, onPlan: (String?) -> Unit, onRepeat: (String?, String) -> Unit, onDebt: (String) -> Unit) {
-    val t = PT.c
-    val seg by vm.billsSeg.collectAsState()
-    Column(Modifier.fillMaxSize().background(t.bg)) {
-        SegPills(listOf("0" to "This month", "1" to "Repeating", "2" to "Debts"), seg.toString(), Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { vm.billsSeg.value = it.toInt() }
-        when (seg) { 0 -> BillsPane(vm, onBill, onPlan); 1 -> RepeatPane(vm, onRepeat); else -> DebtsPane(vm, onDebt) }
-    }
-}
-
+// ---------------------------------------------------------------- Bills, repeating items, debts
 /** One line of the month: a bill, a one-off bill, or this month's EMI instalment, treated alike. */
 private class DueRow(
     val key: String, val name: String, val amount: Long, val date: java.time.LocalDate, val tag: String,
@@ -52,7 +42,7 @@ private class DueRow(
 )
 
 @Composable
-private fun BillsPane(vm: MainVm, onEdit: (String?) -> Unit, onPlan: (String?) -> Unit) {
+fun BillsScreen(vm: MainVm, onBack: () -> Unit, onBill: (String?) -> Unit, onPlan: (String?) -> Unit) {
     val t = PT.c
     val cur = vm.settings.value.currency
     val bills by vm.bills.collectAsState()
@@ -76,20 +66,21 @@ private fun BillsPane(vm: MainVm, onEdit: (String?) -> Unit, onPlan: (String?) -
     val total = dueRows.size + doneRows.size
     val paidSum = doneRows.filter { !it.skipped }.sumOf { it.amount }
     val leftSum = dueRows.sumOf { it.amount }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 130.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    ScreenScaffold("Bills", onBack) {
+    LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Left to pay and paid so far, side by side with one bar under them (Copilot, Plum).
         item {
             HeroTile("Left to pay", Money.format(leftSum, cur),
                 if (total == 0) "Nothing tracked yet" else if (dueRows.isEmpty()) "Everything is paid. Paid ${Money.format(paidSum, cur)}." else "${dueRows.size} of $total to pay \u00B7 paid ${Money.format(paidSum, cur)}",
                 if (total > 0) paidSum.toFloat() / (paidSum + leftSum).coerceAtLeast(1L) else null)
         }
-        if (total == 0) item { EmptyState("No bills yet", "Add rent, internet, a phone plan or an EMI and Pursio keeps track of what is due.", "Add a bill") { onEdit(null) } }
+        if (total == 0) item { EmptyState("No bills yet", "Add rent, internet, a phone plan or an EMI and Pursio keeps track of what is due.", "Add a bill") { onBill(null) } }
         if (dueRows.isNotEmpty()) item { SectionLabel("Still to pay") }
         items(dueRows, key = { it.key }) { r ->
             val diff = java.time.temporal.ChronoUnit.DAYS.between(today, r.date).toInt()
             val late = diff < 0
             var menu by remember { mutableStateOf(false) }
-            PCard(onClick = { if (r.bill != null) onEdit(r.bill.id) else onPlan(r.plan!!.id) }) {
+            PCard(onClick = { if (r.bill != null) onBill(r.bill.id) else onPlan(r.plan!!.id) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     DayBadge(r.date.dayOfMonth, late)
                     Spacer(Modifier.width(12.dp))
@@ -107,7 +98,7 @@ private fun BillsPane(vm: MainVm, onEdit: (String?) -> Unit, onPlan: (String?) -
                         IconButton({ menu = true }, Modifier.size(40.dp)) { Icon(Icons.Rounded.MoreVert, "More for ${r.name}", tint = t.mut) }
                         DropdownMenu(menu, { menu = false }) {
                             if (r.bill != null) DropdownMenuItem({ Text("Skip this month") }, { menu = false; vm.skipBill(r.bill) })
-                            DropdownMenuItem({ Text(if (r.bill != null) "Edit bill" else "Edit EMI") }, { menu = false; if (r.bill != null) onEdit(r.bill.id) else onPlan(r.plan!!.id) })
+                            DropdownMenuItem({ Text(if (r.bill != null) "Edit bill" else "Edit EMI") }, { menu = false; if (r.bill != null) onBill(r.bill.id) else onPlan(r.plan!!.id) })
                         }
                     }
                 }
@@ -115,7 +106,7 @@ private fun BillsPane(vm: MainVm, onEdit: (String?) -> Unit, onPlan: (String?) -
         }
         if (doneRows.isNotEmpty()) item { SectionLabel("Done this month") }
         items(doneRows, key = { "d" + it.key }) { r ->
-            PCard(onClick = { if (r.bill != null) onEdit(r.bill.id) else onPlan(r.plan!!.id) }) {
+            PCard(onClick = { if (r.bill != null) onBill(r.bill.id) else onPlan(r.plan!!.id) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     DayBadge(r.date.dayOfMonth, false, muted = true)
                     Spacer(Modifier.width(12.dp))
@@ -132,6 +123,8 @@ private fun BillsPane(vm: MainVm, onEdit: (String?) -> Unit, onPlan: (String?) -
             }
         }
     }
+    BottomAction("Add a bill") { onBill(null) }
+    }
 }
 
 /** The due day as a small tile, so the list reads like a calendar down the left edge. */
@@ -146,7 +139,7 @@ private fun DayBadge(day: Int, late: Boolean, muted: Boolean = false) {
 }
 
 @Composable
-private fun RepeatPane(vm: MainVm, onEdit: (String?, String) -> Unit) {
+fun RepeatScreen(vm: MainVm, onBack: () -> Unit, onEdit: (String?, String) -> Unit) {
     val t = PT.c
     // One list holding both sides of the month, which is how Quicken, Origin and Monarch all do
     // it: income reads green and signed, expenses plain, and the two are never kept apart in
@@ -180,7 +173,8 @@ private fun RepeatPane(vm: MainVm, onEdit: (String?, String) -> Unit) {
         }
     }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 130.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    ScreenScaffold("Salary and repeating", onBack) {
+    LazyColumn(Modifier.weight(1f).navigationBarsPadding(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             val left = inSum - outSum
             HeroTile("Coming in each month", Money.format(inSum, cur),
@@ -194,17 +188,18 @@ private fun RepeatPane(vm: MainVm, onEdit: (String?, String) -> Unit) {
         items(out, key = { it.id }) { row(it) }
         item { TonalButton("Add a repeating expense", Icons.Rounded.Add, { onEdit(null, "expense") }, Modifier.fillMaxWidth()) }
     }
+    }
 }
 
 @Composable
-private fun DebtsPane(vm: MainVm, onOpen: (String) -> Unit) {
+fun DebtsScreen(vm: MainVm, onBack: () -> Unit, onOpen: (String) -> Unit) {
     val t = PT.c
     val debts by vm.debts.collectAsState(); val pays by vm.debtPayments.collectAsState(); val cur = vm.settings.value.currency
     fun left(d: DebtE) = if (d.settled) 0L else (d.amountMinor - pays.filter { it.debtId == d.id }.sumOf { it.amountMinor }).coerceAtLeast(0)
     val owedToMe = debts.filter { it.direction == "lent" }.sumOf { left(it) }
     val iOwe = debts.filter { it.direction == "borrowed" }.sumOf { left(it) }
-    Column(Modifier.fillMaxSize()) {
-    LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    ScreenScaffold("Debts and loans", onBack) {
+    LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { HeroTile("Owed to you", Money.format(owedToMe, cur), "You owe ${Money.format(iOwe, cur)}") }
         if (debts.isEmpty()) item { EmptyState("Nothing here", "Track money you lent or borrowed, record each payment, and see it reach zero.") }
         items(debts.sortedBy { it.settled }, key = { it.id }) { d ->
@@ -223,8 +218,7 @@ private fun DebtsPane(vm: MainVm, onOpen: (String) -> Unit) {
             }
         }
     }
-    // Kept clear of the floating navigation bar.
-    Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp).navigationBarsPadding()) { PrimaryButton("Add a debt or loan", { onOpen("new") }) }
+    BottomAction("Add a debt or loan") { onOpen("new") }
     }
 }
 
@@ -316,22 +310,30 @@ fun CategoriesScreen(vm: MainVm, onBack: () -> Unit, onOpen: (String) -> Unit) {
     }
 }
 
-// ---------------------------------------------------------------- More
+// ---------------------------------------------------------------- Full menu
 @Composable
-fun MoreScreen(vm: MainVm, go: (String) -> Unit) {
+fun MoreScreen(vm: MainVm, onBack: () -> Unit, go: (String) -> Unit) {
     val t = PT.c
     val rev by vm.reviews.collectAsState()
-    Column(Modifier.fillMaxSize().background(t.bg).verticalScroll(rememberScrollState()).padding(16.dp, 8.dp, 16.dp, 130.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        PCard {
-            NavRow(Icons.Rounded.AccountBalanceWallet, "Accounts", "Cash, bank and cards") { go("accounts") }
-            NavRow(Icons.AutoMirrored.Rounded.ReceiptLong, "Transactions", "Search, filter and edit") { go("txns") }
-            NavRow(Icons.Rounded.MarkEmailUnread, "Needs review", if (rev.isEmpty()) "Nothing waiting" else "${rev.size} waiting") { go("review") }
-            NavRow(Icons.Rounded.BarChart, "Reports", "Where your money went") { go("reports") }
-            NavRow(Icons.Rounded.Category, "Categories", "Add and customise") { go("categories") }
-            NavRow(Icons.Rounded.Group, "Split expenses", "Groups, shares and settling up") { go("split") }
-            NavRow(Icons.Rounded.EventRepeat, "Instalment plans", "EMI, DPS and FDR") { go("plans") }
-            NavRow(Icons.Rounded.AccountBalance, "Net worth", "All accounts, with your own exchange rates") { go("networth") }
+    val items = listOf(
+        "Accounts" to "accounts", "Transactions" to "txns", "Bills" to "bills", "EMI, DPS and FDR" to "plans",
+        "Salary and repeating" to "repeating", "Debts and loans" to "debts", "Split expenses" to "split", "Budget" to "budgets",
+        "Savings goals" to "savings", "Categories" to "categories", "Net worth" to "networth", "Reports" to "reports",
+        "Needs review" to "review", "Pursio AI" to "ai", "Settings" to "settings",
+    )
+    ScreenScaffold("Everything", onBack) {
+        LazyColumn(Modifier.weight(1f).navigationBarsPadding(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(items, key = { it.second }) { (name, route) ->
+                PCard(onClick = { go(route) }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        LetterCoin(name)
+                        Spacer(Modifier.width(12.dp))
+                        Text(name, color = t.tx, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        if (route == "review" && rev.isNotEmpty()) Text("${rev.size} waiting", color = t.mut, style = MaterialTheme.typography.bodySmall)
+                        Icon(Icons.Rounded.ChevronRight, null, tint = t.mut)
+                    }
+                }
+            }
         }
-        PCard { NavRow(Icons.Rounded.AutoAwesome, "Pursio AI", "Chat, history and setup") { go("ai") } }
     }
 }

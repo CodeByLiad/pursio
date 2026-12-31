@@ -80,9 +80,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     val chats = repo.chats.keep(emptyList())
     val chatMsgs = repo.chatMsgs.keep(emptyList())
     /** Which tab of the Bills hub is open: 0 bills, 1 repeating, 2 debts. The + button follows it. */
-    val billsSeg = MutableStateFlow(0)
     /** Which part of the Plan tab is showing: 0 Budget, 1 Bills, 2 Savings. */
-    val planSeg = MutableStateFlow(0)
     /** The add or edit sheet: null when closed, "" for a new entry, else the transaction being edited. */
     val moneySheet = MutableStateFlow<String?>(null)
     /** The add or edit screen shown as a sheet, as its route ("bill/new", "goal/<id>"); null when closed. */

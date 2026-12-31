@@ -54,7 +54,7 @@ fun HomeScreen(
     val money = rememberTotalMoney(vm, accts, bal)
     val due = rememberDue(vm)
     val repeatDue = rememberRepeatDue(vm)
-    LazyColumn(Modifier.fillMaxSize().background(t.bg), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 130.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(Modifier.fillMaxSize().background(t.bg), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // The greeting scrolls away with the page, so nothing is ever cut off under a fixed bar.
         item { Box(Modifier.layout { m, c -> val pl = m.measure(c.copy(maxWidth = c.maxWidth + 42.dp.roundToPx())); layout(c.maxWidth, pl.height) { pl.place(-22.dp.roundToPx(), 0) } }) { header() } }
         repeatDue?.let { rd -> item(key = "repeatDue") { RepeatDueCard(vm, rd) } }
