@@ -27,28 +27,33 @@ Cards 14, review bar 12, icon buttons 12, source tags 4, chart bars 3. Nav is fl
 
 ## Type
 
-Headline and top bar: Schibsted Grotesk (swap for a bundled face in Compose). Body and labels: Rubik. Tabular figures for all amounts, proportional for the big headline. Minimum text 11 sp. Map to the Material type scale when built: Display (headline), Title, Body, Label.
+Roundo for everything (SIL Open Font License, bundled in `res/font`, licence in `assets/licenses`). The ৳ sign comes from the phone's own font. Tabular figures for amounts. Minimum text 11 sp. Map to the Material type scale.
 
 ## Themes
 
-Ten themes, each with a light and a dark version. Light themes share the Pampas ground (#F4F3EE, white cards). Dark themes share one charcoal base (ground #121214, surface #1B1B1E, raised #26262A, line #2E2E33, text #F2F2F3, muted #8F8F97).
+Fifteen themes, each with a light and a dark version. Every light theme sits on Pampas (#F4F3EE, white cards) and every dark theme on one charcoal (ground #121214, surface #1B1B1E). The ground is never tinted.
 
-The nine colour themes are built the same way: one vivid colour for buttons, highlights and the circle on Home, with text tinted towards it. Graphite is near-black with a red-orange accent.
+Fourteen themes are a colour pair chosen by the owner. The first colour is on the big button and the circle on Home, its partner on the four buttons under it; each is written on the other. When the first colour would vanish into the ground (contrast under 2:1) the two swap. Coloured text is moved towards black or white only as far as it takes to read at 4.5:1. Graphite is near-black with a red-orange accent, unchanged.
 
-| Theme | Stored id | Light | Dark |
+| Theme | Stored id | First | Partner |
 | --- | --- | --- | --- |
-| Orange | orange | #D4580A | #F59A4D |
-| Red | red | #D32F2F | #FF6F66 |
-| Blue (default) | porcelain | #2F5BE8 | #7E9BFF |
-| Green | matcha | #22863A | #5FCB74 |
-| Yellow (dark text on it) | honey | #F2B705 | #F5C542 |
-| Purple | purple | #7441E0 | #A98BFF |
-| Pink | pink | #D6246E | #FF6FAE |
-| Cyan | cyan | #067A99 | #3CC8E8 |
-| Ocean green | lagoon | #087F66 | #2FC9A0 |
+| Royal blue (default) | royalblue | #014BAA | #F8F3F0 |
+| Candy red | candyred | #FF1744 | #E8FFF5 |
+| Orange | orange | #EC5E27 | #FDFDF1 |
+| Blaze orange | blaze | #FF6700 | #070D0D |
+| Wine red | winered | #7F011F | #F5EBD0 |
+| Cherry | cherry | #890149 | #F3F3E7 |
+| Plum | plum | #381932 | #FFF3E6 |
+| Midnight indigo | indigo | #282B4A | #EEEBDA |
+| Ultra violet | ultraviolet | #7F00FF | #EFFF00 |
+| Cyan | cyan | #00E5FF | #111111 |
+| Forest | forest | #064734 | #E0FFC2 |
+| Neon venom | neonvenom | #39FF14 | #1A1A1A |
+| Lime | lime | #C6FF33 | #000000 |
+| Rich black | richblack | #010B13 | #EBF1F5 |
 | Graphite | graphite | #1F1F23, accent #FF4D2E | #E6E6E8, accent #FF6B45 |
 
-Status colours: ok and warn are darkened on light grounds to keep 4.5:1. The app icon is a pouch, cream on orange.
+Older stored names move to their nearest relative. Status colours: ok and warn are darkened on light grounds to keep 4.5:1. The app icon is a pouch, cream on orange.
 
 ## Rules
 

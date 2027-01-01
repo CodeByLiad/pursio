@@ -29,6 +29,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.aevonex.pursio.MainVm
 import com.aevonex.pursio.ai.AiClient
+import com.aevonex.pursio.ai.AiData
+import com.aevonex.pursio.core.Money
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import com.aevonex.pursio.ai.AiProviders
 import com.aevonex.pursio.ai.ChatMsg
 import com.aevonex.pursio.core.Dates
@@ -53,6 +57,7 @@ import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.ui.platform.LocalDensity
 import com.aevonex.pursio.ui.theme.AiViolet
 import com.aevonex.pursio.ui.theme.PT
+import com.aevonex.pursio.ui.theme.neg
 import com.aevonex.pursio.ui.theme.SmallShape
 import kotlinx.coroutines.launch
 import java.time.format.DateTimeFormatter
@@ -92,7 +97,7 @@ fun AiSetup(vm: MainVm, onBack: () -> Unit) {
                 } else Text("Enter the address and model of any service that follows the OpenAI chat format, including one you host yourself.", color = t.mut, style = MaterialTheme.typography.bodyMedium)
             }
             FormCard("2. Paste your key") {
-                Field(key, { key = it }, "API key", visual = true, supporting = if (st.hasApiKey) "A key is already stored. Leave this blank to keep it." else "Stored encrypted on this phone. Pursio sends a short summary of your plan figures, never your transactions.", leading = Icons.Rounded.Key)
+                Field(key, { key = it }, "API key", visual = true, supporting = if (st.hasApiKey) "A key is already stored. Leave this blank to keep it." else "Stored encrypted on this phone. Pursio sends a summary of your plan (account, tag, bill, goal and debt names with amounts), never your transactions.", leading = Icons.Rounded.Key)
             }
             var advanced by rememberSaveable { mutableStateOf(false) }
             FormCard("3. Pick a model") {
@@ -124,6 +129,35 @@ fun AiSetup(vm: MainVm, onBack: () -> Unit) {
 }
 
 // ---------------------------------------------------------------- Chat
+/** The month added up by the app, not by the model. */
+@Composable
+private fun MonthSummary(s: AiActions.Summary, cur: String) {
+    val t = PT.c
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(SmallShape).background(t.surf).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        @Composable
+        fun line(label: String, minor: Long, strong: Boolean = false) = Row {
+            val style = if (strong) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium
+            Text(label, color = if (strong) t.tx else t.mut, style = style, modifier = Modifier.weight(1f))
+            Text(Money.format(minor, cur), color = if (minor < 0) t.neg else t.tx, style = style)
+        }
+        line("Income", s.income)
+        line("Bills and EMIs", s.fixed)
+        line("Tag budgets", s.everyday)
+        if (s.savings > 0) line("DPS", s.savings)
+        line("Left each month", s.left, strong = true)
+    }
+}
+
+/** What the app holds right now, for describing suggestions. */
+@Composable
+private fun rememberAiData(vm: MainVm): AiData {
+    val st by vm.settings.collectAsState(); val day by vm.dayTick.collectAsState()
+    val accounts by vm.accounts.collectAsState(); val cats by vm.categories.collectAsState(); val budgets by vm.budgets.collectAsState()
+    val goals by vm.goals.collectAsState(); val bills by vm.bills.collectAsState(); val plans by vm.instalments.collectAsState()
+    val repeats by vm.recurring.collectAsState(); val txns by vm.allTxns.collectAsState()
+    return AiData(st.currency, day, accounts = accounts, categories = cats, budgets = budgets, goals = goals, bills = bills, plans = plans, repeats = repeats, txns = txns)
+}
+
 private val suggestions = listOf("How much can I spend today?", "Why is my limit lower today?", "How much should I save each month for my goal?", "Where am I overspending?")
 
 @Composable
@@ -138,6 +172,7 @@ fun AiChat(vm: MainVm, onBack: () -> Unit, onHistory: () -> Unit) {
     var searching by rememberSaveable { mutableStateOf(false) }; var q by rememberSaveable { mutableStateOf("") }
     var renaming by remember { mutableStateOf(false) }; var pickModel by remember { mutableStateOf(false) }
     val list = rememberLazyListState()
+    val data = rememberAiData(vm)
     val shown = if (searching && q.isNotBlank()) msgs.filter { AiActions.visible(it.text).contains(q.trim(), true) } else msgs
     LaunchedEffect(msgs.size, busy) { if (!searching && msgs.isNotEmpty()) list.animateScrollToItem(msgs.size - 1 + if (busy) 1 else 0) }
     // The keyboard takes half the screen, and the list kept the scroll offset it had before,
@@ -153,7 +188,7 @@ fun AiChat(vm: MainVm, onBack: () -> Unit, onHistory: () -> Unit) {
     fun send(text: String) { if (text.isNotBlank() && !busy) { input = ""; vm.sendChat(text) } }
     if (pickModel) ModelPickerSheet(AiProviders.byId(st.aiProvider).protocol, st.aiBaseUrl, vm.secrets.apiKey().orEmpty(), st.aiModel, { vm.edit { aiModel = it }; pickModel = false }, { pickModel = false })
     if (renaming && chat != null) RenameChatDialog(chat, { vm.renameChat(chat, it); renaming = false }, { renaming = false })
-    actionErr?.let { e -> AlertDialog(onDismissRequest = { vm.actionError.value = null }, title = { Text("Could not add that") }, text = { Text(e) }, confirmButton = { TextButton({ vm.actionError.value = null }) { Text("OK") } }) }
+    actionErr?.let { e -> AlertDialog(onDismissRequest = { vm.actionError.value = null }, title = { Text("Could not apply that") }, text = { Text(e) }, confirmButton = { TextButton({ vm.actionError.value = null }) { Text("OK") } }) }
     val modeLabel = when (st.aiMode) { "api" -> AiProviders.byId(st.aiProvider).label; "local" -> "On this phone"; else -> "Rules only" }
     // The chat list lives in a drawer that slides over this screen, the way every assistant app
     // does it, rather than behind a clock icon that navigates away and loses your place.
@@ -217,6 +252,7 @@ fun AiChat(vm: MainVm, onBack: () -> Unit, onHistory: () -> Unit) {
                     // and in the red or matcha themes a violet one simply looked like a bug.
                     if (vis.isNotBlank()) Text(vis, color = if (m.fromUser) t.onPri else t.tx, style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.widthIn(max = 320.dp).clip(RoundedCornerShape(18.dp)).background(if (m.fromUser) t.pri else t.surf).padding(horizontal = 16.dp, vertical = 8.dp))
+                    if (allActs.isNotEmpty() && vis.contains(AiActions.INCOMPLETE).not() && AiActions.incomplete(m.text)) Text(AiActions.INCOMPLETE, color = t.warn, style = MaterialTheme.typography.bodySmall)
                     // A reply that tried to suggest changes but whose block could not be read.
                     // Saying so is the whole point: silence here is what made the assistant look
                     // like it was lying, because it had said "here are the items" and the app had
@@ -244,6 +280,7 @@ fun AiChat(vm: MainVm, onBack: () -> Unit, onHistory: () -> Unit) {
                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
                         )
                         Spacer(Modifier.height(4.dp))
+                        val cur = AiActions.currencyAfter(acts, st.currency)
                         shownIdx.forEach { i ->
                             val a = allActs[i]
                             // Every row is the same height whichever state it is in, and the
@@ -257,7 +294,7 @@ fun AiChat(vm: MainVm, onBack: () -> Unit, onHistory: () -> Unit) {
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    AiActions.title(a, st.currency), color = t.tx,
+                                    a.optString("label").ifEmpty { AiActions.title(a, data, cur) }, color = t.tx,
                                     style = MaterialTheme.typography.bodyMedium,
                                     modifier = Modifier.weight(1f).padding(vertical = 8.dp),
                                 )
@@ -266,24 +303,24 @@ fun AiChat(vm: MainVm, onBack: () -> Unit, onHistory: () -> Unit) {
                                     if (AiActions.isDone(a)) Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Rounded.Check, null, tint = t.ok, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(8.dp))
-                                        Text("Added", color = t.ok, style = MaterialTheme.typography.labelLarge)
+                                        Text("Done", color = t.ok, style = MaterialTheme.typography.labelLarge)
                                     } else Row(verticalAlignment = Alignment.CenterVertically) {
                                     IconButton({ discarded = discarded + "${m.id}:$i" }, Modifier.size(40.dp)) {
                                         Icon(Icons.Rounded.Close, "Discard this suggestion", tint = t.mut, modifier = Modifier.size(18.dp))
                                     }
-                                    FilledTonalButton(
+                                    if (AiActions.problem(a, cur) == null) FilledTonalButton(
                                         { vm.applyChatAction(m, i) },
                                         shape = SmallShape,
                                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                                         colors = ButtonDefaults.filledTonalButtonColors(
-                                            containerColor = t.pri, contentColor = t.onPri,
+                                            containerColor = if (AiActions.isDelete(a)) t.neg else t.pri, contentColor = t.onPri,
                                         ),
-                                    ) { Text("Apply", style = MaterialTheme.typography.labelLarge) }
+                                    ) { Text(if (AiActions.isDelete(a)) "Delete" else "Apply", style = MaterialTheme.typography.labelLarge) }
                                     }
                                 }
                             }
                         }
-                        val pending = shownIdx.filter { !AiActions.isDone(allActs[it]) }
+                        val pending = shownIdx.filter { !AiActions.isDone(allActs[it]) && !AiActions.isDelete(allActs[it]) && AiActions.problem(allActs[it], cur) == null }
                         if (pending.size > 1) {
                             Spacer(Modifier.height(8.dp))
                             // Outlined, not filled: this is a shortcut past the row buttons, and
@@ -292,10 +329,11 @@ fun AiChat(vm: MainVm, onBack: () -> Unit, onHistory: () -> Unit) {
                                 { vm.applyChatActions(m, pending) },
                                 Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                 shape = SmallShape,
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = t.pri),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = t.priText),
                                 border = BorderStroke(1.dp, t.pri),
                             ) { Text("Apply all ${pending.size}", style = MaterialTheme.typography.labelLarge) }
                         }
+                        AiActions.summary(acts, data)?.let { MonthSummary(it, cur) }
                     }
                 }
             }
@@ -306,7 +344,18 @@ fun AiChat(vm: MainVm, onBack: () -> Unit, onHistory: () -> Unit) {
         Row(Modifier.padding(12.dp).navigationBarsPadding().imePadding(), verticalAlignment = Alignment.Bottom) {
             // Wraps and grows to four lines, then scrolls within itself. Without singleLine = false
             // a long question ran off the side of the screen on one endless line.
-            Box(Modifier.weight(1f)) { Field(input, { input = it }, "Ask about your money", singleLine = false, maxLines = 4) }
+            // A receipt can only be read by an online model.
+            if (st.aiMode == "api") Box {
+                var menu by remember { mutableStateOf(false) }
+                IconButton({ menu = true }, Modifier.size(52.dp), enabled = !busy) { Icon(Icons.Rounded.AddAPhoto, "Add a receipt photo", tint = if (busy) t.line else t.tx) }
+                DropdownMenu(menu, { menu = false }) {
+                    fun pick(from: String) { menu = false; vm.askForReceipt(from, input); input = "" }
+                    DropdownMenuItem({ Text("Take a photo") }, { pick("camera") }, leadingIcon = { Icon(Icons.Rounded.PhotoCamera, null) })
+                    DropdownMenuItem({ Text("Choose a picture") }, { pick("gallery") }, leadingIcon = { Icon(Icons.Rounded.Image, null) })
+                    Text("The picture is sent to ${AiProviders.byId(st.aiProvider).label}.", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                }
+            }
+            Box(Modifier.weight(1f)) { Field(input, { input = it }, "Ask about your money", singleLine = false, maxLines = 4, keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)) }
             Spacer(Modifier.width(8.dp))
             IconButton({ send(input) }, Modifier.size(52.dp).clip(CircleShape).background(if (input.isNotBlank() && !busy) t.pri else t.line), enabled = input.isNotBlank() && !busy) { Icon(Icons.AutoMirrored.Rounded.Send, "Send", tint = if (input.isNotBlank() && !busy) t.onPri else t.mut) }
         }
@@ -349,7 +398,7 @@ private fun ChatDrawer(
                         .clickable { vm.openChat(c.id); onOpen() }
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                 ) {
-                    Text(c.title, color = if (here) t.pri else t.tx, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text(c.title, color = if (here) t.priText else t.tx, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     mine.lastOrNull()?.let { last ->
                         Text(
                             AiActions.visible(last.text).replace('\n', ' '), color = t.mut,

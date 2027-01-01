@@ -1,0 +1,4 @@
+Fifteen colour themes, light and dark, and a new font.
+Ask AI can set up and change much more, and asks before deleting.
+Add expenses from a photo of a receipt, with your own AI key.
+Fixed an Undo button that was hard to see.

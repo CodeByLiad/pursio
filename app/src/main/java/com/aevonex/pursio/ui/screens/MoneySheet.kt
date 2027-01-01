@@ -9,6 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -117,11 +118,11 @@ fun MoneySheet(vm: MainVm, editId: String, onSaved: (TxnE) -> Unit, onDismiss: (
                 IconButton(onDismiss) { Icon(Icons.Rounded.Close, "Close", tint = t.tx) }
             }
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                val ink = if (parsed != null && parsed > 0) t.pri else t.mut
+                val ink = if (parsed != null && parsed > 0) t.priText else t.mut
                 Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.Bottom) {
                     Text(cur, color = ink, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(end = 8.dp, bottom = 10.dp))
                     BasicTextField(amount, { v -> amount = v.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(14) }, singleLine = true,
-                        textStyle = TextStyle(color = ink, fontSize = 56.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp),
+                        textStyle = TextStyle(color = ink, fontFamily = MaterialTheme.typography.bodyLarge.fontFamily, fontSize = 56.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), cursorBrush = SolidColor(t.pri),
                         modifier = Modifier.width(IntrinsicSize.Min).widthIn(min = 36.dp).focusRequester(focus).semantics { contentDescription = "Amount in $cur" },
                         decorationBox = { inner -> Box { if (amount.isEmpty()) Text("0", color = t.mut.copy(alpha = .6f), fontSize = 56.sp, fontWeight = FontWeight.ExtraBold); inner() } })
@@ -144,7 +145,7 @@ fun MoneySheet(vm: MainVm, editId: String, onSaved: (TxnE) -> Unit, onDismiss: (
                     if (kind != "transfer") {
                         EntryRow(Icons.Rounded.Sell) { TagInput(tag, { tag = it }, cats.filter { it.kind == tagKind }.map { it.name }) }
                         HorizontalDivider(color = t.line)
-                        EntryRow(Icons.Rounded.Storefront) { PlainInput(merchant, { merchant = it }, if (kind == "income") "From" else "Paid to") }
+                        EntryRow(Icons.Rounded.Storefront) { PlainInput(merchant, { merchant = it }, if (kind == "income") "From" else "Paid to", KeyboardCapitalization.Words) }
                         HorizontalDivider(color = t.line)
                         if (accts.size > 1) {
                             EntryRow(Icons.Rounded.AccountBalanceWallet) { AccountPick("Account", choices, from) { acct = it } }
@@ -193,9 +194,10 @@ private fun EntryRow(icon: ImageVector, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun PlainInput(value: String, onChange: (String) -> Unit, hint: String) {
+private fun PlainInput(value: String, onChange: (String) -> Unit, hint: String, caps: KeyboardCapitalization = KeyboardCapitalization.Sentences) {
     val t = PT.c
     BasicTextField(value, onChange, Modifier.fillMaxWidth().semantics { contentDescription = hint }, singleLine = true,
+        keyboardOptions = KeyboardOptions(capitalization = caps),
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = t.tx), cursorBrush = SolidColor(t.pri),
         decorationBox = { inner -> Box(Modifier.heightIn(min = 56.dp), contentAlignment = Alignment.CenterStart) { if (value.isEmpty()) Text(hint, color = t.mut, style = MaterialTheme.typography.bodyLarge); inner() } })
 }

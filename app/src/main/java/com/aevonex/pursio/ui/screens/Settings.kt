@@ -159,11 +159,11 @@ fun SettingsScreen(vm: MainVm, section: String?, onOpen: (String) -> Unit, onBac
                                         Box(Modifier.fillMaxWidth().height(24.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).background(tk.surf))
                                         Box(Modifier.width(40.dp).height(14.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(7.dp)).background(tk.pri))
                                     }
-                                    Box(Modifier.align(Alignment.BottomEnd).size(24.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).background(tk.acc))
+                                    Box(Modifier.align(Alignment.BottomEnd).size(24.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).background(tk.small).border(1.dp, tk.onSmall.copy(alpha = .35f), androidx.compose.foundation.shape.RoundedCornerShape(8.dp)))
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(Themes.label(f), color = t.tx, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                                    if (on) Icon(Icons.Rounded.CheckCircle, "Selected", tint = tk.pri, modifier = Modifier.size(22.dp))
+                                    if (on) Icon(Icons.Rounded.CheckCircle, "Selected", tint = t.priText, modifier = Modifier.size(22.dp))
                                 }
                             }
                         }
@@ -225,7 +225,7 @@ fun PrivacyScreen(onBack: () -> Unit) {
             listOf(
                 "What Pursio stores" to "Your name if you enter one, accounts, transactions, budgets, goals, bills, debts and their payments, repeating items, instalment plans, split groups and your AI chats. They live in a database on this phone, encrypted with a key that is kept in the Android Keystore. Settings such as your theme, currency and any exchange rates you type are stored on the phone too, and so is your profile picture if you add one. Android backup is switched off for Pursio, so this data is not copied to your Google account.",
                 "What Pursio can read, only if you allow it" to "Payment notifications: off until you turn it on here and give Notification access in Android. Pursio looks at notifications from all apps to find payments, keeps only what looks like a payment, and ignores the rest.\nText messages: off until you turn it on and allow SMS. One-time codes and promotions are ignored.\nA message Pursio is not sure about is kept for 7 days in Review so you can decide, then deleted. Messages are never uploaded.\nNotifications from Pursio itself, such as bill reminders, are optional.",
-                "What leaves your phone" to "With every optional feature off, Pursio makes no network requests.\nDownloading an on-phone AI model: only if you tap Download, Pursio fetches the model file from huggingface.co (a plain file request, nothing about you is sent). After that the model runs on the phone.\nAI with your own key: when you chat, Pursio sends a short summary of your plan figures and your question to the service address you entered, over https. It never sends your transactions or message text. Your key is stored encrypted on the phone. The AI provider's own privacy terms apply to what you send them.\nThe Support screen has a button that opens patreon.com/aevonex in your browser, only when you tap it. Pursio itself sends nothing.\nPursio has no ads, tracking, crash reporting, Firebase or Google Play Services.",
+                "What leaves your phone" to "With every optional feature off, Pursio makes no network requests.\nDownloading an on-phone AI model: only if you tap Download, Pursio fetches the model file from huggingface.co (a plain file request, nothing about you is sent). After that the model runs on the phone.\nAI with your own key: when you chat, Pursio sends a summary of your plan (the names and amounts of your accounts, tags, bills, EMIs, goals, debts and split groups), the recent chat and your question to the service address you entered, over https. If you add a receipt photo, that picture is sent too. It never sends your transactions or payment messages. Your key is stored encrypted on the phone. The AI provider's own privacy terms apply to what you send them.\nThe Support screen has a button that opens patreon.com/aevonex in your browser, only when you tap it. Pursio itself sends nothing.\nPursio has no ads, tracking, crash reporting, Firebase or Google Play Services.",
                 "App lock" to "A PIN you choose, optionally with fingerprint or face. The PIN is stored as a salted hash. After five wrong tries the lock makes you wait. While the lock is on, Pursio hides its content from screenshots and the recent-apps view.",
                 "Backups and exports" to "An encrypted backup is a file protected by a password only you know. If you lose the password, nobody can recover it, including Aevonex. A CSV export is plain text: keep it somewhere safe. Pursio only writes these files where you choose.",
                 "Sharing" to "Split summaries are shared only when you tap Share, through the app you pick. The people in a split group do not need Pursio and are stored only as names on your phone.",
@@ -304,7 +304,7 @@ fun LockScreen(vm: MainVm, onUnlock: () -> Unit, onBiometric: (() -> Unit)?) {
         Field(pin, { pin = it.filter(Char::isDigit).take(8); bad = false }, "PIN", keyboard = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), isError = bad || wait > 0, supporting = if (wait > 0) "Too many tries. Wait ${(wait + 999) / 1000} s" else if (bad) "Wrong PIN" else null)
         Spacer(Modifier.height(12.dp))
         PrimaryButton("Unlock", { if (vm.prefs.checkPin(pin)) { vm.prefs.clearPinFails(); onUnlock() } else { vm.prefs.recordWrongPin(); wait = vm.prefs.lockoutLeftMs(); bad = true; pin = "" } }, enabled = pin.length >= 4 && wait == 0L)
-        if (onBiometric != null) TextAction("Use fingerprint, face or phone lock", onBiometric)
+        if (onBiometric != null) TextAction("Use fingerprint, face or phone lock", onClick = onBiometric)
     }
 }
 

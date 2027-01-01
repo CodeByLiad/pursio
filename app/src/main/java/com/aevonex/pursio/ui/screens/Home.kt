@@ -95,13 +95,13 @@ fun HomeScreen(
             Row(Modifier.fillMaxWidth().clip(SmallShape).background(t.snackBg).clickable(role = Role.Button, onClick = onReview).heightIn(min = 52.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Warning, null, tint = t.snackTx, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
                 Text(if (h.reviewCount == 1) "1 message needs review" else "${h.reviewCount} to review", color = t.snackTx, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                Text("Review", color = t.acc, style = MaterialTheme.typography.labelLarge)
+                Text("Review", color = if (com.aevonex.pursio.ui.theme.contrast(t.acc, t.snackBg) >= 3f) t.acc else t.snackTx, style = MaterialTheme.typography.labelLarge)
             }
         }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Recent", color = t.mut, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                TextAction("View all", onTxns)
+                TextAction("View all", onClick = onTxns)
             }
         }
         if (h.recent.isEmpty()) item { EmptyState("No entries", "Tap the middle of Home to add one.") }

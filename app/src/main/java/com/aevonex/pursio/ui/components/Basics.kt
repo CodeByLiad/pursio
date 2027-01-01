@@ -140,12 +140,12 @@ fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
 }
 
 @Composable
-fun TextAction(text: String, onClick: () -> Unit) {
+fun TextAction(text: String, tint: Color? = null, onClick: () -> Unit) {
     // A real button: a soft tinted pill, so it reads as something to press. The outer box keeps the 48 dp touch target.
     val t = PT.c
     Box(Modifier.heightIn(min = 48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
-        Text(text, color = t.priText, style = MaterialTheme.typography.labelLarge, maxLines = 1,
-            modifier = Modifier.clip(CircleShape).background(t.pri.copy(alpha = .12f)).heightIn(min = 36.dp).wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 16.dp))
+        Text(text, color = tint ?: t.priText, style = MaterialTheme.typography.labelLarge, maxLines = 1,
+            modifier = Modifier.clip(CircleShape).background((tint ?: t.pri).copy(alpha = .12f)).heightIn(min = 36.dp).wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 16.dp))
     }
 }
 
@@ -207,7 +207,7 @@ fun EmptyState(title: String, body: String, action: String? = null, onAction: ((
         Text(title, color = t.tx, style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(4.dp))
         Text(body, color = t.mut, style = MaterialTheme.typography.bodyMedium)
-        if (action != null && onAction != null) { Spacer(Modifier.height(8.dp)); TextAction(action, onAction) }
+        if (action != null && onAction != null) { Spacer(Modifier.height(8.dp)); TextAction(action, onClick = onAction) }
     }
 }
 

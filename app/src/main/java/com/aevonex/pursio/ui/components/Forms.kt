@@ -58,7 +58,7 @@ fun AmountHero(value: String, onChange: (String) -> Unit, currency: String, labe
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.Center) {
             Text(currency, color = t.mut, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(end = 8.dp, bottom = 8.dp))
             BasicTextField(value, { v -> onChange(v.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(14)) }, singleLine = true,
-                textStyle = TextStyle(color = tint, fontSize = 48.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Start, letterSpacing = (-1).sp),
+                textStyle = TextStyle(color = tint, fontFamily = androidx.compose.material3.MaterialTheme.typography.bodyLarge.fontFamily, fontSize = 48.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Start, letterSpacing = (-1).sp),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), cursorBrush = SolidColor(tint),
                 modifier = Modifier.widthIn(min = 90.dp, max = 240.dp).focusRequester(focus).semantics { contentDescription = "$label in $currency" },
                 decorationBox = { inner -> Box { if (value.isEmpty()) Text("0.00", color = t.line, fontSize = 48.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp); inner() } })

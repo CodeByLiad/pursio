@@ -68,6 +68,7 @@ class MainActivity : FragmentActivity() {
             val st by vm.settings.collectAsState()
             PursioTheme(st.themeFamily, st.themeMode) {
                 Box(Modifier.fillMaxSize().background(PT.c.bg)) {
+                    com.aevonex.pursio.ui.components.ReceiptCapture(vm)
                     if (!st.onboarded) OnboardingScreen(vm) else Locked(vm) {
                         AppRoot(vm)
                         LaunchedEffect(wantedGoal.value) {

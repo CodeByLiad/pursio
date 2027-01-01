@@ -7,11 +7,12 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-data class ChatMsg(val fromUser: Boolean, val text: String)
+/** [image] is a base64 JPEG sent along with the words, used for receipt photos. */
+data class ChatMsg(val fromUser: Boolean, val text: String, val image: String? = null)
 
 /**
  * OpenAI-compatible chat client. The only outbound call in the app besides user-enabled sync.
- * It sends a short aggregate summary of the plan, never raw transactions or message text.
+ * It sends what is set up in the app (names and amounts) and totals, never raw transactions or message text.
  */
 /** An AI service the user can pick. [protocol] is "openai" for the common chat format or "anthropic" for Claude's own. */
 data class AiProvider(val id: String, val label: String, val baseUrl: String, val model: String, val keyUrl: String, val protocol: String = "openai")
@@ -37,11 +38,19 @@ object AiClient {
 
     private class Busy(msg: String) : Exception(msg)
 
-    /** Room for a lead sentence plus a full month of suggested changes as JSON. */
-    private const val MAX_OUTPUT = 2000
+    /** Room for a lead sentence plus a long list of suggested changes, including any thinking the model does first. */
+    private const val MAX_OUTPUT = 8000
 
     /** Appended when the service stopped because it ran out of room, so the user is told. */
     const val TRUNCATED = "\n\n\u26a0 This reply was cut off before it finished. Ask again, or ask for fewer things at once."
+
+    /** The words alone, or the words with the picture in the shape each service expects. */
+    internal fun content(m: ChatMsg, anthropic: Boolean): Any {
+        val image = m.image ?: return m.text
+        val picture = if (anthropic) JSONObject().put("type", "image").put("source", JSONObject().put("type", "base64").put("media_type", "image/jpeg").put("data", image))
+        else JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", "data:image/jpeg;base64,$image"))
+        return JSONArray().put(picture).put(JSONObject().put("type", "text").put("text", m.text))
+    }
 
     /** Asks up to three times when the service says it is busy (500, 502, 503, 504), waiting a little between tries. */
     suspend fun ask(protocol: String, baseUrl: String, apiKey: String, model: String, summary: String, history: List<ChatMsg>, extra: String = ""): Result<String> {
@@ -62,23 +71,23 @@ object AiClient {
                 if (anthropic) {
                     // Anthropic wants strictly alternating turns that start with the user.
                     val merged = ArrayList<ChatMsg>()
-                    turns.forEach { m -> if (merged.isNotEmpty() && merged.last().fromUser == m.fromUser) merged[merged.lastIndex] = ChatMsg(m.fromUser, merged.last().text + "\n" + m.text) else merged.add(m) }
+                    turns.forEach { m -> if (merged.isNotEmpty() && merged.last().fromUser == m.fromUser) merged[merged.lastIndex] = ChatMsg(m.fromUser, merged.last().text + "\n" + m.text, merged.last().image ?: m.image) else merged.add(m) }
                     while (merged.isNotEmpty() && !merged.first().fromUser) merged.removeAt(0)
-                    val arr = JSONArray(); merged.forEach { arr.put(JSONObject().put("role", if (it.fromUser) "user" else "assistant").put("content", it.text)) }
+                    val arr = JSONArray(); merged.forEach { arr.put(JSONObject().put("role", if (it.fromUser) "user" else "assistant").put("content", content(it, anthropic))) }
                     body = JSONObject().put("model", model).put("max_tokens", MAX_OUTPUT).put("system", system).put("messages", arr).toString()
                 } else {
                     val msgs = JSONArray().put(JSONObject().put("role", "system").put("content", system))
-                    turns.forEach { msgs.put(JSONObject().put("role", if (it.fromUser) "user" else "assistant").put("content", it.text)) }
+                    turns.forEach { msgs.put(JSONObject().put("role", if (it.fromUser) "user" else "assistant").put("content", content(it, anthropic))) }
                     // No output limit was sent at all here, so a long plan was left to whatever
                     // default the provider happened to use. A full month of suggestions is a
                     // sentence plus a JSON array of seven or eight items, which is easily enough
                     // to be cut off mid-block.
-                    body = JSONObject().put("model", model).put("messages", msgs).put("temperature", 0.3)
+                    body = JSONObject().put("model", model).put("messages", msgs).put("temperature", 0.1)
                         .put("max_tokens", MAX_OUTPUT).toString()
                 }
                 val url = URL(baseUrl.trim().trimEnd('/') + if (anthropic) "/messages" else "/chat/completions")
                 val c = (url.openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"; connectTimeout = 10_000; readTimeout = 45_000; doOutput = true
+                    requestMethod = "POST"; connectTimeout = 10_000; readTimeout = 75_000; doOutput = true
                     setRequestProperty("Content-Type", "application/json")
                     if (anthropic) { setRequestProperty("x-api-key", apiKey); setRequestProperty("anthropic-version", "2023-06-01") }
                     else if (apiKey.isNotBlank()) setRequestProperty("Authorization", "Bearer $apiKey")
@@ -92,7 +101,7 @@ object AiClient {
                     c.outputStream.use { it.write(body.toByteArray()) }
                     code = c.responseCode
                     text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.readText().orEmpty()
-                } catch (e: java.net.SocketTimeoutException) { error("Connected to $host, but it did not answer within 45 seconds.") }
+                } catch (e: java.net.SocketTimeoutException) { error("Connected to $host, but it did not answer within 75 seconds.") }
                 if (code !in 200..299) {
                     val detail = Regex("\"message\"\\s*:\\s*\"([^\"]{1,200})").find(text)?.groupValues?.get(1)?.let { " The service says: $it" }.orEmpty()
                     error(when (code) {

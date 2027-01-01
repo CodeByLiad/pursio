@@ -36,7 +36,7 @@ import com.aevonex.pursio.ui.theme.PT
 import com.aevonex.pursio.ui.theme.SmallShape
 import kotlinx.coroutines.launch
 
-/** Plain summary sent to the AI: aggregates only, never raw transactions. */
+/** This month's spending figures, never raw transactions. */
 fun planSummary(vm: MainVm): String {
     val h = vm.homeShown.value; val p = h.plan ?: return "No monthly budget set yet."
     val c = h.currency

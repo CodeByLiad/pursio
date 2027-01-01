@@ -35,7 +35,7 @@ fun TagInput(value: String, onChange: (String) -> Unit, names: List<String>, mod
     Row(modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
         BasicTextField(value, { onChange(it.take(20)) }, Modifier.weight(1f).semantics { contentDescription = hint }, singleLine = true,
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = t.tx), cursorBrush = SolidColor(t.pri),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { if (q.isNotEmpty()) onDone(exact ?: q) }),
+            keyboardOptions = KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { if (q.isNotEmpty()) onDone(exact ?: q) }),
             decorationBox = { inner -> Box { if (value.isEmpty()) Text(hint, color = t.mut, style = MaterialTheme.typography.bodyLarge); inner() } })
         if (q.isNotEmpty() && exact == null) {
             val label = offer ?: "New"

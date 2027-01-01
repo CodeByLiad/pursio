@@ -164,7 +164,7 @@ fun BudgetScreen(vm: MainVm, onBack: () -> Unit, onBudget: () -> Unit, onAi: () 
             }
         }
         item { VioletButton("Plan with AI", onAi) }
-        item { Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { SectionLabel("Tags") }; TextAction("Manage", onCategories) } }
+        item { Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { SectionLabel("Tags") }; TextAction("Manage", onClick = onCategories) } }
         // Only the categories that are actually part of this month: something was spent in them,
         // or a limit was set on them. The seeded list is every category the app ships with, and
         // showing all of them meant nine identical rows of "0.00 spent, no limit" that said

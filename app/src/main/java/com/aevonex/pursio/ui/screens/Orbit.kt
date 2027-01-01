@@ -89,7 +89,7 @@ fun OrbitScreen(vm: MainVm, header: @Composable () -> Unit, open: (String) -> Un
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("${Money.format(s.amountMinor, cur)} saved", color = t.snackTx, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                TextAction("Undo") { vm.deleteTxn(s.id); vm.lastSaved.value = null }
+                TextAction("Undo", t.snackTx) { vm.deleteTxn(s.id); vm.lastSaved.value = null }
             }
         }
     }
@@ -177,7 +177,7 @@ private fun PaySheet(vm: MainVm, d: DueItem, onDismiss: () -> Unit, open: (Strin
     ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = t.bg) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(d.title(), color = t.tx, style = MaterialTheme.typography.titleLarge)
-            Text(Money.format(d.amountMinor, cur), color = t.pri, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.ExtraBold)
+            Text(Money.format(d.amountMinor, cur), color = t.priText, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.ExtraBold)
             Text("Due ${shortDate(d.date)}", color = t.mut, style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(8.dp))
             PrimaryButton(if (d.kind == "Debt") "Add payment" else "Pay", {
@@ -273,16 +273,16 @@ private fun PocketButton(name: String, dot: Boolean, modifier: Modifier, onClick
     val t = PT.c
     val shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp, bottomStart = 30.dp, bottomEnd = 30.dp)
     Box(
-        modifier.height(72.dp).clip(shape).background(t.surf).clickable(role = Role.Button, onClick = onClick)
+        modifier.height(72.dp).clip(shape).background(t.small).border(1.dp, t.onSmall.copy(alpha = .35f), shape).clickable(role = Role.Button, onClick = onClick)
             .drawBehind {
                 val inset = 6.dp.toPx()
-                drawRoundRect(t.mut.copy(alpha = .5f), Offset(inset, inset), Size(size.width - 2 * inset, size.height - 2 * inset),
+                drawRoundRect(t.onSmall.copy(alpha = .5f), Offset(inset, inset), Size(size.width - 2 * inset, size.height - 2 * inset),
                     CornerRadius(14.dp.toPx()), style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))))
             }
             .semantics { if (dot) contentDescription = "$name, something needs you" },
         contentAlignment = Alignment.Center,
     ) {
-        Text(name, color = t.tx, style = MaterialTheme.typography.titleMedium)
-        if (dot) Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(9.dp).clip(CircleShape).background(t.acc))
+        Text(name, color = t.onSmall, style = MaterialTheme.typography.titleMedium)
+        if (dot) Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(9.dp).clip(CircleShape).background(t.onSmall))
     }
 }

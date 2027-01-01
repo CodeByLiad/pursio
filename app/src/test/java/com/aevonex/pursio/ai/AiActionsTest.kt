@@ -22,7 +22,7 @@ class AiActionsTest {
         assertEquals(1050L, AiActions.minor(10.5, "USD"))
     }
     @Test fun capsTheNumberOfItems() {
-        val many = "<pursio-actions>[" + (1..40).joinToString(",") { "{\"type\":\"budget\",\"amount\":1}" } + "]</pursio-actions>"
-        assertEquals(15, AiActions.parse(many).size)
+        val many = "<pursio-actions>[" + (1..60).joinToString(",") { "{\"type\":\"budget\",\"amount\":1}" } + "]</pursio-actions>"
+        assertEquals(40, AiActions.parse(many).size)
     }
 }

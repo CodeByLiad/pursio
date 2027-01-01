@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.aevonex.pursio.ai.applyAiAction
+import com.aevonex.pursio.ai.aiData
 import com.aevonex.pursio.core.Dates
 import com.aevonex.pursio.core.Money
 import com.aevonex.pursio.data.*
@@ -113,28 +114,38 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     fun addChatMsg(c: ChatE, fromUser: Boolean, text: String) = viewModelScope.launch { repo.addChatMsg(c, fromUser, text) }
     val chatBusy = MutableStateFlow(false)
     /** Sends one chat message. Runs in the view model, so leaving the screen or turning the phone never loses the reply. */
-    fun sendChat(text: String) {
-        val msg = text.trim()
-        if (msg.isBlank() || chatBusy.value) return
+    fun sendChat(text: String) = send(text.trim(), null)
+    /** "camera" or "gallery" while the chat is asking for a receipt picture; [photoNote] is what was typed with it. */
+    val photoWanted = MutableStateFlow<String?>(null)
+    private var photoNote = ""
+    fun askForReceipt(from: String, note: String) { photoNote = note.trim(); photoWanted.value = from }
+    fun sendReceipt(uri: android.net.Uri) {
+        viewModelScope.launch {
+            val ctx = getApplication<android.app.Application>()
+            val image = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.aevonex.pursio.ui.components.ReceiptImage.encode(ctx, uri).also { com.aevonex.pursio.ui.components.ReceiptImage.file(ctx).delete() }
+            }
+            if (image == null) actionError.value = "That picture could not be read." else send(photoNote, image)
+            photoNote = ""
+        }
+    }
+    private fun send(msg: String, image: String?) {
+        if ((msg.isBlank() && image == null) || chatBusy.value) return
         chatBusy.value = true
         viewModelScope.launch {
             var chat: ChatE? = null
             try {
                 chat = chats.first().firstOrNull { it.id == currentChat.value }
-                    ?: repo.newChat(msg.take(40).let { if (msg.length > 40) "$it\u2026" else it }).also { openChat(it.id) }
-                val past = chatMsgs.first().filter { it.chatId == chat.id }.map { com.aevonex.pursio.ai.ChatMsg(it.fromUser, com.aevonex.pursio.ai.AiActions.visible(it.text)) }
-                repo.addChatMsg(chat, true, msg)
-                val summary = com.aevonex.pursio.ui.screens.planSummary(this@MainVm) + "\nCurrency: " + settings.value.currency
-                val history = past + com.aevonex.pursio.ai.ChatMsg(true, msg)
+                    ?: repo.newChat(msg.ifBlank { "Receipt" }.take(40).let { if (msg.length > 40) "$it\u2026" else it }).also { openChat(it.id) }
                 val st = settings.value
-                val reply = kotlinx.coroutines.withTimeout(90_000) {
+                val past = chatMsgs.first().filter { it.chatId == chat.id }
+                    .map { com.aevonex.pursio.ai.ChatMsg(it.fromUser, com.aevonex.pursio.ai.AiActions.forHistory(it.text)) }
+                repo.addChatMsg(chat, true, if (image == null) msg else "\uD83D\uDCF7 Receipt photo" + if (msg.isBlank()) "" else "\n$msg")
+                val summary = com.aevonex.pursio.ui.screens.planSummary(this@MainVm) + "\nCurrency: " + st.currency
+                val history = past + com.aevonex.pursio.ai.ChatMsg(true, msg.ifBlank { "Add the expenses on this receipt." }, image)
+                val reply = kotlinx.coroutines.withTimeout(180_000) {
                     when (st.aiMode) {
-                        "api" -> {
-                            val pr = com.aevonex.pursio.ai.AiProviders.byId(st.aiProvider)
-                            val extra = com.aevonex.pursio.ai.AiActions.help(st.currency, categories.value.filter { it.kind == "expense" }.map { it.name })
-                            com.aevonex.pursio.ai.AiClient.ask(pr.protocol, st.aiBaseUrl, secrets.apiKey().orEmpty(), st.aiModel, summary, history, extra)
-                                .fold({ it }, { "I could not reach the AI. ${it.message}" })
-                        }
+                        "api" -> askService(st, history, summary)
                         "local" -> when {
                             summary.startsWith("No monthly budget") -> "You have not set a monthly budget yet, so I have no figures to work from. Open Plan, set a budget, and ask again."
                             Regex("spend|limit|today|left|pace", RegexOption.IGNORE_CASE).containsMatchIn(msg) && msg.length < 60 -> com.aevonex.pursio.ai.AiClient.rulesAnswer(msg, summary)
@@ -145,10 +156,32 @@ class MainVm(app: Application) : AndroidViewModel(app) {
                 }
                 repo.addChatMsg(chat, false, reply)
             } catch (e: Throwable) {
-                val why = if (e is kotlinx.coroutines.TimeoutCancellationException) "It took too long (over 90 seconds). Check your connection and try again." else (e.message ?: e.javaClass.simpleName)
+                val why = if (e is kotlinx.coroutines.TimeoutCancellationException) "It took too long (over 3 minutes). Check your connection and try again." else (e.message ?: e.javaClass.simpleName)
                 chat?.let { runCatching { repo.addChatMsg(it, false, "I could not reach the AI. $why") } }
             } finally { chatBusy.value = false }
         }
+    }
+    /**
+     * One question to the chosen AI service. A list the app cannot use is sent back once to be corrected,
+     * so the user is not the one who has to notice and ask again.
+     */
+    private suspend fun askService(st: Settings, history: List<com.aevonex.pursio.ai.ChatMsg>, summary: String): String {
+        val ai = com.aevonex.pursio.ai.AiActions
+        val pr = com.aevonex.pursio.ai.AiProviders.byId(st.aiProvider)
+        val figures = aiData().forModel() + "\n" + summary
+        suspend fun ask(turns: List<com.aevonex.pursio.ai.ChatMsg>) =
+            com.aevonex.pursio.ai.AiClient.ask(pr.protocol, st.aiBaseUrl, secrets.apiKey().orEmpty(), st.aiModel, figures, turns, ai.help(st.currency))
+        var reply = ask(history).getOrElse {
+            val hint = if (history.last().image != null && it.message.orEmpty().contains("400")) " This model may not read pictures; pick another in Change AI." else ""
+            return "I could not reach the AI. ${it.message}$hint"
+        }
+        val wrong = ai.problems(reply, st.currency)
+        if (wrong.isNotEmpty() || ai.incomplete(reply)) {
+            val fix = "(From the app, not the user) Your list could not be used as it was: ${wrong.take(8).joinToString("; ").ifEmpty { "it was cut off" }}. Reply again with one short sentence and the whole corrected block."
+            val second = ask(history + com.aevonex.pursio.ai.ChatMsg(false, reply) + com.aevonex.pursio.ai.ChatMsg(true, fix)).getOrNull()
+            if (second != null && ai.parse(second).size >= ai.parse(reply).size && ai.problems(second, st.currency).size <= wrong.size) reply = second
+        }
+        return ai.normalize(reply, st.currency)
     }
     fun applyChatAction(m: ChatMsgE, index: Int) = applyChatActions(m, listOf(index))
 
@@ -161,11 +194,13 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     fun applyChatActions(m: ChatMsgE, indices: List<Int>) = viewModelScope.launch {
         val ai = com.aevonex.pursio.ai.AiActions
         var text = m.text
-        for (i in indices) {
+        val list = ai.parse(text)
+        for (i in indices.filter { it in list.indices }.sortedBy { ai.rank(list[it]) }) {
             val a = ai.parse(text).getOrNull(i) ?: continue
             if (ai.isDone(a)) continue
+            val label = if (ai.isDelete(a)) ai.title(a, aiData(), prefs.currency) else null
             val err = applyAiAction(a)
-            if (err == null) text = ai.markDone(text, i) else actionError.value = err
+            if (err == null) text = ai.markDone(text, i, label) else actionError.value = err
         }
         if (text != m.text) repo.updateChatMsg(m.copy(text = text))
     }

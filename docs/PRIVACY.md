@@ -1,6 +1,6 @@
 # Pursio: Privacy statement (draft)
 
-Draft 0.2, 2026-12-17. The in-app Privacy policy (Settings, Privacy and lock) is the authoritative text for the current build; this file also lists planned features, marked below.
+Draft 0.3, 2027-01-01. The in-app Privacy policy (Settings, Privacy and lock) is the authoritative text for the current build; this file also lists planned features, marked below.
 
 ## The short version
 
@@ -25,7 +25,7 @@ Pursio keeps your financial data **on your phone**. Aevonex has no server, no ac
 
 | Feature | What is sent | To whom |
 |---|---|---|
-| Own-key AI | Aggregated figures for planning, or a single message for parsing | The AI provider you chose |
+| Own-key AI | When you chat: the names and amounts of your accounts, tags, bills, EMIs, goals, debts and split groups, recent chat and your question. A receipt photo, only when you add one. Never your transaction list or payment messages | The AI provider you chose |
 | On-phone AI model download (only when you tap Download) | A plain file request, nothing about you | huggingface.co, where the model is hosted |
 | Sync | Planned, not built yet | n/a |
 | IMAP | Planned, not built yet | n/a |
@@ -36,7 +36,7 @@ With everything off, the app makes **no network requests**. A Privacy ledger lis
 
 - No advertising, tracking or analytics SDKs.
 - No sale or sharing of data.
-- No upload of your messages anywhere except to an AI provider you enabled, one message at a time, for parsing.
+- No upload of your payment messages anywhere.
 
 ## Your control
 

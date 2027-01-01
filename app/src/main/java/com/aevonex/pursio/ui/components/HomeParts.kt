@@ -102,11 +102,12 @@ fun DayBars(daily: List<Long>, daysInMonth: Int, idealMinor: Long, currency: Str
         niceCeil(max(peak, 1L))
     }
     val desc = "Daily spending, one bar per day. Today you spent ${Money.format(daily.lastOrNull() ?: 0, currency)}. The dashed line is the ideal daily spend of ${Money.format(idealMinor, currency)}."
+    val font = androidx.compose.material3.MaterialTheme.typography.bodyLarge.fontFamily
     Canvas(modifier.fillMaxWidth().height(152.dp).semantics { contentDescription = desc }) {
         val labelW = 44.dp.toPx(); val plotW = size.width - labelW; val h = size.height - 24.dp.toPx()
         val pitch = plotW / daysInMonth; val bw = pitch - 2.6f.dp.toPx()
         fun y(v: Long) = h - (v.toFloat() / scaleMax) * (h - 4.dp.toPx())
-        val label = TextStyle(color = t.mut, fontSize = 11.sp)
+        val label = TextStyle(color = t.mut, fontSize = 11.sp, fontFamily = font)
         for (i in 0..3) {
             val v = scaleMax * i / 3
             val yy = y(v)
@@ -129,12 +130,12 @@ fun DayBars(daily: List<Long>, daysInMonth: Int, idealMinor: Long, currency: Str
         val ay = y(0) + 6.dp.toPx()
         val d1 = meas.measure("Day 1", label); drawText(d1, topLeft = Offset(0f, ay))
         val dn = meas.measure("Day $daysInMonth", label); drawText(dn, topLeft = Offset(plotW - dn.size.width, ay))
-        val tl = meas.measure("Today", TextStyle(color = t.tx, fontSize = 11.sp, fontWeight = FontWeight.SemiBold))
+        val tl = meas.measure("Today", TextStyle(color = t.tx, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, fontFamily = font))
         val tx = ((today - 0.5f) * pitch - tl.size.width / 2f).coerceIn(d1.size.width + 8.dp.toPx(), plotW - dn.size.width - tl.size.width - 8.dp.toPx())
         if (tx > d1.size.width) drawText(tl, topLeft = Offset(tx, ay))
         val yi = y(idealMinor)
         drawLine(t.tx, Offset(0f, yi), Offset(plotW, yi), 1.3f.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f)))
-        val il = meas.measure("Ideal " + Money.format(idealMinor, currency), TextStyle(color = t.tx, fontSize = 11.sp, fontWeight = FontWeight.SemiBold))
+        val il = meas.measure("Ideal " + Money.format(idealMinor, currency), TextStyle(color = t.tx, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, fontFamily = font))
         // Below the line when there is room under it, otherwise above, so it never lands on the day labels.
         val below = yi + 3.dp.toPx(); val room = y(0) - below - il.size.height
         drawText(il, topLeft = Offset(plotW - il.size.width, if (room >= 2.dp.toPx()) below else yi - 3.dp.toPx() - il.size.height))

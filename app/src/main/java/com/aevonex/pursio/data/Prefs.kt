@@ -16,7 +16,7 @@ class Prefs(ctx: Context) {
     var lastAccountId: String? get() = p.getString("lastAcct", null); set(v) = p.edit().putString("lastAcct", v).apply()
     var onboarded: Boolean get() = p.getBoolean("onboarded", false); set(v) = p.edit().putBoolean("onboarded", v).apply()
     var currency: String get() = p.getString("currency", "USD") ?: "USD"; set(v) = p.edit().putString("currency", v).apply()
-    var themeFamily: String get() = p.getString("themeFamily", "porcelain") ?: "porcelain"; set(v) = p.edit().putString("themeFamily", v).apply()
+    var themeFamily: String get() = p.getString("themeFamily", "royalblue") ?: "royalblue"; set(v) = p.edit().putString("themeFamily", v).apply()
     /** system | light | dark */
     var themeMode: String get() = p.getString("themeMode", "system") ?: "system"; set(v) = p.edit().putString("themeMode", v).apply()
     var autoAdjust: Boolean get() = p.getBoolean("autoAdjust", true); set(v) = p.edit().putBoolean("autoAdjust", v).apply()
