@@ -172,14 +172,20 @@ fun Field(value: String, onChange: (String) -> Unit, label: String, modifier: Mo
             unfocusedLabelColor = t.mut, focusedTextColor = t.tx, unfocusedTextColor = t.tx, cursorColor = t.pri, focusedContainerColor = t.surf, unfocusedContainerColor = t.surf))
 }
 
+/** The two lines of a settings row: a heavier title, and a second line large enough to read easily. */
+@Composable
+private fun RowText(title: String, sub: String?) {
+    val t = PT.c
+    Text(title, color = t.tx, style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp))
+    if (sub != null) Text(sub, color = t.mut, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), modifier = Modifier.padding(top = 2.dp))
+}
+
 @Composable
 fun ToggleRow(title: String, sub: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
     val t = PT.c
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Switch) { onChange(!checked) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(title, color = t.tx, style = MaterialTheme.typography.bodyLarge)
-            Spacer(Modifier.height(4.dp))
-            if (sub != null) Text(sub, color = t.mut, style = MaterialTheme.typography.bodySmall)
+            RowText(title, sub)
         }
         Switch(checked, null, colors = SwitchDefaults.colors(checkedTrackColor = t.pri, checkedThumbColor = t.onPri, uncheckedTrackColor = t.line, uncheckedThumbColor = t.mut, uncheckedBorderColor = t.line))
     }
@@ -192,9 +198,7 @@ fun NavRow(icon: ImageVector, title: String, sub: String? = null, onClick: () ->
         Box(Modifier.size(40.dp).clip(SmallShape).background(t.bg), contentAlignment = Alignment.Center) { Icon(icon, null, tint = t.priText, modifier = Modifier.size(22.dp)) }
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, color = t.tx, style = MaterialTheme.typography.bodyLarge)
-            Spacer(Modifier.height(4.dp))
-            if (sub != null) Text(sub, color = t.mut, style = MaterialTheme.typography.bodySmall)
+            RowText(title, sub)
         }
         Icon(Icons.Rounded.ChevronRight, null, tint = t.mut)
     }
@@ -252,18 +256,17 @@ fun Dropdown(label: String, options: List<Pair<String, String>>, selected: Strin
 @Composable
 fun AppTopBar(title: String, big: Boolean, reviewCount: Int, onBell: () -> Unit, onSettings: () -> Unit, name: String = "", avatarVersion: Long = 0L, onProfile: () -> Unit = {}) {
     val t = PT.c
-    Row(Modifier.fillMaxWidth().background(t.bg).statusBarsPadding().height(HeaderHeight).padding(start = 24.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().background(t.bg).statusBarsPadding().heightIn(min = HeaderHeight).padding(start = 24.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         if (big) {
             // Home: the profile picture and greeting take the place of the app name, inside the same 64 dp bar.
-            val hour = java.time.LocalTime.now().hour
-            val hello = when (hour) { in 5..11 -> "Good morning"; in 12..16 -> "Good afternoon"; in 17..21 -> "Good evening"; else -> "Hello" }
+            val hello = com.aevonex.pursio.engine.Greeting.of(java.time.LocalDateTime.now())
             Row(Modifier.weight(1f).heightIn(min = 48.dp).clip(SmallShape).clickable(role = Role.Button, onClick = onProfile)
                 .semantics { contentDescription = "$hello, ${name.ifBlank { "User" }}. Open profile" }, verticalAlignment = Alignment.CenterVertically) {
                 Avatar(name, avatarVersion, 40.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(hello, color = t.mut, style = MaterialTheme.typography.bodySmall, maxLines = 1)
-                    Text(name.ifBlank { "User" }, color = t.tx, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text(hello, color = t.mut, style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text(name.ifBlank { "User" }, color = t.tx, style = MaterialTheme.typography.headlineMedium.copy(fontSize = 26.sp, lineHeight = 30.sp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
         } else HeaderTitle(title, Modifier.weight(1f), brand = false)

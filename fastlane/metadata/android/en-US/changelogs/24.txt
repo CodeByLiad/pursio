@@ -1,0 +1,1 @@
+Easier to read settings, and a new greeting on Home that changes through the day.

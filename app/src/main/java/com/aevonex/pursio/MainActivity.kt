@@ -152,8 +152,6 @@ private fun tabExit() = fadeOut(tween(120)) + scaleOut(tween(200, easing = FastO
 /** Routes that open over the current screen instead of replacing it. */
 private val sheetKinds = setOf("goal", "bill", "repeat", "debt", "plan", "cat", "splitadd")
 
-private fun greeting() = java.time.LocalTime.now().hour.let { if (it < 12) "Good morning" else if (it < 17) "Good afternoon" else "Good evening" }
-
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun EditSheet(vm: MainVm, route: String, close: () -> Unit) {
@@ -216,7 +214,7 @@ private fun AppRoot(vm: MainVm) {
             popEnterTransition = { slideInHorizontally(tween(240, easing = ease)) { -(it * .12f).toInt() } + fadeIn(tween(150)) },
             popExitTransition = { slideOutHorizontally(tween(220, easing = ease)) { (it * .32f).toInt() } + fadeOut(tween(140)) }) {
             composable("home", enterTransition = { tabEnter() }, exitTransition = { tabExit() }, popEnterTransition = { tabEnter() }, popExitTransition = { tabExit() }) {
-                OrbitScreen(vm, header = { val me by vm.settings.collectAsState(); AppTopBar(greeting(), true, rev.size, { go("review") }, { go("settings") }, me.profileName, me.avatarVersion, { go("settings/profile") }) }) { r ->
+                OrbitScreen(vm, header = { val me by vm.settings.collectAsState(); AppTopBar("", true, rev.size, { go("review") }, { go("settings") }, me.profileName, me.avatarVersion, { go("settings/profile") }) }) { r ->
                     go(r)
                 }
             }
