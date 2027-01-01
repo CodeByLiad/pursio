@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface PursioDao {
     @Query("SELECT * FROM AccountE WHERE archived = 0 ORDER BY name") fun accounts(): Flow<List<AccountE>>
+    @Query("SELECT * FROM AccountE") fun everyAccount(): Flow<List<AccountE>>
     @Query("SELECT * FROM CategoryE ORDER BY name") fun categories(): Flow<List<CategoryE>>
     @Query("SELECT * FROM TxnE ORDER BY occurredAt DESC") fun allTxns(): Flow<List<TxnE>>
     @Query("SELECT * FROM TxnE WHERE occurredAt >= :from AND occurredAt < :to ORDER BY occurredAt DESC")

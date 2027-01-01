@@ -51,6 +51,13 @@ object BudgetEngine {
         return min(max(proposedMinor, lo), hi)
     }
 
+    /**
+     * The flexible limit: close to yesterday's, but never more than what is actually left, so a big
+     * purchase that empties the budget shows nothing left rather than most of yesterday's figure.
+     */
+    fun flexibleLimit(previousMinor: Long, plan: Plan): Long =
+        min(clampChange(previousMinor, plan.dailyLimitMinor), max(0L, plan.budgetMinor - (plan.spentMinor - plan.spentTodayMinor)))
+
     /** Splits [amountMinor] over [weights] so the parts always sum to the amount. */
     fun allocate(amountMinor: Long, weights: List<Int>): List<Long> {
         if (weights.isEmpty()) return emptyList()

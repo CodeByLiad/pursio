@@ -169,12 +169,15 @@ fun NetWorthScreen(vm: MainVm, onBack: () -> Unit) {
     val owed = plans.filter { it.kind == "emi" }.sumOf { Instalments.remaining(it.amountMinor, it.months, it.paid) }
     // Money set aside for open goals has left the accounts but is still yours.
     val inGoals = goals.sumOf { g -> GoalStamps.moved(txns.filter { it.id.startsWith(GoalStamps.prefix(g.id)) }) }
-    val net = accountsTotal + deposits + inGoals - owed
+    val debts by vm.debts.collectAsState(); val debtPays by vm.debtPayments.collectAsState()
+    fun debtLeft(direction: String) = debts.filter { it.direction == direction && !it.settled }.sumOf { d -> (d.amountMinor - debtPays.filter { it.debtId == d.id }.sumOf { it.amountMinor }).coerceAtLeast(0) }
+    val owedToMe = debtLeft("lent"); val iOwe = debtLeft("borrowed")
+    val net = accountsTotal + deposits + inGoals - owed + owedToMe - iOwe
     val editingAcct = live.firstOrNull { it.id == editAcctId }
-    if (addAcct || editingAcct != null) AccountDialog(home, editingAcct, canArchive = live.size > 1, currentMinor = editingAcct?.let { bal[it.id] }, onDismiss = { addAcct = false; editAcctId = null }, { vm.archiveAccount(it.id); editAcctId = null }) { vm.saveAccount(it); addAcct = false; editAcctId = null }
+    if (addAcct || editingAcct != null) AccountDialog(home, editingAcct, canArchive = live.size > 1, currentMinor = editingAcct?.let { bal[it.id] }, onDismiss = { addAcct = false; editAcctId = null }, { vm.archiveAccount(it); editAcctId = null }) { vm.saveAccount(it); addAcct = false; editAcctId = null }
     ScreenScaffold("Net worth", onBack) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            HeroTile("You are worth", Money.format(net, home), "Accounts, plus DPS, FDR and goal savings, minus what is left on EMIs.")
+            HeroTile("You are worth", Money.format(net, home), "Accounts, DPS, FDR, goal savings and what people owe you, minus your EMIs and debts.")
             if (missing.isNotEmpty()) Text("${missing.joinToString { it.name }} ${if (missing.size == 1) "is" else "are"} not counted yet. Add a rate for ${missing.map { it.currency }.distinct().joinToString()} below.", color = t.warn, style = MaterialTheme.typography.bodyMedium)
             PCard(gap = 12.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { Text("Accounts", color = t.mut, style = MaterialTheme.typography.labelLarge) }; TextAction("Add an account") { addAcct = true } }
@@ -191,6 +194,25 @@ fun NetWorthScreen(vm: MainVm, onBack: () -> Unit) {
                     }
                 }
             }
+            val allTxns by vm.allTxns.collectAsState()
+            val counted = live.filter { conv(0L, it.currency) != null }
+            val months = com.aevonex.pursio.engine.History.inAccounts(counted.sumOf { conv(it.openingMinor, it.currency) ?: 0L }, counted, vm.totals(allTxns), java.time.YearMonth.now())
+            if (months.size >= 2) PCard(gap = 8.dp) {
+                Text("In your accounts, month by month", color = t.mut, style = MaterialTheme.typography.labelLarge)
+                val peak = months.maxOf { kotlin.math.abs(it.second) }.coerceAtLeast(1L)
+                months.forEach { (m, v) ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(m.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()), color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.widthIn(min = 36.dp))
+                        Box(Modifier.weight(1f)) { Box(Modifier.fillMaxWidth((kotlin.math.abs(v).toFloat() / peak).coerceIn(0.02f, 1f)).height(10.dp).clip(SmallShape).background(if (v < 0) t.neg else t.pri)) }
+                        Text(Money.format(v, home), color = t.tx, style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+            if (owedToMe > 0 || iOwe > 0) PCard(gap = 12.dp) {
+                Text("Debts", color = t.mut, style = MaterialTheme.typography.labelLarge)
+                if (owedToMe > 0) Row(verticalAlignment = Alignment.CenterVertically) { Text("Owed to you", color = t.tx, modifier = Modifier.weight(1f)); Text(Money.format(owedToMe, home), color = t.ok, style = MaterialTheme.typography.titleMedium) }
+                if (iOwe > 0) Row(verticalAlignment = Alignment.CenterVertically) { Text("You owe", color = t.tx, modifier = Modifier.weight(1f)); Text("\u2212" + Money.format(iOwe, home), color = t.neg, style = MaterialTheme.typography.titleMedium) }
+            }
             if (plans.isNotEmpty() || inGoals > 0) PCard(gap = 12.dp) {
                 Text("Plans", color = t.mut, style = MaterialTheme.typography.labelLarge)
                 if (inGoals > 0) Row(verticalAlignment = Alignment.CenterVertically) { Text("Set aside in savings goals", color = t.tx, modifier = Modifier.weight(1f)); Text(Money.format(inGoals, home), color = t.ok, style = MaterialTheme.typography.titleMedium) }
@@ -206,7 +228,7 @@ fun NetWorthScreen(vm: MainVm, onBack: () -> Unit) {
                         txt = v.filter { ch -> ch.isDigit() || ch == '.' }.take(10)
                         val d = txt.toDoubleOrNull()
                         rates = if (d != null && d > 0) rates + (c to d) else rates - c
-                        vm.prefs.rates = Rates.toJson(rates)
+                        vm.edit { this.rates = Rates.toJson(rates) }
                     }, "1 $c = how many $home", keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 }
             }

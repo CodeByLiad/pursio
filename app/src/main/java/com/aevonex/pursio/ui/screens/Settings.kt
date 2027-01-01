@@ -44,28 +44,9 @@ fun SettingsScreen(vm: MainVm, section: String?, onOpen: (String) -> Unit, onBac
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var confirmWipe by rememberSaveable { mutableStateOf(false) }
-    var msg by rememberSaveable { mutableStateOf<String?>(null) }
-    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
-        if (uri != null) scope.launch { ctx.contentResolver.openOutputStream(uri)?.use { it.write(vm.csv().toByteArray()) }; msg = "Exported" }
-    }
-    val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch {
-            val text = ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.readText().orEmpty()
-            msg = "Imported ${vm.importCsv(text)} rows"
-        }
-    }
+    val msg by vm.fileMsg.collectAsState()
     var backupAsk by rememberSaveable { mutableStateOf(false) }
-    var backupPw by remember { mutableStateOf<CharArray?>(null) }
-    var restoreBlob by remember { mutableStateOf<ByteArray?>(null) }
-    val backupSave = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-        val pw = backupPw; backupPw = null
-        if (uri != null && pw != null) scope.launch {
-            val bytes = vm.backup(pw); ctx.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }; msg = "Backup saved"
-        }
-    }
-    val restorePick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) restoreBlob = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-    }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { vm.fileMsg.value = null } }
     val titles = mapOf("profile" to "Profile", "currency" to "Currency", "theme" to "Theme", "capture" to "Payment alerts", "reminders" to "Reminders", "data" to "Backup")
     ScreenScaffold(titles[section] ?: "Settings", onBack) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -77,7 +58,7 @@ fun SettingsScreen(vm: MainVm, section: String?, onOpen: (String) -> Unit, onBac
                     NavRow(Icons.Rounded.AutoAwesome, "Ask AI", when (st.aiMode) { "api" -> "Using your ${com.aevonex.pursio.ai.AiProviders.byId(st.aiProvider).label} key"; "local" -> "Model on this phone"; "rules" -> "Built-in rules only"; else -> "Not set up" }, onAi)
                 }
                 PCard(gap = 4.dp) {
-                    ToggleRow("Flexible daily limit", "Within 20% a day, after you approve your first plan", st.autoAdjust) { v -> vm.edit { autoAdjust = v } }
+                    ToggleRow("Flexible daily limit", "Today's limit moves at most 20% from yesterday's", st.autoAdjust) { v -> vm.edit { autoAdjust = v } }
                 }
                 PCard(gap = 4.dp) {
                     NavRow(Icons.Rounded.Sms, "Payment alerts", if (st.captureNotif || st.captureSms) "Reads payment alerts you allow" else "Off") { onOpen("capture") }
@@ -104,7 +85,7 @@ fun SettingsScreen(vm: MainVm, section: String?, onOpen: (String) -> Unit, onBac
                 Text("Profile", color = t.tx, style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
                 val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-                    if (uri != null && AvatarStore.save(ctx, uri)) vm.edit { avatarVersion = System.currentTimeMillis() } else if (uri != null) msg = "Could not use that picture"
+                    if (uri != null && AvatarStore.save(ctx, uri)) vm.edit { avatarVersion = System.currentTimeMillis() } else if (uri != null) vm.fileMsg.value = "Could not use that picture"
                 }
                 Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Avatar(st.profileName, st.avatarVersion, 72.dp)
@@ -129,7 +110,7 @@ fun SettingsScreen(vm: MainVm, section: String?, onOpen: (String) -> Unit, onBac
                 PCard(gap = 0.dp) {
                     all.forEach { (code, name) ->
                         val on = st.currency == code
-                        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = androidx.compose.ui.semantics.Role.RadioButton) { vm.edit { currency = code } }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = androidx.compose.ui.semantics.Role.RadioButton) { if (code != st.currency) vm.edit { currency = code; rates = "{}" } }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(Money.symbol(code).trim(), color = t.priText, style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(48.dp))
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) { Text(name, color = t.tx, style = MaterialTheme.typography.bodyLarge); Text(code, color = t.mut, style = MaterialTheme.typography.bodySmall) }
                             if (on) Icon(Icons.Rounded.CheckCircle, "Selected", tint = t.priText)
@@ -176,10 +157,9 @@ fun SettingsScreen(vm: MainVm, section: String?, onOpen: (String) -> Unit, onBac
             if (section == "data") PCard {
                 Text("Backup", color = t.tx, style = MaterialTheme.typography.titleMedium)
                 NavRow(Icons.Rounded.Lock, "Encrypted backup", "A password-protected file you keep safe") { backupAsk = true }
-                NavRow(Icons.Rounded.Restore, "Restore from backup", "Replaces what is on this phone") { restorePick.launch(arrayOf("*/*")) }
-                NavRow(Icons.Rounded.FileUpload, "Export CSV", "All entries") { export.launch("pursio-export.csv") }
-                NavRow(Icons.Rounded.FileDownload, "Import CSV", "A file in the same format") { import.launch(arrayOf("text/*", "application/csv")) }
-                if (st.demoData) NavRow(Icons.Rounded.DeleteSweep, "Remove sample data", "Keeps your settings") { vm.removeDemo() } else NavRow(Icons.Rounded.Science, "Load sample data", "A month of example spending") { vm.loadDemo() }
+                NavRow(Icons.Rounded.Restore, "Restore from backup", "Replaces what is on this phone") { vm.fileWanted.value = "restore" }
+                NavRow(Icons.Rounded.FileUpload, "Export CSV", "All entries") { vm.fileWanted.value = "export" }
+                NavRow(Icons.Rounded.FileDownload, "Import CSV", "A file in the same format") { vm.fileWanted.value = "import" }
                 NavRow(Icons.Rounded.DeleteForever, "Erase everything", "Cannot be undone") { confirmWipe = true }
                 msg?.let { Text(it, color = t.ok, style = MaterialTheme.typography.bodyMedium) }
             }
@@ -194,19 +174,8 @@ fun SettingsScreen(vm: MainVm, section: String?, onOpen: (String) -> Unit, onBac
                 Field(p2, { p2 = it }, "Repeat password", visual = true, isError = p2.isNotEmpty() && p1 != p2)
             }
         }, confirmButton = {
-            TextButton({ backupPw = p1.toCharArray(); backupAsk = false; backupSave.launch("pursio-backup-${Dates.today()}.pursio") }, enabled = p1.length >= 8 && p1 == p2) { Text("Save file") }
+            TextButton({ vm.askBackup(p1.toCharArray()); backupAsk = false }, enabled = p1.length >= 8 && p1 == p2) { Text("Save file") }
         }, dismissButton = { TextButton({ backupAsk = false }) { Text("Cancel") } })
-    }
-    restoreBlob?.let { blob ->
-        var pw by remember { mutableStateOf("") }; var wrong by remember { mutableStateOf(false) }
-        AlertDialog(onDismissRequest = { restoreBlob = null }, title = { Text("Restore backup?") }, text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Everything on this phone is replaced by the backup. This cannot be undone.", style = MaterialTheme.typography.bodyMedium)
-                Field(pw, { pw = it; wrong = false }, "Backup password", visual = true, isError = wrong, supporting = if (wrong) "Wrong password, or not a Pursio backup" else null)
-            }
-        }, confirmButton = {
-            TextButton({ scope.launch { if (vm.restore(blob, pw.toCharArray())) { restoreBlob = null; msg = "Restored" } else wrong = true } }, enabled = pw.isNotEmpty()) { Text("Restore", color = t.warn) }
-        }, dismissButton = { TextButton({ restoreBlob = null }) { Text("Cancel") } })
     }
     if (confirmWipe) AlertDialog(onDismissRequest = { confirmWipe = false }, title = { Text("Erase everything?") },
         text = { Text("All accounts, entries, budgets and goals on this phone will be deleted. This cannot be undone.") },
@@ -217,9 +186,11 @@ fun SettingsScreen(vm: MainVm, section: String?, onOpen: (String) -> Unit, onBac
 @Composable
 fun PrivacyScreen(onBack: () -> Unit) {
     val t = PT.c
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val version = remember { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }
     ScreenScaffold("Privacy policy", onBack) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("Pursio by Aevonex \u00B7 Version 0.3 \u00B7 Updated 17 December 2026", color = t.mut, style = MaterialTheme.typography.bodySmall)
+            Text("Pursio by Aevonex \u00B7 Version $version \u00B7 Updated 1 January 2027", color = t.mut, style = MaterialTheme.typography.bodySmall)
             Spacer(Modifier.height(4.dp))
             Text("The short version: your money data stays on your phone. Aevonex has no server, no accounts and no analytics for Pursio, so we cannot see your data.", color = t.tx, style = MaterialTheme.typography.bodyLarge)
             listOf(
@@ -229,9 +200,9 @@ fun PrivacyScreen(onBack: () -> Unit) {
                 "App lock" to "A PIN you choose, optionally with fingerprint or face. The PIN is stored as a salted hash. After five wrong tries the lock makes you wait. While the lock is on, Pursio hides its content from screenshots and the recent-apps view.",
                 "Backups and exports" to "An encrypted backup is a file protected by a password only you know. If you lose the password, nobody can recover it, including Aevonex. A CSV export is plain text: keep it somewhere safe. Pursio only writes these files where you choose.",
                 "Sharing" to "Split summaries are shared only when you tap Share, through the app you pick. The people in a split group do not need Pursio and are stored only as names on your phone.",
-                "Your control" to "You can export your data, restore from a backup, remove sample data, or erase everything from Settings at any time. Erasing also removes your AI key. Uninstalling Pursio removes the rest.",
+                "Your control" to "You can export your data, restore from a backup, or erase everything from Settings at any time. Erasing also removes your AI key. Uninstalling Pursio removes the rest.",
                 "Children" to "Pursio does not collect personal information from anyone, children included.",
-                "Changes and contact" to "If this policy changes, the new version ships inside the app and the date above changes. Pursio is open source under GPLv3, so you can read exactly what it does. A contact address will be added before the first public release.",
+                "Changes and contact" to "If this policy changes, the new version ships inside the app and the date above changes. Pursio is open source under GPLv3, so you can read exactly what it does. To ask a question or report a problem, open an issue at github.com/CodeByLiad/pursio.",
             ).forEach { (h, b) -> PCard { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(h, color = t.tx, style = MaterialTheme.typography.titleMedium)
                 b.split("\n").forEach { Text(it, color = t.mut, style = MaterialTheme.typography.bodyMedium) }

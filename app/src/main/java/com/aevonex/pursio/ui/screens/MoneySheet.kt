@@ -28,7 +28,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -39,6 +41,7 @@ import com.aevonex.pursio.core.Money
 import com.aevonex.pursio.data.RecurringE
 import com.aevonex.pursio.data.TxnE
 import com.aevonex.pursio.data.newId
+import com.aevonex.pursio.engine.Calc
 import com.aevonex.pursio.ui.components.*
 import com.aevonex.pursio.ui.theme.PT
 
@@ -51,11 +54,16 @@ fun MoneySheet(vm: MainVm, editId: String, onSaved: (TxnE) -> Unit, onDismiss: (
     val t = PT.c
     val cats by vm.categories.collectAsState(); val accts by vm.accounts.collectAsState()
     val h by vm.homeShown.collectAsState()
-    val cur = vm.settings.value.currency
-    val existing = remember(editId) { vm.allTxns.value.firstOrNull { it.id == editId } }
-    val isTransfer = existing?.kind == "transfer_out"
-    var kind by rememberSaveable { mutableStateOf(when (existing?.kind) { "income" -> "income"; "transfer_out" -> "transfer"; else -> "expense" }) }
-    var amount by rememberSaveable { mutableStateOf(existing?.let { Money.plain(it.amountMinor, cur) } ?: "") }
+    val home = vm.settings.value.currency
+    val everyAccount by vm.everyAccount.collectAsState()
+    // Opening the receiving side of a transfer opens the transfer itself.
+    val existing = remember(editId) {
+        val all = vm.allTxns.value
+        all.firstOrNull { it.id == editId }?.let { row -> if (row.id.endsWith("-in")) all.firstOrNull { it.id == row.id.removeSuffix("-in") } ?: row else row }
+    }
+    val isTransfer = existing?.kind?.startsWith("transfer") == true
+    var kind by rememberSaveable { mutableStateOf(when (existing?.kind) { "income" -> "income"; "transfer_out", "transfer_in" -> "transfer"; else -> if (editId.isEmpty()) vm.newKind.also { vm.newKind = "expense" } else "expense" }) }
+    var amount by rememberSaveable { mutableStateOf(existing?.let { e -> Money.plain(e.amountMinor, vm.everyAccount.value.firstOrNull { it.id == e.accountId }?.currency ?: home) } ?: "") }
     var merchant by rememberSaveable { mutableStateOf(existing?.merchant ?: "") }
     var note by rememberSaveable { mutableStateOf(existing?.note ?: "") }
     var tag by rememberSaveable { mutableStateOf(vm.categories.value.firstOrNull { it.id == existing?.categoryId }?.name ?: "") }
@@ -64,9 +72,13 @@ fun MoneySheet(vm: MainVm, editId: String, onSaved: (TxnE) -> Unit, onDismiss: (
     var at by rememberSaveable { mutableStateOf(existing?.occurredAt ?: System.currentTimeMillis()) }
     var confirmDel by rememberSaveable { mutableStateOf(false) }
     var repeat by rememberSaveable { mutableStateOf(false) }
-    val parsed = Money.parse(amount, cur)
     // A new entry starts on the account you used last.
     val from = acct ?: (if (existing == null) vm.prefs.lastAccountId?.takeIf { id -> accts.any { it.id == id } } else null) ?: accts.firstOrNull()?.id
+    // Amounts are written in the chosen account's own currency.
+    val cur = everyAccount.firstOrNull { it.id == from }?.currency ?: home
+    val parsed = Calc.eval(amount, cur)
+    // The field keeps its own cursor, so a sign added by a button must move it to the end.
+    var field by remember { mutableStateOf(TextFieldValue(amount, TextRange(amount.length))) }
     // A transfer moves the same amount, so it only works between accounts in the same currency.
     val fromCur = accts.firstOrNull { it.id == from }?.currency
     val toOptions = accts.filter { it.id != from && it.currency == fromCur }
@@ -79,6 +91,15 @@ fun MoneySheet(vm: MainVm, editId: String, onSaved: (TxnE) -> Unit, onDismiss: (
     val focus = remember { FocusRequester() }
     // A new entry starts with the keyboard up; the short wait lets the sheet finish sliding in.
     if (existing == null) LaunchedEffect(Unit) { kotlinx.coroutines.delay(300); runCatching { focus.requestFocus() } }
+
+    // A name you have paid before brings its tag with it, unless you have typed one yourself.
+    var autoTag by rememberSaveable { mutableStateOf("") }
+    if (existing == null) LaunchedEffect(merchant, kind) {
+        if (kind == "transfer" || (tag.isNotEmpty() && tag != autoTag)) return@LaunchedEffect
+        val last = vm.allTxns.value.firstOrNull { it.categoryId != null && it.kind == kind && it.merchant.equals(merchant.trim(), true) && merchant.isNotBlank() }?.categoryId
+        autoTag = cats.firstOrNull { it.id == last }?.name ?: ""
+        tag = autoTag
+    }
 
     fun save() {
         val tagId = if (kind == "transfer") null else vm.tagId(tag, tagKind)
@@ -121,14 +142,27 @@ fun MoneySheet(vm: MainVm, editId: String, onSaved: (TxnE) -> Unit, onDismiss: (
                 val ink = if (parsed != null && parsed > 0) t.priText else t.mut
                 Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.Bottom) {
                     Text(cur, color = ink, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(end = 8.dp, bottom = 10.dp))
-                    BasicTextField(amount, { v -> amount = v.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(14) }, singleLine = true,
+                    BasicTextField(field, { v ->
+                            val clean = v.text.filter { c -> c.isDigit() || c == '.' || c == ',' || c in Calc.OPERATORS }.take(30)
+                            field = if (clean == v.text) v else TextFieldValue(clean, TextRange(clean.length)); amount = clean
+                        }, singleLine = true,
                         textStyle = TextStyle(color = ink, fontFamily = MaterialTheme.typography.bodyLarge.fontFamily, fontSize = 56.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), cursorBrush = SolidColor(t.pri),
                         modifier = Modifier.width(IntrinsicSize.Min).widthIn(min = 36.dp).focusRequester(focus).semantics { contentDescription = "Amount in $cur" },
                         decorationBox = { inner -> Box { if (amount.isEmpty()) Text("0", color = t.mut.copy(alpha = .6f), fontSize = 56.sp, fontWeight = FontWeight.ExtraBold); inner() } })
                 }
-                if (amount.isNotEmpty() && parsed == null) Text("Use up to ${Money.digits(cur)} decimals", color = t.warn, style = MaterialTheme.typography.bodySmall)
-                if (existing == null && kind == "expense" && !repeat && h.plan != null && parsed != null && parsed > 0) {
+                val isSum = amount.any { it in Calc.OPERATORS }
+                if (amount.isNotEmpty() && parsed == null) Text(if (isSum) "Finish the sum" else "Use up to ${Money.digits(cur)} decimals", color = t.warn, style = MaterialTheme.typography.bodySmall)
+                if (isSum && parsed != null) Text("= ${Money.format(parsed, cur)}", color = t.tx, style = MaterialTheme.typography.titleMedium)
+                // The number keyboard has no signs, so they sit here once there is something to add to.
+                if (amount.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Calc.OPERATORS.forEach { op ->
+                        val name = when (op) { '+' -> "Plus"; '\u2212' -> "Minus"; '\u00D7' -> "Times"; else -> "Divide by" }
+                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(t.surf).clickable(role = Role.Button) { amount = Calc.append(amount, op); field = TextFieldValue(amount, TextRange(amount.length)) }.semantics { contentDescription = name },
+                            contentAlignment = Alignment.Center) { Text(op.toString(), color = t.tx, style = MaterialTheme.typography.titleLarge) }
+                    }
+                }
+                if (existing == null && kind == "expense" && cur == home && !repeat && h.plan != null && parsed != null && parsed > 0) {
                     val after = h.canSpendMinor - parsed
                     Text(if (after >= 0) "Leaves ${Money.format(after, cur)} today" else "${Money.format(-after, cur)} over today",
                         color = if (after >= 0) t.mut else t.warn, style = MaterialTheme.typography.labelLarge)

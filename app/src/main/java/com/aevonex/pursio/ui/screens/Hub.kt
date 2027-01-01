@@ -2,6 +2,10 @@
 
 package com.aevonex.pursio.ui.screens
 
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -66,6 +70,11 @@ fun BillsScreen(vm: MainVm, onBack: () -> Unit, onBill: (String?) -> Unit, onPla
     val total = dueRows.size + doneRows.size
     val paidSum = doneRows.filter { !it.skipped }.sumOf { it.amount }
     val leftSum = dueRows.sumOf { it.amount }
+    var calendar by rememberSaveable { mutableStateOf(false) }
+    var picked by rememberSaveable { mutableStateOf<Int?>(null) }
+    val thisMonth = (dueRows + doneRows).filter { java.time.YearMonth.from(it.date) == ym }
+    val shownDue = dueRows.filter { !calendar || picked == null || (java.time.YearMonth.from(it.date) == ym && it.date.dayOfMonth == picked) }
+    val shownDone = doneRows.filter { !calendar || picked == null || (java.time.YearMonth.from(it.date) == ym && it.date.dayOfMonth == picked) }
     ScreenScaffold("Bills", onBack) {
     LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Left to pay and paid so far, side by side with one bar under them (Copilot, Plum).
@@ -75,8 +84,14 @@ fun BillsScreen(vm: MainVm, onBack: () -> Unit, onBill: (String?) -> Unit, onPla
                 if (total > 0) paidSum.toFloat() / (paidSum + leftSum).coerceAtLeast(1L) else null)
         }
         if (total == 0) item { EmptyState("No bills yet", "Add rent, internet, a phone plan or an EMI and Pursio keeps track of what is due.", "New bill") { onBill(null) } }
-        if (dueRows.isNotEmpty()) item { SectionLabel("Still to pay") }
-        items(dueRows, key = { it.key }) { r ->
+        if (total > 0) item {
+            Row { Spacer(Modifier.weight(1f)); TextAction(if (calendar) "Hide calendar" else "Show calendar") { calendar = !calendar; picked = null } }
+            if (calendar) BillCalendar(ym, today.dayOfMonth, thisMonth.filter { r -> dueRows.any { it.key == r.key } }.map { it.date.dayOfMonth }.toSet(),
+                thisMonth.filter { r -> doneRows.any { it.key == r.key } }.map { it.date.dayOfMonth }.toSet(), picked) { d -> picked = if (picked == d) null else d }
+        }
+        if (calendar && picked != null && shownDue.isEmpty() && shownDone.isEmpty()) item { Text("Nothing due on the ${Dates.ordinal(picked!!)}.", color = t.mut) }
+        if (shownDue.isNotEmpty()) item { SectionLabel("Still to pay") }
+        items(shownDue, key = { it.key }) { r ->
             val diff = java.time.temporal.ChronoUnit.DAYS.between(today, r.date).toInt()
             val late = diff < 0
             var menu by remember { mutableStateOf(false) }
@@ -104,8 +119,8 @@ fun BillsScreen(vm: MainVm, onBack: () -> Unit, onBill: (String?) -> Unit, onPla
                 }
             }
         }
-        if (doneRows.isNotEmpty()) item { SectionLabel("Done this month") }
-        items(doneRows, key = { "d" + it.key }) { r ->
+        if (shownDone.isNotEmpty()) item { SectionLabel("Done this month") }
+        items(shownDone, key = { "d" + it.key }) { r ->
             PCard(onClick = { if (r.bill != null) onBill(r.bill.id) else onPlan(r.plan!!.id) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     DayBadge(r.date.dayOfMonth, false, muted = true)
@@ -124,6 +139,32 @@ fun BillsScreen(vm: MainVm, onBack: () -> Unit, onBill: (String?) -> Unit, onPla
         }
     }
     BottomAction("New bill") { onBill(null) }
+    }
+}
+
+/** This month at a glance: a dot under each day something is due, filled while it is still unpaid. */
+@Composable
+private fun BillCalendar(month: java.time.YearMonth, today: Int, due: Set<Int>, done: Set<Int>, picked: Int?, onPick: (Int) -> Unit) {
+    val t = PT.c
+    val cells: List<Int?> = List(month.atDay(1).dayOfWeek.value - 1) { null } + (1..month.lengthOfMonth()).toList()
+    PCard(gap = 4.dp) {
+        Row { listOf("M", "T", "W", "T", "F", "S", "S").forEach { Text(it, color = t.mut, style = MaterialTheme.typography.labelMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f)) } }
+        cells.chunked(7).forEach { week ->
+            Row {
+                (0 until 7).forEach { i ->
+                    val d = week.getOrNull(i)
+                    if (d == null) Spacer(Modifier.weight(1f)) else {
+                        val state = if (d in due) ", bill due" else if (d in done) ", bill paid" else ""
+                        Column(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).background(if (picked == d) t.pri.copy(alpha = .18f) else androidx.compose.ui.graphics.Color.Transparent)
+                            .clickable(role = androidx.compose.ui.semantics.Role.Button) { onPick(d) }.semantics { contentDescription = "Day $d$state" },
+                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Text(d.toString(), color = if (d == today) t.priText else t.tx, fontWeight = if (d == today) androidx.compose.ui.text.font.FontWeight.ExtraBold else null, style = MaterialTheme.typography.bodyMedium)
+                            Box(Modifier.size(6.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (d in due) t.warn else if (d in done) t.line else androidx.compose.ui.graphics.Color.Transparent))
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -235,6 +276,11 @@ fun DebtScreen(vm: MainVm, id: String, onDone: () -> Unit) {
     var amt by rememberSaveable { mutableStateOf(d?.let { Money.plain(it.amountMinor, cur) } ?: "") }
     var due by rememberSaveable { mutableStateOf(d?.dueDate) }
     var payDialog by rememberSaveable { mutableStateOf(false) }
+    // Which account the money moves through; none means only the debt is recorded.
+    val accounts by vm.accounts.collectAsState()
+    val homeAccounts = accounts.filter { it.currency == cur }
+    var from by rememberSaveable { mutableStateOf<String?>(null) }
+    var payAll by rememberSaveable { mutableStateOf(false) }
     var confirmDel by rememberSaveable { mutableStateOf(false) }
     val av = Money.parse(amt, cur)
     val pays = allPays.filter { it.debtId == id }
@@ -247,13 +293,16 @@ fun DebtScreen(vm: MainVm, id: String, onDone: () -> Unit) {
                 SegPills(listOf("lent" to "I lent money", "borrowed" to "I borrowed"), dir) { dir = it }
                 AmountHero(amt, { amt = it }, cur, if (dir == "lent") "They owe you" else "You owe them", if (dir == "lent") t.ok else t.neg, error = if (amt.isNotEmpty() && (av == null || av <= 0)) "Use a positive number" else null)
                 FormCard("Who") { Field(who, { who = it }, "Person's name", leading = Icons.Rounded.Person) }
+                if (d == null && homeAccounts.isNotEmpty()) FormCard(if (dir == "lent") "Take it from" else "Put it into") {
+                    AccountChips(homeAccounts, from) { from = it }
+                }
                 FormCard("Pay back by (optional)") {
                     DateField("Pay back on", due?.let { Dates.toDate(it) }, { d -> due = Dates.fromPickerMillis(d.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()) }, empty = "No date", onClear = { due = null })
                 }
             }
             Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).navigationBarsPadding().imePadding()) {
                 PrimaryButton(if (d == null) "Save" else "Save changes", {
-                    vm.saveDebt((d ?: DebtE(person = "", direction = dir, amountMinor = 0)).copy(person = who.trim(), direction = dir, amountMinor = av!!, dueDate = due, settled = d?.settled == true && av <= paidSum))
+                    vm.saveDebt((d ?: DebtE(person = "", direction = dir, amountMinor = 0)).copy(person = who.trim(), direction = dir, amountMinor = av!!, dueDate = due, settled = d?.settled == true && av <= paidSum), if (d == null) from else null)
                     if (d == null) onDone() else editing = false
                 }, enabled = who.isNotBlank() && av != null && av > 0)
             }
@@ -265,14 +314,16 @@ fun DebtScreen(vm: MainVm, id: String, onDone: () -> Unit) {
                     Text(Money.format(remaining, cur), color = if (d.settled) t.ok else if (lent) t.ok else t.neg, style = MaterialTheme.typography.displayLarge.copy(fontSize = 48.sp))
                     Meter(if (d.settled) d.amountMinor else paidSum, d.amountMinor, good = true)
                     Text("${Money.format(if (d.settled) d.amountMinor else paidSum, cur)} of ${Money.format(d.amountMinor, cur)} paid back" + (d.dueDate?.let { " \u00B7 due ${shortDate(Dates.toDate(it))}" } ?: ""), color = t.mut, style = MaterialTheme.typography.bodyMedium)
-                    if (!d.settled) { TonalButton(if (lent) "Add payment" else "Add payment", Icons.Rounded.Add, { payDialog = true }); TextAction("Mark as fully paid") { vm.payDebt(d, remaining) } }
+                    if (!d.settled) { TonalButton("Add payment", Icons.Rounded.Add, { payAll = false; payDialog = true }); TextAction("Mark as fully paid") { payAll = true; payDialog = true } }
                     else TextAction("Reopen") { vm.saveDebt(d.copy(settled = false)) }
                 }
                 if (pays.isNotEmpty()) FormCard("Payments") {
                     pays.forEach { p ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) { Text(Money.format(p.amountMinor, cur), color = t.tx, style = MaterialTheme.typography.titleMedium); Text(shortDate(Dates.toDate(p.occurredAt)), color = t.mut, style = MaterialTheme.typography.bodySmall) }
-                            TextAction("Remove") { vm.removeDebtPayment(d, p.id) }
+                            var confirm by remember(p.id) { mutableStateOf(false) }
+                            TextAction("Remove") { confirm = true }
+                            if (confirm) ConfirmDialog("Remove this payment?", "${Money.format(p.amountMinor, cur)} becomes owed again.", "Remove", { confirm = false }) { vm.removeDebtPayment(d, p.id) }
                         }
                     }
                 }
@@ -280,7 +331,20 @@ fun DebtScreen(vm: MainVm, id: String, onDone: () -> Unit) {
             }
         }
     }
-    if (payDialog && d != null) AmountDialog("Payment amount", cur, null, { payDialog = false }) { v -> if (v > 0) vm.payDebt(d, v.coerceAtMost(remaining)); payDialog = false }
+    if (payDialog && d != null) {
+        var text by rememberSaveable { mutableStateOf(if (payAll) Money.plain(remaining, cur) else "") }
+        val v = Money.parse(text, cur)
+        AlertDialog(onDismissRequest = { payDialog = false }, title = { Text("Payment") }, text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Field(text, { text = it }, "Amount", keyboard = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal))
+                if (homeAccounts.isNotEmpty()) {
+                    Text(if (d.direction == "lent") "Put it into" else "Take it from", style = MaterialTheme.typography.labelLarge)
+                    AccountChips(homeAccounts, from) { from = it }
+                }
+            }
+        }, confirmButton = { TextButton({ vm.payDebt(d, v!!.coerceAtMost(remaining), from); payDialog = false }, enabled = v != null && v > 0) { Text("Save") } },
+            dismissButton = { TextButton({ payDialog = false }) { Text("Cancel") } })
+    }
     if (confirmDel && d != null) AlertDialog(onDismissRequest = { confirmDel = false }, title = { Text("Delete this entry?") }, text = { Text("${d.person} and its payment history are removed.") },
         confirmButton = { TextButton({ vm.deleteDebt(d.id); confirmDel = false; onDone() }) { Text("Delete", color = t.warn) } },
         dismissButton = { TextButton({ confirmDel = false }) { Text("Cancel") } })
@@ -326,7 +390,9 @@ fun MoreScreen(vm: MainVm, onBack: () -> Unit, go: (String) -> Unit) {
             items(items, key = { it.second }) { (name, route) ->
                 PCard(onClick = { go(route) }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        LetterCoin(name)
+                        Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(t.pri.copy(alpha = .12f)), contentAlignment = Alignment.Center) {
+                            Icon(featureIcon(route), null, tint = t.priText, modifier = Modifier.size(22.dp))
+                        }
                         Spacer(Modifier.width(12.dp))
                         Text(name, color = t.tx, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                         if (route == "review" && rev.isNotEmpty()) Text("${rev.size} waiting", color = t.mut, style = MaterialTheme.typography.bodySmall)
@@ -336,4 +402,31 @@ fun MoreScreen(vm: MainVm, onBack: () -> Unit, go: (String) -> Unit) {
             }
         }
     }
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun AccountChips(accounts: List<com.aevonex.pursio.data.AccountE>, chosen: String?, onPick: (String?) -> Unit) {
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        com.aevonex.pursio.ui.components.Chip(chosen == null, { onPick(null) }, { Text("No account") })
+        accounts.forEach { a -> com.aevonex.pursio.ui.components.Chip(chosen == a.id, { onPick(a.id) }, { Text(a.name) }) }
+    }
+}
+
+private fun featureIcon(route: String) = when (route) {
+    "accounts" -> Icons.Rounded.AccountBalanceWallet
+    "txns" -> Icons.Rounded.ReceiptLong
+    "bills" -> Icons.Rounded.Receipt
+    "plans" -> Icons.Rounded.AccountBalance
+    "repeating" -> Icons.Rounded.Repeat
+    "debts" -> Icons.Rounded.Handshake
+    "split" -> Icons.Rounded.Group
+    "budgets" -> Icons.Rounded.PieChart
+    "savings" -> Icons.Rounded.Savings
+    "categories" -> Icons.Rounded.Sell
+    "networth" -> Icons.Rounded.TrendingUp
+    "reports" -> Icons.Rounded.BarChart
+    "review" -> Icons.Rounded.Inbox
+    "ai" -> Icons.Rounded.AutoAwesome
+    else -> Icons.Rounded.Settings
 }

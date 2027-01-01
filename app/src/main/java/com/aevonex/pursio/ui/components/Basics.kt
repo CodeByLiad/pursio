@@ -367,3 +367,24 @@ fun FormSheet(title: String, action: String, enabled: Boolean, onDismiss: () -> 
         }
     }
 }
+
+/** A line that says what just happened, with the way back. */
+@Composable
+fun UndoBar(message: String, onUndo: () -> Unit, modifier: Modifier = Modifier) {
+    val t = PT.c
+    Row(
+        modifier.statusBarsPadding().padding(12.dp).fillMaxWidth().clip(SmallShape).background(t.snackBg).heightIn(min = 52.dp).padding(start = 16.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(message, color = t.snackTx, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+        TextAction("Undo", t.snackTx, onUndo)
+    }
+}
+
+/** Asked before anything is removed that cannot be typed back in a moment. */
+@Composable
+fun ConfirmDialog(title: String, text: String, action: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(title) }, text = { Text(text) },
+        confirmButton = { TextButton({ onDismiss(); onConfirm() }) { Text(action) } },
+        dismissButton = { TextButton(onDismiss) { Text("Cancel") } })
+}

@@ -8,6 +8,7 @@ import com.aevonex.pursio.ai.aiData
 import com.aevonex.pursio.core.Dates
 import com.aevonex.pursio.core.Money
 import com.aevonex.pursio.data.*
+import com.aevonex.pursio.engine.Period
 import com.aevonex.pursio.engine.BudgetEngine
 import com.aevonex.pursio.engine.Plan
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -19,12 +20,14 @@ import com.aevonex.pursio.engine.isFixedCost
 
 data class Settings(
     val onboarded: Boolean, val currency: String, val themeFamily: String, val themeMode: String,
-    val autoAdjust: Boolean, val planApproved: Boolean, val demoData: Boolean,
+    val autoAdjust: Boolean,
     val aiMode: String, val aiBaseUrl: String, val aiModel: String, val hasApiKey: Boolean,
     val lockEnabled: Boolean, val biometric: Boolean, val lockAfterSec: Int,
     val captureNotif: Boolean = false, val captureSms: Boolean = false, val autoAdd: Boolean = true, val billReminders: Boolean = false,
     val profileName: String = "", val aiProvider: String = "openai", val reminderDays: Int = 2, val reminderMinute: Int = 540, val avatarVersion: Long = 0L,
     val goalNudge: Boolean = false, val goalNudgeMinute: Int = 1230,
+    val rates: String = "{}",
+    val budgetDay: Int = 1,
 )
 
 data class HomeState(
@@ -42,10 +45,10 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     private val _settings = MutableStateFlow(read())
     val settings: StateFlow<Settings> = _settings
     private fun read() = Settings(
-        prefs.onboarded, prefs.currency, prefs.themeFamily, prefs.themeMode, prefs.autoAdjust, prefs.planApproved,
-        prefs.demoData, prefs.aiMode, prefs.aiBaseUrl, prefs.aiModel, secrets.hasApiKey(), prefs.lockEnabled, prefs.biometric, prefs.lockAfterSec, prefs.captureNotif, prefs.captureSms, prefs.autoAdd, prefs.billReminders,
+        prefs.onboarded, prefs.currency, prefs.themeFamily, prefs.themeMode, prefs.autoAdjust,
+        prefs.aiMode, prefs.aiBaseUrl, prefs.aiModel, secrets.hasApiKey(), prefs.lockEnabled, prefs.biometric, prefs.lockAfterSec, prefs.captureNotif, prefs.captureSms, prefs.autoAdd, prefs.billReminders,
         prefs.profileName, prefs.aiProvider, prefs.reminderDays, prefs.reminderMinute, prefs.avatarVersion,
-        prefs.goalNudge, prefs.goalNudgeMinute,
+        prefs.goalNudge, prefs.goalNudgeMinute, prefs.rates, prefs.budgetDay,
     )
     fun refreshSettings() { _settings.value = read() }
     fun edit(block: Prefs.() -> Unit) { prefs.block(); refreshSettings() }
@@ -73,6 +76,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     fun skipRepeat(r: com.aevonex.pursio.data.RecurringE, due: java.time.LocalDate) = viewModelScope.launch { repo.skipRecurring(r, due) }
     fun snoozeRepeat(r: com.aevonex.pursio.data.RecurringE) = viewModelScope.launch { repo.snoozeRecurring(r, com.aevonex.pursio.core.Dates.today()) }
     val accounts = repo.accounts.keep(emptyList())
+    val everyAccount = repo.everyAccount.keep(emptyList())
     val categories = repo.categories.keep(emptyList())
     val allTxns = repo.allTxns.keep(emptyList())
     val budgets = repo.budgets.keep(emptyList())
@@ -90,11 +94,13 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     val moneySheet = MutableStateFlow<String?>(null)
     /** The add or edit screen shown as a sheet, as its route ("bill/new", "goal/<id>"); null when closed. */
     val editSheet = MutableStateFlow<String?>(null)
+    /** The tab a new entry opens on. */
+    var newKind = "expense"
     /** The entry just added, so Home can offer to undo it. */
     val lastSaved = MutableStateFlow<TxnE?>(null)
     /** Set by the + on the Accounts row, so the screen opens with its form showing. */
     var openAddAccount = false
-    fun payDebt(d: DebtE, minor: Long) = viewModelScope.launch { repo.payDebt(d, minor, debtPayments.value.filter { it.debtId == d.id }.sumOf { it.amountMinor }) }
+    fun payDebt(d: DebtE, minor: Long, accountId: String? = null) = viewModelScope.launch { repo.payDebt(d, minor, debtPayments.value.filter { it.debtId == d.id }.sumOf { it.amountMinor }, accountId = accountId) }
     fun removeDebtPayment(d: DebtE, id: String) = viewModelScope.launch { repo.removeDebtPayment(d, id) }
     fun saveCategory(c: CategoryE) = viewModelScope.launch { repo.saveCategory(c) }
     /** The id of the tag typed as [name], making it if nobody has it yet. Null when nothing was typed. */
@@ -107,7 +113,10 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         return c.id
     }
     fun deleteCategory(id: String) = viewModelScope.launch { repo.deleteCategory(id) }
-    fun archiveAccount(id: String) = viewModelScope.launch { repo.archiveAccount(id) }
+    fun archiveAccount(a: AccountE) = viewModelScope.launch {
+        repo.archiveAccount(a.id)
+        offerUndo("${a.name} archived") { repo.saveAccount(a.copy(archived = false)) }
+    }
     val currentChat = MutableStateFlow(prefs.lastChatId)
     fun openChat(id: String) { prefs.lastChatId = id; currentChat.value = id }
     fun startBlankChat() = openChat("")
@@ -213,7 +222,8 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         val month = MutableStateFlow(YearMonth.now())
     val monthTxns = month.flatMapLatest { repo.monthTxns(it) }.keep(emptyList())
     /** The month that is happening now, for Plan. Reports can page `month` elsewhere without touching this. */
-    val thisMonthTxns = combine(allTxns, dayTick) { l, _ -> val ym = YearMonth.now(); l.filter { YearMonth.from(Dates.toDate(it.occurredAt)) == ym } }.keep(emptyList())
+    /** Entries in the running budget month, which may not start on the 1st. */
+    val thisMonthTxns = combine(allTxns, dayTick, settings) { l, _, st -> val p = Period.of(Dates.today(), st.budgetDay); l.filter { Dates.toDate(it.occurredAt) in p } }.keep(emptyList())
 
     /** Balance per account: opening plus income and transfers in, minus expenses and transfers out. */
     val balances = combine(accounts, allTxns) { a, t ->
@@ -227,16 +237,16 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     // Read straight from the database, not the StateFlows above: those start out empty, which drew a full
     // pouch with no due slips for a moment at launch and then shrank it.
     private val dueRead = combine(repo.bills, repo.instalments, repo.debts, repo.recurring) { _, _, _, _ -> }
-    val home: StateFlow<HomeState> = combine(combine(repo.allTxns, dueRead) { l, _ -> l }, repo.budgets, settings, reviews, dayTick) { txns, bs, st, rv, _ ->
-        val today = Dates.today(); val ym = YearMonth.from(today)
-        val inMonth = txns.filter { it.kind == "expense" && !isFixedCost(it) && Dates.toDate(it.occurredAt).let { d -> YearMonth.from(d) == ym } }
+    val home: StateFlow<HomeState> = combine(combine(repo.allTxns, repo.everyAccount, dueRead) { l, a, _ -> l to a }, repo.budgets, settings, reviews, dayTick) { (txns, accts), bs, st, rv, _ ->
+        val today = Dates.today(); val period = Period.of(today, st.budgetDay)
+        val inMonth = com.aevonex.pursio.engine.inHome(txns, accts, st.currency, com.aevonex.pursio.engine.Rates.parse(st.rates)).filter { it.kind == "expense" && !isFixedCost(it) && Dates.toDate(it.occurredAt).let { d -> d in period } }
         val spent = inMonth.sumOf { it.amountMinor }
         val spentToday = inMonth.filter { Dates.toDate(it.occurredAt) == today }.sumOf { it.amountMinor }
         val budget = bs.firstOrNull { it.categoryId == null }?.limitMinor
-        val plan = budget?.let { BudgetEngine.plan(it, spent, spentToday, today.dayOfMonth, ym.lengthOfMonth()) }
-        val daily = (1..today.dayOfMonth).map { d -> inMonth.filter { Dates.toDate(it.occurredAt).dayOfMonth == d }.sumOf { it.amountMinor } }
+        val plan = budget?.let { BudgetEngine.plan(it, spent, spentToday, period.dayOf(today), period.days) }
+        val daily = (1..period.dayOf(today)).map { d -> inMonth.filter { period.dayOf(Dates.toDate(it.occurredAt)) == d }.sumOf { it.amountMinor } }
         HomeState(plan, plan?.dailyLimitMinor ?: 0, plan?.canSpendTodayMinor ?: 0, null, daily,
-            txns.filter { it.kind != "transfer_in" || GoalStamps.isGoalTxn(it.id) }.take(5), rv.size, st.currency, loaded = true)
+            txns.filter { it.kind != "transfer_in" || GoalStamps.isGoalTxn(it.id) || com.aevonex.pursio.engine.DebtRows.isDebtTxn(it.id) }.take(5), rv.size, st.currency, loaded = true)
     }.keep(HomeState(null, 0, 0, null, emptyList(), emptyList(), 0, "USD"))
 
     /** Applies the 20% rule and stores the snapshot, producing what the headline shows. */
@@ -274,15 +284,16 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         limits.forEach { (id, minor) -> repo.setCategoryBudget(id, minor, old) }
         old.mapNotNull { it.categoryId }.filter { it !in limits }.forEach { repo.setCategoryBudget(it, 0, old) }
     }
-    fun approvePlan() { edit { planApproved = true } }
     fun saveGoal(g: GoalE) = viewModelScope.launch { repo.saveGoal(g) }
     fun saveInstalment(i: com.aevonex.pursio.data.InstalmentE) = viewModelScope.launch { repo.saveInstalment(i) }
     fun deleteInstalment(id: String) = viewModelScope.launch { repo.deleteInstalment(id) }
     /** Counts one more instalment as paid. An EMI also becomes an expense today, so the budget sees it; DPS and FDR are savings and are not spending. */
     fun payInstalment(i: com.aevonex.pursio.data.InstalmentE) = viewModelScope.launch {
         if (i.paid >= i.months) return@launch
+        val txnId = "fix:" + newId()
         repo.saveInstalment(i.copy(paid = i.paid + 1, lastPaidMonth = Dates.ymKey(Dates.today())))
-        if (i.kind == "emi") payFrom(i.accountId)?.let { repo.addTxn(TxnE(id = "fix:" + newId(), accountId = it.id, kind = "expense", amountMinor = i.amountMinor, categoryId = null, merchant = i.name, note = "Instalment ${i.paid + 1} of ${i.months}", occurredAt = System.currentTimeMillis(), source = "manual")) }
+        if (i.kind == "emi") payFrom(i.accountId)?.let { repo.addTxn(TxnE(id = txnId, accountId = it.id, kind = "expense", amountMinor = i.amountMinor, categoryId = null, merchant = i.name, note = "Instalment ${i.paid + 1} of ${i.months}", occurredAt = System.currentTimeMillis(), source = "manual")) }
+        offerUndo("${i.name} marked paid") { repo.unpayInstalment(i, txnId) }
     }
     fun deleteGoal(id: String) = viewModelScope.launch { repo.deleteGoal(id) }
     /** The goal that has just been reached, while its celebration is on screen. */
@@ -298,23 +309,76 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     fun saveBill(b: BillE) = viewModelScope.launch { repo.saveBill(b) }
     fun deleteBill(id: String) = viewModelScope.launch { repo.deleteBill(id) }
     val billEvents = repo.billEvents.keep(emptyList())
-    fun skipBill(b: BillE) = viewModelScope.launch { repo.skipBill(b) }
+    /** The last thing that can still be taken back, shown as a bar for a few seconds. */
+    data class Undo(val message: String, val run: suspend () -> Unit)
+    val undo = MutableStateFlow<Undo?>(null)
+    fun offerUndo(message: String, run: suspend () -> Unit) { undo.value = Undo(message, run) }
+    fun runUndo() { val u = undo.value ?: return; undo.value = null; viewModelScope.launch { u.run() } }
+    fun skipBill(b: BillE) = viewModelScope.launch { repo.skipBill(b); offerUndo("${b.name} skipped this month") { repo.unpayBill(b, null) } }
     /** The account a bill or EMI is paid from: the one chosen when it was set up, or the first open account. */
     private fun payFrom(chosen: String?) = accounts.value.firstOrNull { it.id == chosen && !it.archived } ?: accounts.value.firstOrNull { !it.archived }
-    fun payBill(b: BillE) = viewModelScope.launch { payFrom(b.accountId)?.let { repo.payBill(b, it.id) } }
-    fun saveDebt(d: DebtE) = viewModelScope.launch { repo.saveDebt(d) }
+    fun payBill(b: BillE) = viewModelScope.launch {
+        val from = payFrom(b.accountId) ?: return@launch
+        val txnId = repo.payBill(b, from.id)
+        offerUndo("${b.name} marked paid") { repo.unpayBill(b, txnId) }
+    }
+    fun saveDebt(d: DebtE, accountId: String? = null) = viewModelScope.launch { repo.saveDebt(d, accountId) }
     fun deleteDebt(id: String) = viewModelScope.launch { repo.deleteDebt(id) }
     fun saveAccount(a: AccountE) = viewModelScope.launch { repo.saveAccount(a) }
-    fun acceptReview(r: ReviewItemE, cat: String?) = viewModelScope.launch { accounts.value.firstOrNull()?.let { repo.acceptReview(r, it.id, cat) } }
+    /** The currency a message was written in, which may not be the app's. */
+    fun reviewCurrency(r: ReviewItemE) = com.aevonex.pursio.engine.MessageParser.parse(r.rawText)?.currency ?: prefs.currency
+    fun acceptReview(r: ReviewItemE, cat: String?) = viewModelScope.launch {
+        val cur = reviewCurrency(r)
+        val account = accounts.value.firstOrNull { it.currency == cur } ?: accounts.value.firstOrNull() ?: return@launch
+        if (!repo.acceptReview(r, account, cur, cat)) actionError.value = "This payment is in $cur. Add a $cur account or a $cur rate in Net worth first."
+    }
+
+    /** The screen that owns this money row, when it belongs to a debt or a shared cost that still exists. */
+    fun ownerRoute(txnId: String): String? {
+        val debt = com.aevonex.pursio.engine.DebtRows.debtId(txnId)
+        return when {
+            debt != null -> "debt/$debt".takeIf { debts.value.any { it.id == debt } }
+            txnId.startsWith("sp-") -> "split".takeIf { splitExpenses.value.any { txnId == "sp-" + it.id || txnId == "sp-" + it.id + "-o" } }
+            txnId.startsWith("st-") -> "split".takeIf { settlements.value.any { txnId == "st-" + it.id } }
+            else -> null
+        }
+    }
+
+    /** [txns] with amounts in the home currency, for adding up. */
+    fun totals(txns: List<TxnE>) = com.aevonex.pursio.engine.inHome(txns, everyAccount.value, prefs.currency, com.aevonex.pursio.engine.Rates.parse(prefs.rates))
+
+    /** Which file picker [com.aevonex.pursio.ui.components.FileJobs] should open next. */
+    val fileWanted = MutableStateFlow<String?>(null)
+    val fileMsg = MutableStateFlow<String?>(null)
+    val restoreBlob = MutableStateFlow<ByteArray?>(null)
+    private var backupPassword: CharArray? = null
+    fun askBackup(password: CharArray) { backupPassword = password; fileWanted.value = "backup" }
+    private fun fileJob(failed: String, job: suspend (android.content.ContentResolver) -> Unit) = viewModelScope.launch {
+        try { job(getApplication<Application>().contentResolver) } catch (e: Exception) { fileMsg.value = failed }
+    }
+    fun writeCsv(uri: android.net.Uri) = fileJob("Could not write that file.") { cr ->
+        cr.openOutputStream(uri)!!.use { it.write(csv().toByteArray()) }; fileMsg.value = "Exported"
+    }
+    fun readCsv(uri: android.net.Uri) = fileJob("Could not read that file.") { cr ->
+        val text = cr.openInputStream(uri)!!.bufferedReader().use { it.readText() }
+        val n = importCsv(text)
+        fileMsg.value = if (n == 0) "Nothing new to import" else if (n == 1) "Imported 1 entry" else "Imported $n entries"
+    }
+    fun writeBackup(uri: android.net.Uri?) {
+        val password = backupPassword; backupPassword = null
+        if (uri == null || password == null) return
+        fileJob("Could not write the backup.") { cr ->
+            val bytes = backup(password); cr.openOutputStream(uri)!!.use { it.write(bytes) }; fileMsg.value = "Backup saved"
+        }
+    }
+    fun pickedRestore(uri: android.net.Uri) = fileJob("Could not read that file.") { cr -> restoreBlob.value = cr.openInputStream(uri)!!.use { it.readBytes() } }
     fun dismissReview(id: String) = viewModelScope.launch { repo.dismissReview(id) }
-    fun finishOnboarding(cur: String, acct: String, opening: Long, budget: Long, demo: Boolean) =
-        viewModelScope.launch { repo.completeOnboarding(cur, acct, opening, budget, demo); refreshSettings() }
+    fun finishOnboarding(cur: String, acct: String, opening: Long, budget: Long) =
+        viewModelScope.launch { repo.completeOnboarding(cur, acct, opening, budget); refreshSettings() }
     fun wipe() = viewModelScope.launch { repo.wipeAll(); secrets.putApiKey(""); prefs.aiMode = "none"; com.aevonex.pursio.ui.components.AvatarStore.remove(getApplication()); prefs.avatarVersion = 0L; refreshSettings() }
-    fun removeDemo() = viewModelScope.launch { repo.wipeAll(); repo.completeOnboarding(prefs.currency, "Cash", 0, 0, false); prefs.onboarded = true; refreshSettings() }
-    fun loadDemo() = viewModelScope.launch { repo.loadDemo(prefs.currency); prefs.demoData = true; refreshSettings() }
     suspend fun backup(pw: CharArray): ByteArray = repo.exportBackup(pw)
     suspend fun restore(blob: ByteArray, pw: CharArray): Boolean = repo.importBackup(blob, pw).also { if (it) refreshSettings() }
-    suspend fun csv(): String = repo.exportCsv(allTxns.value, categories.value.associateBy { it.id }, accounts.value.associateBy { it.id })
+    suspend fun csv(): String = repo.exportCsv(allTxns.value, categories.value.associateBy { it.id }, everyAccount.value.associateBy { it.id })
     suspend fun importCsv(text: String): Int = accounts.value.firstOrNull()?.let { repo.importCsv(text, it.id, categories.value) } ?: 0
 
     init { viewModelScope.launch { repo.seedDefaults(); repo.purgeOldReviews(); repo.runRecurring() } }

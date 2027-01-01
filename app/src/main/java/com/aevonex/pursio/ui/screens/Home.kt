@@ -68,7 +68,7 @@ fun HomeScreen(
                     Spacer(Modifier.height(4.dp))
                     Text("Pursio turns it into one number: what you can spend today.", color = t.mut, style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.height(12.dp))
-                    PrimaryButton("Budget", onBudget)
+                    PrimaryButton("Set budget", onBudget)
                 }
             }
             item { Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -89,7 +89,7 @@ fun HomeScreen(
                 Triple("Due", Money.format(due.sum, cur), due.sub) to onBills,
                 Triple("Left", Money.format(p.leftMinor.coerceAtLeast(0), cur), if (p.leftMinor >= 0) "${p.daysToGo} days to go" else "Over by ${Money.format(-p.leftMinor, cur)}") to onBudget,
                 warnSecond = due.soon, warnThird = p.leftMinor < 0) }
-            if (table) item { PCard { Text("Spending by day", color = t.mut, style = MaterialTheme.typography.labelLarge); DayTable(h.daily, cur); TextAction("Hide table") { table = false } } }
+            if (table) item { PCard { Text("Spending by day", color = t.mut, style = MaterialTheme.typography.labelLarge); DayTable(h.daily, cur, com.aevonex.pursio.engine.Period.of(Dates.today(), vm.settings.value.budgetDay).start); TextAction("Hide table") { table = false } } }
         }
         if (h.reviewCount > 0) item {
             Row(Modifier.fillMaxWidth().clip(SmallShape).background(t.snackBg).clickable(role = Role.Button, onClick = onReview).heightIn(min = 52.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -122,15 +122,23 @@ internal fun FitText(text: String, color: androidx.compose.ui.graphics.Color, ba
 private fun Hero(h: HomeState, onChart: () -> Unit) {
     val t = PT.c; val p = h.plan!!; val cur = h.currency
     val under = -p.paceDeltaMinor
+    var how by rememberSaveable { mutableStateOf(false) }
+    if (how) HowToday(h) { how = false }
     Column(Modifier.fillMaxWidth().clip(CardShape).background(t.pri).padding(horizontal = 16.dp, vertical = 16.dp)) {
-        Column(Modifier.semantics(mergeDescendants = true) { contentDescription = "Left today ${Money.format(h.canSpendMinor, cur)} today" }) {
-            Text("Left today", color = t.onPri.copy(alpha = .85f), style = MaterialTheme.typography.bodyMedium)
+        Column(Modifier.clickable(role = Role.Button, onClickLabel = "Show how this is worked out") { how = true }.semantics(mergeDescendants = true) { contentDescription = "Left today ${Money.format(h.canSpendMinor, cur)}" }) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Left today", color = t.onPri.copy(alpha = .85f), style = MaterialTheme.typography.bodyMedium)
+                Icon(Icons.Rounded.Info, null, tint = t.onPri.copy(alpha = .85f), modifier = Modifier.size(16.dp))
+            }
             Spacer(Modifier.height(8.dp))
             FitText(Money.format(h.canSpendMinor, cur), t.onPri, 52f, FontWeight.ExtraBold, Modifier.fillMaxWidth())
         }
         Spacer(Modifier.height(8.dp))
-        HeroChart(h.daily, p.daysInMonth, p.idealDailyMinor, cur, Modifier.clickable(role = Role.Button, onClickLabel = "Show or hide the daily table", onClick = onChart))
-        Spacer(Modifier.height(8.dp))
+        // Two days of bars say nothing yet, so the chart waits for a third.
+        if (p.day >= 3) {
+            HeroChart(h.daily, p.daysInMonth, p.idealDailyMinor, cur, Modifier.clickable(role = Role.Button, onClickLabel = "Show or hide the daily table", onClick = onChart))
+            Spacer(Modifier.height(8.dp))
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Spent ${Money.format(p.spentMinor, cur)}", color = t.onPri.copy(alpha = .9f), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1)
             Spacer(Modifier.width(8.dp))
@@ -138,6 +146,31 @@ private fun Hero(h: HomeState, onChart: () -> Unit) {
                 modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape).background(t.onPri.copy(alpha = .2f)).padding(horizontal = 8.dp, vertical = 4.dp))
         }
     }
+}
+
+/** The sum behind "Left today", line by line. */
+@Composable
+private fun HowToday(h: HomeState, onDismiss: () -> Unit) {
+    val t = PT.c; val p = h.plan!!; val cur = h.currency
+    val before = p.spentMinor - p.spentTodayMinor
+    val lines = listOfNotNull(
+        "Budget this month" to Money.format(p.budgetMinor, cur),
+        "Spent before today" to Money.format(before, cur),
+        "Days left, today included" to p.daysToGo.toString(),
+        "An even share of what is left" to Money.format(p.dailyLimitMinor, cur),
+        if (h.shownLimitMinor != p.dailyLimitMinor) "Today's limit" to Money.format(h.shownLimitMinor, cur) else null,
+        "Spent today" to Money.format(p.spentTodayMinor, cur),
+        "Left today" to Money.format(h.canSpendMinor, cur),
+    )
+    androidx.compose.material3.AlertDialog(onDismissRequest = onDismiss, title = { Text("Left today") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                lines.forEach { (label, value) -> Row { Text(label, color = t.mut, modifier = Modifier.weight(1f)); Spacer(Modifier.width(12.dp)); Text(value, color = t.tx, fontWeight = FontWeight.Bold) } }
+                if (h.shownLimitMinor != p.dailyLimitMinor) Text("Flexible daily limit is on, so the limit moves at most 20% from yesterday's.", color = t.mut, style = MaterialTheme.typography.bodySmall)
+                Text("Bills, EMIs and monthly entries are left out: they are already set aside.", color = t.mut, style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onDismiss) { Text("Close") } })
 }
 
 /** Three figures in one quiet card; each opens the screen it belongs to. */
@@ -219,12 +252,12 @@ private fun LowerNote(from: String, body: String) {
 }
 
 @Composable
-private fun DayTable(daily: List<Long>, cur: String) {
+private fun DayTable(daily: List<Long>, cur: String, start: java.time.LocalDate) {
     val t = PT.c
     Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
         daily.forEachIndexed { i, v ->
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                Text("Day ${i + 1}", color = t.mut, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                Text(start.plusDays(i.toLong()).format(java.time.format.DateTimeFormatter.ofPattern("d MMM")), color = t.mut, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                 Text(Money.format(v, cur), color = t.tx, style = MaterialTheme.typography.bodyMedium)
             }
         }
@@ -235,13 +268,14 @@ private fun DayTable(daily: List<Long>, cur: String) {
 fun TxnRow(tx: TxnE, vm: MainVm, cats: List<com.aevonex.pursio.data.CategoryE>, onClick: (() -> Unit)? = null, showDay: Boolean = true) {
     val t = PT.c
     val cat = cats.firstOrNull { it.id == tx.categoryId }
-    val cur = vm.settings.value.currency
+    val cur = vm.everyAccount.value.firstOrNull { it.id == tx.accountId }?.currency ?: vm.settings.value.currency
     val income = tx.kind == "income" || tx.kind == "transfer_in"
     // Under a day heading only the time is needed.
     val day = Dates.label(tx.occurredAt).let { if (showDay) it else it.substringAfter(", ", "") }
     val inRow = if (tx.kind == "transfer_out") vm.allTxns.value.firstOrNull { it.id == tx.id + "-in" } else null
     val isTransfer = inRow != null
     val isGoal = GoalStamps.isGoalTxn(tx.id)
+    val isDebt = com.aevonex.pursio.engine.DebtRows.isDebtTxn(tx.id)
     val accts = vm.accounts.value
     val route = if (isTransfer) "${accts.firstOrNull { it.id == tx.accountId }?.name ?: "?"} \u2192 ${accts.firstOrNull { it.id == inRow!!.accountId }?.name ?: "?"}" else null
     Row(Modifier.fillMaxWidth().clip(SmallShape).background(t.surf).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
@@ -251,12 +285,12 @@ fun TxnRow(tx: TxnE, vm: MainVm, cats: List<com.aevonex.pursio.data.CategoryE>, 
         Column(Modifier.weight(1f)) {
             Text(tx.merchant.ifBlank { if (tx.kind.startsWith("transfer")) "Transfer" else cat?.name ?: "Entry" }, color = t.tx, style = MaterialTheme.typography.titleMedium, maxLines = 1)
             Spacer(Modifier.height(4.dp))
-            Text(listOf(route ?: if (isGoal) "Goal" else cat?.name ?: "No tag", day).filter { it.isNotBlank() }.joinToString(" \u00B7 "), color = t.mut, style = MaterialTheme.typography.bodySmall)
+            Text(listOf(route ?: if (isGoal) "Goal" else if (isDebt) "Debt" else cat?.name ?: "No tag", day).filter { it.isNotBlank() }.joinToString(" \u00B7 "), color = t.mut, style = MaterialTheme.typography.bodySmall)
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(if (isTransfer) Money.format(tx.amountMinor, cur) else Money.format(if (income) tx.amountMinor else -tx.amountMinor, cur, signed = income), color = if (isTransfer || isGoal) t.tx else if (income) t.ok else t.neg, style = MaterialTheme.typography.titleMedium)
+            Text(if (isTransfer) Money.format(tx.amountMinor, cur) else Money.format(if (income) tx.amountMinor else -tx.amountMinor, cur, signed = income), color = if (isTransfer || isGoal || isDebt) t.tx else if (income) t.ok else t.neg, style = MaterialTheme.typography.titleMedium)
             val src = when (tx.source) { "notification" -> "Notif" to Icons.Rounded.Notifications; "sms" -> "SMS" to Icons.Rounded.Sms; "ai" -> "AI" to Icons.Rounded.AutoAwesome
-                "email" -> "Email" to Icons.Rounded.Mail; "recurring" -> "Repeat" to Icons.Rounded.Repeat; "split" -> "Split" to Icons.Rounded.Group; "import" -> "Import" to Icons.Rounded.FileDownload; else -> if (isGoal) "Goal" to Icons.Rounded.Savings else if (isTransfer) "Transfer" to Icons.Rounded.SwapHoriz else "Manual" to null }
+                "email" -> "Email" to Icons.Rounded.Mail; "recurring" -> "Repeat" to Icons.Rounded.Repeat; "split" -> "Split" to Icons.Rounded.Group; "import" -> "Import" to Icons.Rounded.FileDownload; else -> if (isDebt) "Debt" to Icons.Rounded.SwapHoriz else if (isGoal) "Goal" to Icons.Rounded.Savings else if (isTransfer) "Transfer" to Icons.Rounded.SwapHoriz else "Manual" to null }
             Tag(src.first, src.second)
         }
     }

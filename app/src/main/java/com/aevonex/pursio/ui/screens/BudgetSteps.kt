@@ -69,13 +69,14 @@ fun BudgetEditScreen(vm: MainVm, onDone: () -> Unit) {
     val everyday = parsed.sumOf { it.second }
     val salary = repeats.filter { it.kind == "income" }.sumOf { it.amountMinor }
     val dps = plans.filter { it.kind == "dps" && it.paid < it.months }.sumOf { it.amountMinor }
-    val days = Dates.today().lengthOfMonth()
+    val period = com.aevonex.pursio.engine.Period.of(Dates.today(), vm.settings.value.budgetDay)
+    val days = period.days
 
     /** What was spent on each tag last month, to start from. */
     fun lastMonth(name: String): Long {
         val id = cats.firstOrNull { it.kind == "expense" && it.name.equals(name, true) }?.id ?: return 0L
-        val prev = YearMonth.from(Dates.today()).minusMonths(1)
-        return vm.allTxns.value.filter { it.categoryId == id && it.kind == "expense" && !isFixedCost(it) && YearMonth.from(Dates.toDate(it.occurredAt)) == prev }.sumOf { it.amountMinor }
+        val prev = period.previous()
+        return vm.totals(vm.allTxns.value).filter { it.categoryId == id && it.kind == "expense" && !isFixedCost(it) && Dates.toDate(it.occurredAt) in prev }.sumOf { it.amountMinor }
     }
     fun addTag(name: String) {
         val n = name.trim()

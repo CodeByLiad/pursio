@@ -161,7 +161,7 @@ fun RepeatEditScreen(vm: MainVm, id: String?, startKind: String? = null, onDone:
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (kind == "income") "On pay day, ask if it arrived. Nothing is added until you say yes." else "On the due day, ask if you paid. Nothing is added until you say yes.", color = t.mut, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                     Spacer(Modifier.width(12.dp))
-                    androidx.compose.material3.Switch(askFirst, { askFirst = it })
+                    androidx.compose.material3.Switch(askFirst, { askFirst = it }, Modifier.semantics { contentDescription = "Ask me first" })
                 }
             }
             FormCard("Ends") {

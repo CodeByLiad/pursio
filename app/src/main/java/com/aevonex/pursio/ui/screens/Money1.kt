@@ -49,12 +49,12 @@ fun TxnsScreen(vm: MainVm, onBack: () -> Unit, onEdit: (String) -> Unit) {
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var f by rememberSaveable { mutableStateOf("all") }
-    val list = all.filter { (it.kind != "transfer_in" || GoalStamps.isGoalTxn(it.id)) && (f == "all" || (f == "expense" && it.kind == "expense") || (f == "income" && it.kind == "income") || (f == "transfer" && (it.kind == "transfer_out" || GoalStamps.isGoalTxn(it.id)))) && (q.isBlank() || it.merchant.contains(q, true) || vm.catName(it.categoryId).contains(q, true)) }
+    val list = all.filter { val moved = GoalStamps.isGoalTxn(it.id) || com.aevonex.pursio.engine.DebtRows.isDebtTxn(it.id); (it.kind != "transfer_in" || moved) && (f == "all" || (f == "expense" && it.kind == "expense") || (f == "income" && it.kind == "income") || (f == "transfer" && (it.kind == "transfer_out" || moved))) && (q.isBlank() || it.merchant.contains(q, true) || vm.catName(it.categoryId).contains(q, true)) }
     Box {
         ScreenScaffold("Entries", onBack) {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 val month = java.time.YearMonth.now()
-                val thisMonth = all.filter { java.time.YearMonth.from(Dates.toDate(it.occurredAt)) == month }
+                val thisMonth = vm.totals(all).filter { java.time.YearMonth.from(Dates.toDate(it.occurredAt)) == month }
                 // Hidden while searching, so the results get the room.
                 if (q.isBlank()) {
                     HeroTile("Spent this month", Money.format(thisMonth.filter { it.kind == "expense" }.sumOf { it.amountMinor }, vm.settings.value.currency),
@@ -68,11 +68,16 @@ fun TxnsScreen(vm: MainVm, onBack: () -> Unit, onEdit: (String) -> Unit) {
                 if (list.isEmpty()) EmptyState(if (q.isBlank()) "No entries" else "Nothing matches", if (q.isBlank()) "Tap + on Home to add one." else "Try another word.")
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
                     list.groupBy { Dates.toDate(it.occurredAt) }.forEach { (date, rows) ->
-                    item(key = "day-$date") { DayHeading(date, rows, vm.settings.value.currency) }
+                    item(key = "day-$date") { DayHeading(date, vm.totals(rows), vm.settings.value.currency) }
                     items(rows, key = { it.id }) { tx ->
                         val state = rememberSwipeToDismissBoxState(confirmValueChange = {
                             if (it != SwipeToDismissBoxValue.Settled) {
-                                val rows = all.filter { it.id == tx.id || it.id == tx.id + "-in" }
+                                if (vm.ownerRoute(tx.id) != null) {
+                                    scope.launch { snack.showSnackbar(if (tx.id.startsWith("debt:")) "Change this one in Debts" else "Change this one in Split") }
+                                    return@rememberSwipeToDismissBoxState false
+                                }
+                                val base = tx.id.removeSuffix("-in")
+                                val rows = all.filter { it.id == base || it.id == "$base-in" }
                                 vm.deleteTxn(tx.id)
                                 scope.launch { if (snack.showSnackbar("Deleted ${tx.merchant.ifBlank { "entry" }}", "Undo") == SnackbarResult.ActionPerformed) rows.forEach { vm.undoDelete(it) } }
                                 true
@@ -118,7 +123,7 @@ fun BudgetScreen(vm: MainVm, onBack: () -> Unit, onBudget: () -> Unit, onAi: () 
     val txns by vm.thisMonthTxns.collectAsState(); val goals by vm.goals.collectAsState()
     val st by vm.settings.collectAsState()
     val repeats by vm.recurring.collectAsState()
-    val spentBy = txns.filter { it.kind == "expense" && !com.aevonex.pursio.engine.isFixedCost(it) }.groupBy { it.categoryId }.mapValues { e -> e.value.sumOf { it.amountMinor } }
+    val spentBy = vm.totals(txns).filter { it.kind == "expense" && !com.aevonex.pursio.engine.isFixedCost(it) }.groupBy { it.categoryId }.mapValues { e -> e.value.sumOf { it.amountMinor } }
     val total = budgets.firstOrNull { it.categoryId == null }
     ScreenScaffold("Budget", onBack) {
     LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -163,6 +168,19 @@ fun BudgetScreen(vm: MainVm, onBack: () -> Unit, onBudget: () -> Unit, onAi: () 
                 }
             }
         }
+        item {
+            var pickDay by rememberSaveable { mutableStateOf(false) }
+            PCard(onClick = { pickDay = true }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Budget month starts on the ${Dates.ordinal(st.budgetDay)}", color = t.tx, style = MaterialTheme.typography.titleMedium)
+                        Text("Set it to your salary day", color = t.mut, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Icon(Icons.Rounded.ChevronRight, null, tint = t.mut)
+                }
+            }
+            if (pickDay) StartDayDialog(st.budgetDay, { pickDay = false }) { d -> vm.edit { budgetDay = d }; pickDay = false }
+        }
         item { VioletButton("Plan with AI", onAi) }
         item { Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { SectionLabel("Tags") }; TextAction("Manage", onClick = onCategories) } }
         // Only the categories that are actually part of this month: something was spent in them,
@@ -182,7 +200,7 @@ fun BudgetScreen(vm: MainVm, onBack: () -> Unit, onBudget: () -> Unit, onAi: () 
             CatBudgetRow(c, spent, lim, cur, { onCategory(c.id) }) { amt -> vm.setCategoryBudget(c.id, amt) }
         }
     }
-    BottomAction(if (total == null) "Budget" else "Budget", onBudget)
+    BottomAction(if (total == null) "Set budget" else "Edit budget", onBudget)
     }
 }
 
@@ -281,3 +299,21 @@ fun AmountDialog(title: String, cur: String, initial: Long?, onDismiss: () -> Un
 }
 
 
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun StartDayDialog(chosen: Int, onDismiss: () -> Unit, onPick: (Int) -> Unit) {
+    val t = PT.c
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("Start the month on") },
+        text = {
+            FlowRow(Modifier.verticalScroll(rememberScrollState()), maxItemsInEachRow = 5) {
+                (1..com.aevonex.pursio.engine.Period.LAST_START_DAY).forEach { d ->
+                    Box(Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (d == chosen) t.pri else androidx.compose.ui.graphics.Color.Transparent)
+                        .clickable(role = androidx.compose.ui.semantics.Role.RadioButton) { onPick(d) }, contentAlignment = Alignment.Center) {
+                        Text(d.toString(), color = if (d == chosen) t.onPri else t.tx)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onDismiss) { Text("Close") } })
+}

@@ -24,6 +24,8 @@ data class AiData(
     val groups: List<GroupE> = emptyList(),
     val members: List<MemberE> = emptyList(),
     val txns: List<TxnE> = emptyList(),
+    /** The day of the month the budget starts over. */
+    val budgetDay: Int = 1,
 ) {
     /** The set-up of the app in plain lines, for the model. Names and amounts of what was set up; never transactions. */
     fun forModel(): String = buildString {

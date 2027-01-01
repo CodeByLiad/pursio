@@ -44,4 +44,4 @@ Export everything, wipe everything, delete the app, and nothing remains elsewher
 
 ## Contact
 
-To be added before release.
+Open an issue at https://github.com/CodeByLiad/pursio.

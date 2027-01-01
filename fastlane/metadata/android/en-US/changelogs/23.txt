@@ -1,0 +1,4 @@
+No more sample data.
+Home-screen widget and shortcuts, bills calendar, calculator, salary-day budget.
+Debts count in net worth. Undo for paid bills.
+Fixed transfers, CSV export, the flexible limit, currency totals and backups with the lock on.

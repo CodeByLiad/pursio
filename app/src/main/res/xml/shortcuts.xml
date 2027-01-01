@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="expense"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_expense"
+        android:shortcutShortLabel="@string/shortcut_expense"
+        android:shortcutLongLabel="@string/shortcut_expense">
+        <intent
+            android:action="com.aevonex.pursio.ADD_EXPENSE"
+            android:targetPackage="com.aevonex.pursio"
+            android:targetClass="com.aevonex.pursio.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="income"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_income"
+        android:shortcutShortLabel="@string/shortcut_income"
+        android:shortcutLongLabel="@string/shortcut_income">
+        <intent
+            android:action="com.aevonex.pursio.ADD_INCOME"
+            android:targetPackage="com.aevonex.pursio"
+            android:targetClass="com.aevonex.pursio.MainActivity" />
+    </shortcut>
+</shortcuts>

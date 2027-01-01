@@ -127,6 +127,7 @@ fun GroupScreen(vm: MainVm, id: String, onBack: () -> Unit, onAdd: (String) -> U
             if (v.expenses.isEmpty()) Text("Nothing added yet.", color = t.mut, style = MaterialTheme.typography.bodyMedium)
             v.expenses.forEach { e ->
                 val mine = v.shares.firstOrNull { it.expenseId == e.id && it.memberId == v.me?.id }?.shareMinor ?: 0L
+                var confirm by remember(e.id) { mutableStateOf(false) }
                 PCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -136,7 +137,8 @@ fun GroupScreen(vm: MainVm, id: String, onBack: () -> Unit, onAdd: (String) -> U
                         }
                         Text(Money.format(e.totalMinor, cur), color = t.tx, style = MaterialTheme.typography.titleMedium)
                     }
-                    Row { Spacer(Modifier.weight(1f)); TextAction("Delete") { vm.deleteSplitExpense(e.id) } }
+                    Row { Spacer(Modifier.weight(1f)); TextAction("Delete") { confirm = true } }
+                    if (confirm) ConfirmDialog("Delete this shared cost?", "${e.title} comes off everyone's share and out of your accounts.", "Delete", { confirm = false }) { vm.deleteSplitExpense(e.id) }
                 }
             }
             if (v.settlements.isNotEmpty()) {

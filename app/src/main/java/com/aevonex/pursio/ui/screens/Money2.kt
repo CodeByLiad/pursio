@@ -112,7 +112,7 @@ fun AccountDetailScreen(vm: MainVm, id: String, onBack: () -> Unit, onTxn: (Stri
             items(mine, key = { it.id }) { TxnRow(it, vm, cats, onClick = { onTxn(it.id) }) }
         }
     }
-    if (edit) AccountDialog(vm.settings.value.currency, a, canArchive = accts.size > 1, currentMinor = bal[a.id], onDismiss = { edit = false }, { vm.archiveAccount(it.id); edit = false; onBack() }) { vm.saveAccount(it); edit = false }
+    if (edit) AccountDialog(vm.settings.value.currency, a, canArchive = accts.size > 1, currentMinor = bal[a.id], onDismiss = { edit = false }, { vm.archiveAccount(it); edit = false; onBack() }) { vm.saveAccount(it); edit = false }
 }
 
 @Composable
@@ -128,6 +128,8 @@ private fun AccountDialogBody(defCur: String, existing: AccountE?, canArchive: B
     // A balance can be below zero (an overdrawn account), so a leading minus is allowed when correcting one.
     val negative = byCurrent && open.trim().startsWith("-")
     val ov = if (open.isBlank()) 0L else Money.parse(if (negative) open.trim().removePrefix("-") else open, cur)?.let { if (negative) -it else it }
+    var confirmArchive by rememberSaveable { mutableStateOf(false) }
+    if (confirmArchive && existing != null) ConfirmDialog("Archive ${existing.name}?", "Its balance leaves your totals and its monthly entries stop.", "Archive", { confirmArchive = false }) { onArchive(existing) }
     FormSheet(if (existing == null) "New account" else "Edit account", if (existing == null) "Add account" else "Save account",
         enabled = name.isNotBlank() && cur.length == 3 && ov != null, onDismiss = onDismiss,
         onSave = { onSave((existing ?: AccountE(name = "", type = type, currency = cur)).copy(name = name.trim(), type = type, currency = cur, openingMinor = if (byCurrent && ov != null) ov - (currentMinor!! - existing!!.openingMinor) else (ov ?: 0))) }) {
@@ -136,7 +138,7 @@ private fun AccountDialogBody(defCur: String, existing: AccountE?, canArchive: B
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("cash", "bank", "card", "wallet").forEach { Chip(type == it, { type = it }, { Text(it.replaceFirstChar { c -> c.uppercase() }) }) } }
             if (existing == null) Field(cur, { cur = it.uppercase().take(3) }, "Currency code") else Text("Currency: $cur (cannot change once money has moved)", color = PT.c.mut, style = MaterialTheme.typography.bodySmall)
             Field(open, { open = it }, if (byCurrent) "Balance now" else "Starting balance", supporting = if (byCurrent) "Wrong amount? Type what is really in this account. Pursio adjusts the starting balance so the total matches. Your entries stay as they are." else null, keyboard = KeyboardOptions(keyboardType = if (byCurrent) KeyboardType.Text else KeyboardType.Decimal), isError = ov == null)
-            if (existing != null && canArchive) TextAction("Archive") { onArchive(existing) }
+            if (existing != null && canArchive) TextAction("Archive") { confirmArchive = true }
     }
 }
 
@@ -160,7 +162,7 @@ fun ReviewScreen(vm: MainVm, onBack: () -> Unit) {
                             Spacer(Modifier.height(4.dp))
                             Text("From ${if (r.source == "sms") "an SMS" else "a notification"} \u00B7 ${Dates.label(r.receivedAt)}", color = t.mut, style = MaterialTheme.typography.bodySmall)
                         }
-                        Text((if (inc) "+" else "\u2212") + Money.format(kotlin.math.abs(r.amountMinor), cur), color = if (inc) t.ok else t.neg, style = MaterialTheme.typography.titleLarge)
+                        Text((if (inc) "+" else "\u2212") + Money.format(kotlin.math.abs(r.amountMinor), vm.reviewCurrency(r)), color = if (inc) t.ok else t.neg, style = MaterialTheme.typography.titleLarge)
                     }
                     Text("\u201C${r.rawText}\u201D", color = t.mut, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth().clip(SmallShape).background(t.bg).padding(12.dp))
                     Spacer(Modifier.height(4.dp))
@@ -185,7 +187,8 @@ fun ReportsScreen(vm: MainVm, onBack: () -> Unit, onEdit: (String) -> Unit) {
     val t = PT.c
     val cur = vm.settings.value.currency
     val ym by vm.month.collectAsState(); val txns by vm.monthTxns.collectAsState(); val cats by vm.categories.collectAsState()
-    val exp = txns.filter { it.kind == "expense" }; val inc = txns.filter { it.kind == "income" }
+    val converted = vm.totals(txns)
+    val exp = converted.filter { it.kind == "expense" }; val inc = converted.filter { it.kind == "income" }
     val by = exp.groupBy { it.categoryId }.mapValues { e -> e.value.sumOf { it.amountMinor } }.entries.sortedByDescending { it.value }
     val total = by.sumOf { it.value }.coerceAtLeast(1L)
     val all by vm.allTxns.collectAsState()
@@ -198,7 +201,13 @@ fun ReportsScreen(vm: MainVm, onBack: () -> Unit, onEdit: (String) -> Unit) {
                 IconButton({ vm.month.value = ym.plusMonths(1) }, Modifier.size(48.dp), enabled = ym < YearMonth.now()) { Icon(Icons.Rounded.ChevronRight, "Next month", tint = if (ym < YearMonth.now()) t.tx else t.line) }
             }
             HeroTile("Spent", Money.format(exp.sumOf { it.amountMinor }, cur), "Income ${Money.format(inc.sumOf { it.amountMinor }, cur)}")
-            MonthBars(all, ym, cur) { vm.month.value = it; open = null }
+            com.aevonex.pursio.engine.Compare.change(vm.totals(all), ym, Dates.today())?.let { d ->
+                val name = ym.minusMonths(1).month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())
+                val than = if (ym == java.time.YearMonth.now()) "this time in $name" else name
+                Text(if (d == 0L) "The same as $than" else "${Money.format(kotlin.math.abs(d), cur)} ${if (d < 0) "less" else "more"} than $than",
+                    color = if (d > 0) t.warn else t.ok, style = MaterialTheme.typography.bodyMedium)
+            }
+            MonthBars(vm.totals(all), ym, cur) { vm.month.value = it; open = null }
             SectionLabel("By tag")
             if (by.isEmpty()) EmptyState("No spending this month", "Nothing to chart yet.")
             by.forEach { (cid, v) ->
@@ -217,7 +226,7 @@ fun ReportsScreen(vm: MainVm, onBack: () -> Unit, onEdit: (String) -> Unit) {
                     }
                     Spacer(Modifier.height(8.dp)); Meter(v, total)
                 }
-                if (isOpen) exp.filter { it.categoryId == cid }.sortedByDescending { it.occurredAt }.forEach { tx -> TxnRow(tx, vm, cats, onClick = { onEdit(tx.id) }) }
+                if (isOpen) txns.filter { it.kind == "expense" && it.categoryId == cid }.sortedByDescending { it.occurredAt }.forEach { tx -> TxnRow(tx, vm, cats, onClick = { onEdit(tx.id) }) }
             }
         }
     }

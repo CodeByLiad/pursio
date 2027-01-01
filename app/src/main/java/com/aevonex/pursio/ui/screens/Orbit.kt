@@ -84,13 +84,7 @@ fun OrbitScreen(vm: MainVm, header: @Composable () -> Unit, open: (String) -> Un
         }
 
         saved?.let { s ->
-            Row(
-                Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp).fillMaxWidth().clip(SmallShape).background(t.snackBg).heightIn(min = 52.dp).padding(start = 16.dp, end = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("${Money.format(s.amountMinor, cur)} saved", color = t.snackTx, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                TextAction("Undo", t.snackTx) { vm.deleteTxn(s.id); vm.lastSaved.value = null }
-            }
+            UndoBar("${Money.format(s.amountMinor, cur)} saved", { vm.deleteTxn(s.id); vm.lastSaved.value = null }, Modifier.align(Alignment.TopCenter))
         }
     }
 
@@ -240,7 +234,7 @@ private fun PocketSheet(vm: MainVm, pocket: Pocket, onDismiss: () -> Unit, open:
             PocketRow("All features", "The whole list", i.GridView, "menu"),
         )
     }
-    val sub = when (pocket) { Pocket.Due -> "${money(due.sumOf { it.amountMinor })} this month"; Pocket.Plan -> Dates.today().month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault()); else -> "" }
+    val sub = when (pocket) { Pocket.Due -> "${money(due.sumOf { it.amountMinor })} this month"; Pocket.Plan -> budgetPeriodName(vm.settings.value.budgetDay); else -> "" }
     ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = t.bg) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
@@ -285,4 +279,12 @@ private fun PocketButton(name: String, dot: Boolean, modifier: Modifier, onClick
         Text(name, color = t.onSmall, style = MaterialTheme.typography.titleMedium)
         if (dot) Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(9.dp).clip(CircleShape).background(t.onSmall))
     }
+}
+
+/** "January", or "25 Dec to 24 Jan" when the budget month starts on salary day. */
+private fun budgetPeriodName(startDay: Int): String {
+    val p = com.aevonex.pursio.engine.Period.of(Dates.today(), startDay)
+    if (startDay == 1) return p.start.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())
+    val f = java.time.format.DateTimeFormatter.ofPattern("d MMM")
+    return "${p.start.format(f)} to ${p.end.minusDays(1).format(f)}"
 }

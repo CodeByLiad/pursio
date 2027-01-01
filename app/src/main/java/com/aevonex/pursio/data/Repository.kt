@@ -4,6 +4,9 @@ import android.content.Context
 import androidx.room.Room
 import androidx.room.withTransaction
 import com.aevonex.pursio.core.Dates
+import com.aevonex.pursio.engine.DebtRows
+import com.aevonex.pursio.core.Money
+import com.aevonex.pursio.engine.Csv
 import com.aevonex.pursio.engine.BudgetEngine
 import com.aevonex.pursio.engine.GoalStamps
 import com.aevonex.pursio.engine.Plan
@@ -92,6 +95,8 @@ class Repository(ctx: Context, val prefs: Prefs) {
     }
 
     val accounts get() = dao.accounts()
+    /** Archived ones too: their past entries still have to be read in the right currency. */
+    val everyAccount get() = dao.everyAccount()
     val categories get() = dao.categories()
     val allTxns get() = dao.allTxns()
     fun monthTxns(ym: YearMonth): Flow<List<TxnE>> = dao.txnsBetween(Dates.startOfMonth(ym), Dates.endOfMonth(ym))
@@ -104,7 +109,9 @@ class Repository(ctx: Context, val prefs: Prefs) {
 
     // ---- writes
     suspend fun addTxn(t: TxnE) = dao.put(t)
-    suspend fun deleteTxn(id: String) = db.withTransaction {
+    suspend fun deleteTxn(txnId: String) = db.withTransaction {
+        // Either half of a transfer stands for the whole of it, so no account is left holding one side.
+        val id = txnId.removeSuffix("-in")
         // Removing money set aside for a goal also takes it off that goal.
         GoalStamps.goalId(id)?.let { g -> dao.txnsWithId(id).firstOrNull()?.let { adjustGoal(g, -GoalStamps.moved(listOf(it))) } }
         dao.deleteTxn(id); dao.deleteTxn(id + "-in")
@@ -154,8 +161,10 @@ class Repository(ctx: Context, val prefs: Prefs) {
 
     suspend fun runRecurring(today: LocalDate = Dates.today()): Int {
         var made = 0
+        val open = dao.accountsNow().map { it.id }.toSet()
         for (r in dao.recurringNow()) {
             if (r.askFirst) continue // these wait for the user's answer on Home
+            if (r.accountId !in open) continue // nothing is added to an archived account
             var ym = if (r.lastRunKey == 0) java.time.YearMonth.from(today) else java.time.YearMonth.of(r.lastRunKey / 100, r.lastRunKey % 100).plusMonths(1)
             val now = java.time.YearMonth.from(today)
             var last = r.lastRunKey
@@ -239,6 +248,7 @@ class Repository(ctx: Context, val prefs: Prefs) {
 
     suspend fun exportBackup(password: CharArray): ByteArray {
         val root = org.json.JSONObject().put("app", "pursio").put("schema", 4).put("currency", prefs.currency)
+            .put("budgetDay", prefs.budgetDay).put("rates", prefs.rates)
         for (c in BackupJson.classes) {
             val rows: List<Any> = when (c) {
         AccountE::class.java -> dao.allAccountE()
@@ -298,7 +308,9 @@ class Repository(ctx: Context, val prefs: Prefs) {
         }
         }
         prefs.currency = root.optString("currency", prefs.currency)
-        prefs.onboarded = true; prefs.demoData = false
+        prefs.budgetDay = root.optInt("budgetDay", 1)
+        prefs.rates = root.optString("rates", "{}")
+        prefs.onboarded = true
         return true
     }
 
@@ -313,17 +325,38 @@ class Repository(ctx: Context, val prefs: Prefs) {
     suspend fun finishGoal(id: String) = dao.deleteGoal(id)
     suspend fun saveBill(b: BillE) = dao.put(b)
     suspend fun deleteBill(id: String) { dao.deleteBillEventsOf(id); dao.deleteBill(id) }
-    suspend fun saveDebt(d: DebtE) = dao.put(d)
-    suspend fun deleteDebt(id: String) { dao.deletePaymentsOf(id); dao.deleteDebt(id) }
+    /** [accountId] is set when the money really came out of or went into an account just now. */
+    suspend fun saveDebt(d: DebtE, accountId: String? = null) = db.withTransaction {
+        dao.put(d)
+        // Keep the money rows in step with a changed name, direction or amount.
+        dao.txnsWithId(DebtRows.prefix(d.id)).forEach {
+            val payment = it.id != DebtRows.principalId(d.id)
+            dao.put(it.copy(kind = DebtRows.kind(d, payment), merchant = DebtRows.label(d, payment), amountMinor = if (payment) it.amountMinor else d.amountMinor))
+        }
+        if (accountId != null) moveForDebt(d, DebtRows.principalId(d.id), false, accountId, d.amountMinor, System.currentTimeMillis())
+    }
+    private suspend fun moveForDebt(d: DebtE, id: String, payment: Boolean, accountId: String, amountMinor: Long, at: Long) =
+        dao.put(TxnE(id = id, accountId = accountId, kind = DebtRows.kind(d, payment), amountMinor = amountMinor,
+            categoryId = null, merchant = DebtRows.label(d, payment), occurredAt = at))
+    /** Deleting a debt takes its money rows with it, so balances go back to what they were. */
+    suspend fun deleteDebt(id: String) = db.withTransaction {
+        dao.txnsWithId(DebtRows.prefix(id)).forEach { dao.deleteTxn(it.id) }
+        dao.deletePaymentsOf(id); dao.deleteDebt(id)
+    }
     val debtPayments get() = dao.debtPayments()
     val chats get() = dao.chats()
     val chatMsgs get() = dao.chatMsgs()
     /** Adds a payment; the debt is marked settled when nothing is left, and reopened if a payment is removed. */
-    suspend fun payDebt(d: DebtE, amountMinor: Long, paidSoFar: Long, at: Long = System.currentTimeMillis()) {
-        dao.put(DebtPaymentE(debtId = d.id, amountMinor = amountMinor, occurredAt = at))
+    suspend fun payDebt(d: DebtE, amountMinor: Long, paidSoFar: Long, at: Long = System.currentTimeMillis(), accountId: String? = null) = db.withTransaction {
+        val payment = DebtPaymentE(debtId = d.id, amountMinor = amountMinor, occurredAt = at)
+        dao.put(payment)
+        if (accountId != null) moveForDebt(d, DebtRows.paymentId(d.id, payment.id), true, accountId, amountMinor, at)
         if (paidSoFar + amountMinor >= d.amountMinor) dao.put(d.copy(settled = true))
     }
-    suspend fun removeDebtPayment(d: DebtE, paymentId: String) { dao.deleteDebtPayment(paymentId); if (d.settled) dao.put(d.copy(settled = false)) }
+    suspend fun removeDebtPayment(d: DebtE, paymentId: String) = db.withTransaction {
+        dao.deleteTxn(DebtRows.paymentId(d.id, paymentId))
+        dao.deleteDebtPayment(paymentId); if (d.settled) dao.put(d.copy(settled = false))
+    }
     suspend fun deleteCategory(id: String) {
         dao.clearCategoryOnTxns(id); dao.clearCategoryOnBills(id); dao.clearCategoryOnRecurring(id); dao.deleteBudgetFor(id); dao.deleteCategory(id)
     }
@@ -367,11 +400,13 @@ class Repository(ctx: Context, val prefs: Prefs) {
         dao.put(g.copy(savedMinor = g.savedMinor - take))
     }
 
-    suspend fun payBill(b: BillE, accountId: String, now: LocalDate = Dates.today()) {
-        dao.put(TxnE(id = "fix:" + newId(), accountId = accountId, kind = "expense", amountMinor = b.amountMinor, categoryId = b.categoryId,
+    suspend fun payBill(b: BillE, accountId: String, now: LocalDate = Dates.today()): String {
+        val txnId = "fix:" + newId()
+        dao.put(TxnE(id = txnId, accountId = accountId, kind = "expense", amountMinor = b.amountMinor, categoryId = b.categoryId,
             merchant = b.name, note = "Bill", occurredAt = System.currentTimeMillis(), source = "manual"))
         dao.put(b.copy(lastPaidMonth = Dates.ymKey(now)))
         dao.put(BillEventE(billId = b.id, monthKey = Dates.ymKey(now), status = "paid", amountMinor = b.amountMinor, at = System.currentTimeMillis()))
+        return txnId
     }
 
     /** Leaves this month's bill unpaid on purpose: it stops showing as due, and the history says skipped. */
@@ -383,12 +418,27 @@ class Repository(ctx: Context, val prefs: Prefs) {
 
     val billEvents get() = dao.billEvents()
 
-    suspend fun acceptReview(r: ReviewItemE, accountId: String, categoryId: String?) {
+    /** Takes back a "paid" or "skipped": the bill as it was, without the expense or the history line. */
+    suspend fun unpayBill(before: BillE, txnId: String?, now: LocalDate = Dates.today()) = db.withTransaction {
+        txnId?.let { dao.deleteTxn(it) }
+        dao.deleteBillEvent(before.id, Dates.ymKey(now))
+        dao.put(before)
+    }
+    suspend fun unpayInstalment(before: InstalmentE, txnId: String?) = db.withTransaction {
+        txnId?.let { dao.deleteTxn(it) }
+        dao.put(before)
+    }
+
+    /** False when the payment is in another currency and there is no rate to bring it into [account]. */
+    suspend fun acceptReview(r: ReviewItemE, account: AccountE, currency: String, categoryId: String?): Boolean {
         // A negative review amount is money coming in.
         val income = r.amountMinor < 0
-        dao.put(TxnE(accountId = accountId, kind = if (income) "income" else "expense", amountMinor = kotlin.math.abs(r.amountMinor),
+        val amount = com.aevonex.pursio.engine.exchange(kotlin.math.abs(r.amountMinor), currency, account.currency, prefs.currency,
+            com.aevonex.pursio.engine.Rates.parse(prefs.rates)) ?: return false
+        dao.put(TxnE(accountId = account.id, kind = if (income) "income" else "expense", amountMinor = amount,
             categoryId = categoryId ?: if (income) "c-oinc" else null, merchant = r.merchant, occurredAt = r.receivedAt, source = r.source))
         dao.deleteReview(r.id)
+        return true
     }
     /** Groups of captured payments that look like one payment seen several times (same direction and amount, close in time). */
     suspend fun duplicateGroups(window: Long = 4 * 3_600_000L): List<List<TxnE>> {
@@ -436,15 +486,18 @@ class Repository(ctx: Context, val prefs: Prefs) {
         // One payment often arrives several times: the SMS, the same SMS in Truecaller or Messages, and an email alert.
         // Same direction, same amount, close in time means the same payment, whatever the wording or the merchant.
         val kind = if (p.credit) "income" else "expense"
-        val twin = dao.txnsSince(window).firstOrNull { it.kind == kind && it.amountMinor == p.amountMinor && kotlin.math.abs(it.occurredAt - now) <= DUP_WINDOW }
-        if (twin != null) {
-            if (twin.source != "manual" && twin.merchant.equals("Unknown", true) && merchant != "Unknown") dao.put(twin.copy(merchant = merchant))
+        val twins = dao.txnsSince(window).filter { it.kind == kind && it.amountMinor == p.amountMinor && kotlin.math.abs(it.occurredAt - now) <= DUP_WINDOW }
+        // A captured one settles it; only when all are typed is there a doubt.
+        val twin = twins.firstOrNull { it.source != "manual" } ?: twins.firstOrNull()
+        // Something you typed yourself may be this payment or another one like it: it is neither added nor dropped, you decide in Review.
+        if (twin != null && twin.source != "manual") {
+            if (twin.merchant.equals("Unknown", true) && merchant != "Unknown") dao.put(twin.copy(merchant = merchant))
             return Captured.DUPLICATE
         }
         if (dao.reviewsSince(window).any { it.amountMinor == signed }) return Captured.DUPLICATE
         val account = dao.accountsNow().let { l -> l.firstOrNull { it.currency == (p.currency ?: prefs.currency) } ?: l.firstOrNull() }
         val sameCurrency = p.currency == null || p.currency == prefs.currency
-        if (prefs.autoAdd && account != null && sameCurrency && p.confidence >= com.aevonex.pursio.engine.MessageParser.CONFIDENT) {
+        if (twin == null && prefs.autoAdd && account != null && sameCurrency && p.confidence >= com.aevonex.pursio.engine.MessageParser.CONFIDENT) {
             val cat = if (p.credit) "c-oinc" else dao.lastCategoryFor(merchant) ?: com.aevonex.pursio.engine.MessageParser.guessCategory(merchant)
             dao.put(TxnE(accountId = account.id, kind = if (p.credit) "income" else "expense", amountMinor = p.amountMinor,
                 categoryId = cat, merchant = merchant, occurredAt = now, source = source))
@@ -457,15 +510,18 @@ class Repository(ctx: Context, val prefs: Prefs) {
     suspend fun purgeOldReviews(days: Int = 7) = dao.purgeReviews(System.currentTimeMillis() - days * 86_400_000L)
 
     /**
-     * Stores today's limit. After the first plan is approved and auto-adjust is on, the limit
+     * Stores today's limit. When auto-adjust is on, the limit
      * is kept within 20% of the previous day's limit (rules enforce, AI only proposes).
      * Returns the previous day's limit for the "Limit lowered from" note, or null.
      */
     suspend fun ensureSnapshot(plan: Plan): Pair<Long, Long?> {
         val key = Dates.ymKey(Dates.today()) * 100 + Dates.today().dayOfMonth
+        // A new budget, start day or currency starts afresh: yesterday's limit belongs to the old one.
+        val basis = "${plan.budgetMinor}:${prefs.budgetDay}:${prefs.currency}"
+        if (prefs.limitBasis != basis) { prefs.limitBasis = basis; prefs.limitBasisFrom = key }
         val prev = dao.snapshotBefore(key)
         val raw = plan.dailyLimitMinor
-        val shown = if (prefs.autoAdjust && prefs.planApproved && prev != null && prev.dateKey / 100 == key / 100) BudgetEngine.clampChange(prev.limitMinor, raw) else raw
+        val shown = if (prefs.autoAdjust && prev != null && prev.dateKey >= prefs.limitBasisFrom && com.aevonex.pursio.engine.Period.of(LocalDate.of(prev.dateKey / 10000, prev.dateKey / 100 % 100, prev.dateKey % 100), prefs.budgetDay) == com.aevonex.pursio.engine.Period.of(Dates.today(), prefs.budgetDay)) BudgetEngine.flexibleLimit(prev.limitMinor, plan) else raw
         val reason = if (plan.overPace)
             "Spending is ahead of your pace, so the days left are lower."
         else "You are on or under your pace."
@@ -488,122 +544,97 @@ class Repository(ctx: Context, val prefs: Prefs) {
         }
     }
 
-    suspend fun completeOnboarding(currency: String, accountName: String, openingMinor: Long, monthlyBudgetMinor: Long, demo: Boolean) {
+    suspend fun completeOnboarding(currency: String, accountName: String, openingMinor: Long, monthlyBudgetMinor: Long) {
         prefs.currency = currency
         seedDefaults()
         if (dao.accountCount() == 0) dao.put(AccountE("a-main", accountName.ifBlank { "Cash" }, "cash", currency, openingMinor))
         if (monthlyBudgetMinor > 0) dao.put(BudgetE("b-all", null, monthlyBudgetMinor))
-        if (demo) loadDemo(currency)
-        prefs.demoData = demo
         prefs.onboarded = true
-    }
-
-    /** Deterministic sample month so the app can be explored. Removed by [wipeAll] or "Remove sample data". */
-    suspend fun loadDemo(currency: String) {
-        seedDefaults()
-        if (dao.accountCount() == 0) dao.put(AccountE("a-main", "Cash", "cash", currency, 50_000))
-        dao.put(AccountE("a-bank", "Bank", "bank", currency, 120_000))
-        dao.put(BudgetE("b-all", null, 55_500))
-        dao.put(BudgetE("b-food", "c-food", 12_000))
-        dao.put(BudgetE("b-groc", "c-groc", 15_000))
-        dao.put(BudgetE("b-trans", "c-trans", 8_000))
-        val today = Dates.today()
-        val rnd = Random(42)
-        val shops = listOf("Corner Cafe" to "c-food", "Metro" to "c-trans", "Market" to "c-groc", "Campus Canteen" to "c-food",
-            "Bookshop" to "c-edu", "Pharmacy" to "c-health", "Cinema" to "c-fun", "Bus pass" to "c-trans")
-        for (d in 1..today.dayOfMonth) {
-            val date = today.withDayOfMonth(d)
-            repeat(if (d % 3 == 0) 2 else 1) {
-                val (m, c) = shops[rnd.nextInt(shops.size)]
-                val amt = (300 + rnd.nextInt(2400)).toLong()
-                dao.put(TxnE(id = "demo-$d-$it", accountId = "a-bank", kind = "expense", amountMinor = amt, categoryId = c,
-                    merchant = m, occurredAt = Dates.startOfDay(date) + 43_200_000L + it * 3_600_000L, source = if (it == 0) "notification" else "manual"))
-            }
-        }
-        dao.put(TxnE("demo-salary", "a-bank", "income", 90_000, "c-allow", "Monthly allowance",
-            occurredAt = Dates.startOfDay(today.withDayOfMonth(1)) + 28_800_000L, source = "manual"))
-        dao.put(GoalE("g-laptop", "Laptop", 80_000, 22_500, Dates.startOfDay(today.plusMonths(6))))
-        dao.put(GoalE("g-trip", "Trip home", 30_000, 4_000, Dates.startOfDay(today.plusMonths(4))))
-        dao.put(BillE("bill-rent", "Room rent", 25_000, 5, "c-bills", 0))
-        dao.put(BillE("bill-net", "Internet", 1_800, 12, "c-bills", 0))
-        dao.put(BillE("bill-phone", "Phone plan", 900, 20, "c-bills", 0))
-        dao.put(DebtE("debt-1", "Sam", "lent", 2_000, Dates.startOfDay(today.plusDays(10))))
-        dao.put(ReviewItemE("rev-1", "Payment of 8.40 at Fresh Bakery", System.currentTimeMillis() - 3_600_000, 840, "Fresh Bakery", "notification"))
-        dao.put(ReviewItemE("rev-2", "Card spend 15.00 Metro Rail", System.currentTimeMillis() - 7_200_000, 1500, "Metro Rail", "notification"))
-        dao.put(ReviewItemE("rev-3", "Debit 4.25 Corner Cafe", System.currentTimeMillis() - 10_800_000, 425, "Corner Cafe", "sms"))
     }
 
     suspend fun wipeAll() {
         dao.wipeRecurring(); dao.wipeGroups(); dao.wipeMembers(); dao.wipeSplitExpenses(); dao.wipeSplitShares(); dao.wipeSettlements()
         dao.wipeTxns(); dao.wipeAccounts(); dao.wipeCategories(); dao.wipeBudgets(); dao.wipeGoals()
         dao.wipeBillEvents(); dao.wipeBills(); dao.wipeDebts(); dao.wipeInstalments(); dao.wipeDebtPayments(); dao.wipeChatMsgs(); dao.wipeChats(); dao.wipeReviews(); dao.wipeSnapshots()
-        prefs.onboarded = false; prefs.demoData = false; prefs.planApproved = false
+        prefs.budgetDay = 1; prefs.rates = "{}"; prefs.limitBasis = ""
+        prefs.onboarded = false
     }
 
     // ---- CSV
+    private val CSV_SOURCES = setOf("manual", "recurring", "split", "sms", "notification", "email", "ai", "import")
     suspend fun exportCsv(txns: List<TxnE>, cats: Map<String, CategoryE>, accts: Map<String, AccountE>): String {
-        val sb = StringBuilder("date,kind,amount,currency,account,category,merchant,note,source\n")
-        // A cell that starts with = + - @ would run as a formula in a spreadsheet, so it gets a leading apostrophe.
-        fun q(s: String) = "\"" + (if (s.isNotEmpty() && s[0] in "=+-@\t\r") "'" + s else s).replace("\"", "\"\"") + "\""
+        val sb = StringBuilder(Csv.HEADER + "\n")
         for (t in txns) {
             val a = accts[t.accountId]
             sb.append(Dates.toDate(t.occurredAt)).append(',').append(t.kind).append(',')
-                .append(t.amountMinor).append(',').append(a?.currency ?: "").append(',').append(q(a?.name ?: "")).append(',')
-                .append(q(cats[t.categoryId]?.name ?: "")).append(',').append(q(t.merchant)).append(',').append(q(t.note)).append(',')
-                .append(t.source).append('\n')
+                .append(Money.plain(t.amountMinor, a?.currency ?: prefs.currency)).append(',').append(a?.currency ?: "").append(',').append(Csv.quote(a?.name ?: "")).append(',')
+                .append(Csv.quote(cats[t.categoryId]?.name ?: "")).append(',').append(Csv.quote(t.merchant)).append(',').append(Csv.quote(t.note)).append(',')
+                .append(t.source).append(',').append(Csv.quote(t.id)).append('\n')
         }
         return sb.toString()
     }
 
-    /** Imports rows in the same shape as [exportCsv]. Returns how many were added. */
-    suspend fun importCsv(text: String, accountId: String, cats: List<CategoryE>): Int {
-        var n = 0
+    /**
+     * Imports rows in the same shape as [exportCsv]. Each row goes to the account it names, which is made if
+     * it does not exist yet; a row without one goes to [fallbackAccountId]. Returns how many were added.
+     *
+     * A row with an id keeps it, which keeps a transfer's two halves, goal and debt money and bill payments
+     * what they were; an id already here is skipped. Rows without one (older files, or typed by hand) are
+     * matched against what is here, and a transfer is only taken when both of its halves are in the file.
+     */
+    suspend fun importCsv(text: String, fallbackAccountId: String, cats: List<CategoryE>): Int = db.withTransaction {
         val byName = cats.associateBy { it.name.lowercase() }
-        val seen = dao.allTxnE().filter { it.accountId == accountId }
-            .map { Triple(Dates.toDate(it.occurredAt).toString() + it.kind + it.amountMinor, it.merchant.lowercase(), 0) }.toMutableSet()
-        for (line in csvRecords(text).drop(1)) {
+        val accounts = dao.allAccountE().toMutableList()
+        val records = Csv.records(text)
+        val header = records.firstOrNull().orEmpty()
+        val here = dao.allTxnE()
+        val ids = here.map { it.id }.toMutableSet()
+        fun key(t: TxnE) = listOf(t.accountId, Dates.toDate(t.occurredAt).toString(), t.kind, t.amountMinor.toString(), t.merchant.lowercase())
+        val unmatched = here.groupingBy { key(it) }.eachCount().toMutableMap()
+        /** True when an entry already here accounts for this row; each one accounts for only one. */
+        fun alreadyHere(t: TxnE): Boolean {
+            val left = unmatched[key(t)] ?: return false
+            if (left == 0) return false
+            unmatched[key(t)] = left - 1
+            return true
+        }
+        val keyed = ArrayList<TxnE>(); val plain = ArrayList<TxnE>()
+        for (line in records.drop(1)) {
             if (line.isBlank()) continue
-            val f = splitCsv(line)
+            val f = Csv.cells(line)
             if (f.size < 7) continue
-            val date = runCatching { LocalDate.parse(f[0]) }.getOrNull() ?: continue
-            val amt = f[2].toLongOrNull()?.takeIf { it > 0 } ?: continue
-            val kind = f[1].ifBlank { "expense" }.takeIf { it == "expense" || it == "income" } ?: continue
-            fun unq(s: String) = if (s.length > 1 && s[0] == '\'' && s[1] in "=+-@\t\r") s.substring(1) else s
-            if (!seen.add(Triple(date.toString() + kind + amt, unq(f[6]).take(200).lowercase(), 0))) continue
-            dao.put(TxnE(accountId = accountId, kind = kind, amountMinor = amt,
-                categoryId = byName[f[5].lowercase()]?.id, merchant = unq(f[6]).take(200), note = unq(f.getOrElse(7) { "" }).take(500),
-                occurredAt = Dates.startOfDay(date) + 43_200_000L, source = "import"))
-            n++
+            val date = runCatching { LocalDate.parse(f[0].trim()) }.getOrNull() ?: continue
+            val kind = f[1].trim().ifBlank { "expense" }.takeIf { it in listOf("expense", "income", "transfer_in", "transfer_out") } ?: continue
+            val currency = f[3].trim().uppercase().ifBlank { prefs.currency }
+            val amt = Csv.amount(f[2], currency, header) ?: continue
+            val name = Csv.unquoteFormula(f[4]).trim().take(40)
+            val account = if (name.isEmpty()) accounts.firstOrNull { it.id == fallbackAccountId } ?: continue
+                else accounts.filter { it.name.equals(name, true) && it.currency == currency }.minByOrNull { it.archived }
+                    ?: AccountE(name = name, type = "bank", currency = currency).also { dao.put(it); accounts.add(it) }
+            val id = f.getOrElse(9) { "" }.trim().take(120)
+            val source = f.getOrElse(8) { "" }.trim().takeIf { id.isNotEmpty() && it in CSV_SOURCES } ?: "import"
+            val row = TxnE(accountId = account.id, kind = kind, amountMinor = amt,
+                categoryId = byName[Csv.unquoteFormula(f[5]).lowercase()]?.id, merchant = Csv.unquoteFormula(f[6]).take(200),
+                note = Csv.unquoteFormula(f.getOrElse(7) { "" }).take(500), occurredAt = Dates.startOfDay(date) + 43_200_000L, source = source)
+            if (id.isEmpty()) plain.add(row) else keyed.add(row.copy(id = id))
         }
-        return n
-    }
-
-    /** Splits the file into records, keeping line breaks that sit inside quoted cells. */
-    private fun csvRecords(text: String): List<String> {
-        val out = ArrayList<String>(); val sb = StringBuilder(); var inQ = false
-        for (ch in text) {
-            when {
-                ch == '"' -> { inQ = !inQ; sb.append(ch) }
-                (ch == '\n' || ch == '\r') && !inQ -> { if (sb.isNotEmpty()) { out.add(sb.toString()); sb.clear() } }
-                else -> sb.append(ch)
-            }
+        // A debt payment that was removed here stays removed: its money without the record would not add up.
+        val owed = dao.allDebtE().map { it.id }.toSet()
+        val payments = dao.allDebtPaymentE().map { DebtRows.paymentId(it.debtId, it.id) }.toSet()
+        var n = 0
+        for (row in keyed) {
+            val debt = DebtRows.debtId(row.id)
+            if (debt != null && debt in owed && row.id != DebtRows.principalId(debt) && row.id !in payments) continue
+            if (ids.add(row.id)) { restoreTxn(row); n++ }
         }
-        if (sb.isNotEmpty()) out.add(sb.toString())
-        return out
-    }
-
-    private fun splitCsv(line: String): List<String> {
-        val out = ArrayList<String>(); val sb = StringBuilder(); var inQ = false; var i = 0
-        while (i < line.length) {
-            val ch = line[i]
-            when {
-                inQ && ch == '"' && i + 1 < line.length && line[i + 1] == '"' -> { sb.append('"'); i++ }
-                ch == '"' -> inQ = !inQ
-                ch == ',' && !inQ -> { out.add(sb.toString()); sb.clear() }
-                else -> sb.append(ch)
-            }
-            i++
+        for (row in plain.filter { !it.kind.startsWith("transfer") }) if (!alreadyHere(row)) { dao.put(row); n++ }
+        val arriving = plain.filter { it.kind == "transfer_in" }.toMutableList()
+        for (out in plain.filter { it.kind == "transfer_out" }) {
+            val match = arriving.firstOrNull { it.amountMinor == out.amountMinor && it.occurredAt == out.occurredAt && it.accountId != out.accountId } ?: continue
+            arriving.remove(match)
+            if (alreadyHere(out)) { alreadyHere(match); continue }
+            dao.put(out); dao.put(match.copy(id = out.id + "-in")); n += 2
         }
-        out.add(sb.toString()); return out
+        n
     }
 }

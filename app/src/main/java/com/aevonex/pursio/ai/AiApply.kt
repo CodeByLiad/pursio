@@ -23,6 +23,7 @@ suspend fun MainVm.aiData(): AiData {
         dao.allInstalmentE(), dao.allRecurringE(), dao.allDebtE(),
         dao.allDebtPaymentE().groupBy { it.debtId }.mapValues { e -> e.value.sumOf { it.amountMinor } },
         dao.allGroupE(), dao.allMemberE(), txns,
+        budgetDay = prefs.budgetDay,
     )
 }
 
@@ -57,7 +58,7 @@ suspend fun MainVm.applyAiAction(a: JSONObject): String? {
             val code = AiActions.currencyCode(a)!!
             if (code != cur) {
                 d.accounts.filter { it.currency == cur }.forEach { repo.saveAccount(it.copy(currency = code)) }
-                edit { currency = code }
+                edit { currency = code; rates = "{}" }
             }
         }
         "account" -> {
@@ -111,7 +112,7 @@ suspend fun MainVm.applyAiAction(a: JSONObject): String? {
         }
         "tag_budget" -> {
             val cat = tag(AiActions.text(a, "tag"), "expense")!!
-            repo.setCategoryBudget(cat.id, AiActions.monthly(a, cur, month) ?: 0L, repo.dao.allBudgetE())
+            repo.setCategoryBudget(cat.id, AiActions.monthly(a, cur, YearMonth.from(com.aevonex.pursio.engine.Period.of(d.today, d.budgetDay).start), d.budgetDay) ?: 0L, repo.dao.allBudgetE())
         }
         "budget" -> {
             val budgets = repo.dao.allBudgetE()
@@ -140,7 +141,9 @@ suspend fun MainVm.applyAiAction(a: JSONObject): String? {
             val who = AiActions.text(a, "person")
             val debt = d.debts.filter { !it.settled }.named(who) { it.person } ?: return "There is no open debt with $who."
             val paid = d.debtPaid[debt.id] ?: 0L
-            repo.payDebt(debt, money().coerceAtMost(debt.amountMinor - paid), paid)
+            // A loan that moved money is paid back through the same account.
+            val through = repo.dao.txnsWithId(com.aevonex.pursio.engine.DebtRows.principalId(debt.id)).firstOrNull()?.accountId
+            repo.payDebt(debt, money().coerceAtMost(debt.amountMinor - paid), paid, accountId = through)
         }
         "pay", "skip" -> {
             val skip = AiActions.type(a) == "skip"

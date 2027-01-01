@@ -155,7 +155,7 @@ private fun rememberAiData(vm: MainVm): AiData {
     val accounts by vm.accounts.collectAsState(); val cats by vm.categories.collectAsState(); val budgets by vm.budgets.collectAsState()
     val goals by vm.goals.collectAsState(); val bills by vm.bills.collectAsState(); val plans by vm.instalments.collectAsState()
     val repeats by vm.recurring.collectAsState(); val txns by vm.allTxns.collectAsState()
-    return AiData(st.currency, day, accounts = accounts, categories = cats, budgets = budgets, goals = goals, bills = bills, plans = plans, repeats = repeats, txns = txns)
+    return AiData(st.currency, day, accounts = accounts, categories = cats, budgets = budgets, goals = goals, bills = bills, plans = plans, repeats = repeats, txns = txns, budgetDay = st.budgetDay)
 }
 
 private val suggestions = listOf("How much can I spend today?", "Why is my limit lower today?", "How much should I save each month for my goal?", "Where am I overspending?")

@@ -53,15 +53,19 @@ import androidx.biometric.BiometricManager
 class MainActivity : FragmentActivity() {
     /** The goal a tapped reminder asked for, until the app is unlocked and can show it. */
     private val wantedGoal = mutableStateOf<String?>(null)
+    /** "expense" or "income", asked for by a home-screen shortcut or the widget. */
+    private val wantedEntry = mutableStateOf<String?>(null)
+    private fun shortcutKind(intent: android.content.Intent) = when (intent.action) { ACTION_EXPENSE -> "expense"; ACTION_INCOME -> "income"; else -> null }
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         intent.getStringExtra(EXTRA_GOAL)?.let { wantedGoal.value = it }
+        shortcutKind(intent)?.let { wantedEntry.value = it }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) wantedGoal.value = intent.getStringExtra(EXTRA_GOAL)
+        if (savedInstanceState == null) { wantedGoal.value = intent.getStringExtra(EXTRA_GOAL); wantedEntry.value = shortcutKind(intent) }
         enableEdgeToEdge()
         setContent {
             val vm: MainVm = viewModel()
@@ -69,8 +73,13 @@ class MainActivity : FragmentActivity() {
             PursioTheme(st.themeFamily, st.themeMode) {
                 Box(Modifier.fillMaxSize().background(PT.c.bg)) {
                     com.aevonex.pursio.ui.components.ReceiptCapture(vm)
+                    com.aevonex.pursio.ui.components.FileJobs(vm)
                     if (!st.onboarded) OnboardingScreen(vm) else Locked(vm) {
                         AppRoot(vm)
+                        com.aevonex.pursio.ui.components.RestoreDialog(vm)
+                        LaunchedEffect(wantedEntry.value) {
+                            wantedEntry.value?.let { vm.newKind = it; vm.editSheet.value = null; vm.moneySheet.value = ""; wantedEntry.value = null }
+                        }
                         LaunchedEffect(wantedGoal.value) {
                             wantedGoal.value?.let { vm.editSheet.value = "goal/$it"; wantedGoal.value = null; com.aevonex.pursio.capture.Reminders.clearNudge(applicationContext) }
                         }
@@ -91,7 +100,11 @@ class MainActivity : FragmentActivity() {
             val obs = LifecycleEventObserver { _, e ->
                 if (e == Lifecycle.Event.ON_START) vm.refreshDay()
                 if (e == Lifecycle.Event.ON_STOP) leftAt = System.currentTimeMillis()
-                if (e == Lifecycle.Event.ON_START && st.lockEnabled && leftAt > 0 && System.currentTimeMillis() - leftAt >= st.lockAfterSec * 1000L) locked = true
+                if (e == Lifecycle.Event.ON_START) {
+                    if (st.lockEnabled && leftAt > 0 && System.currentTimeMillis() - leftAt >= st.lockAfterSec * 1000L) locked = true
+                    // One absence is judged once: re-adding this observer replays ON_START.
+                    leftAt = 0L
+                }
             }
             owner.lifecycle.addObserver(obs); onDispose { owner.lifecycle.removeObserver(obs) }
         }
@@ -124,6 +137,8 @@ class MainActivity : FragmentActivity() {
 }
 
 const val EXTRA_GOAL = "goal"
+const val ACTION_EXPENSE = "com.aevonex.pursio.ADD_EXPENSE"
+const val ACTION_INCOME = "com.aevonex.pursio.ADD_INCOME"
 
 /**
  * Switching between the four tabs. They are siblings, so nothing slides sideways: the outgoing
@@ -178,7 +193,10 @@ private fun AppRoot(vm: MainVm) {
             // Money set aside for a goal is changed on the goal, so its saved total stays right.
             r.startsWith("tx/") -> r.removePrefix("tx/").let { id ->
                 val goal = GoalStamps.goalId(id)?.takeIf { g -> vm.goals.value.any { it.id == g } }
-                if (goal != null) vm.editSheet.value = "goal/$goal" else vm.moneySheet.value = id
+                // A split's rows are changed on the split, so what people owe stays right.
+                val owner = vm.ownerRoute(id)
+                if (owner != null) go(owner)
+                else if (goal != null) vm.editSheet.value = "goal/$goal" else vm.moneySheet.value = id
             }
             r == "budget" || r.substringBefore('/') in sheetKinds -> vm.editSheet.value = r
             else -> nav.navigate(r) { launchSingleTop = true }
@@ -238,6 +256,9 @@ private fun AppRoot(vm: MainVm) {
         AnimatedVisibility(route == "home", Modifier.fillMaxSize(), enter = fadeIn(tween(160)), exit = fadeOut(tween(100))) {
             AiButton({ go("ai") }, st.let { vm.prefs.aiButtonSide }, vm.prefs.aiButtonY, { side, y -> vm.prefs.aiButtonSide = side; vm.prefs.aiButtonY = y }, Modifier.fillMaxSize())
         }
+        val undo by vm.undo.collectAsState()
+        androidx.compose.runtime.LaunchedEffect(undo) { if (undo != null) { kotlinx.coroutines.delay(6000); vm.undo.value = null } }
+        undo?.let { u -> com.aevonex.pursio.ui.components.UndoBar(u.message, { vm.runUndo() }, Modifier.align(androidx.compose.ui.Alignment.TopCenter)) }
         val cheer by vm.cheer.collectAsState()
         cheer?.let { CheerScreen(vm, it) }
     }

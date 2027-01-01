@@ -60,14 +60,14 @@ fun OnboardingScreen(vm: MainVm) {
     var acct by rememberSaveable { mutableStateOf("Cash") }
     var opening by rememberSaveable { mutableStateOf("") }
     val last = 3
-    fun finish(demo: Boolean) {
+    fun finish() {
         val b = Money.parse(budget, cur) ?: 0L
-        vm.finishOnboarding(cur, acct.ifBlank { "Cash" }, Money.parse(opening.ifBlank { "0" }, cur) ?: 0L, b, demo)
+        vm.finishOnboarding(cur, acct.ifBlank { "Cash" }, Money.parse(opening.ifBlank { "0" }, cur) ?: 0L, b)
     }
     Column(Modifier.fillMaxSize().background(t.bg).statusBarsPadding().navigationBarsPadding().imePadding().padding(24.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) { repeat(last + 1) { i -> Box(Modifier.height(4.dp).width(if (i == step) 24.dp else 12.dp).clip(RoundedCornerShape(2.dp)).background(if (i <= step) t.pri else t.line)) } }
-            TextAction("Skip") { if (step < last) step++ else finish(false) }
+            TextAction("Skip") { if (step < last) step++ else finish() }
         }
         Spacer(Modifier.height(32.dp))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -92,11 +92,10 @@ fun OnboardingScreen(vm: MainVm) {
                 else -> {
                     Text("Ready", color = t.tx, style = MaterialTheme.typography.headlineMedium)
                     Text("Auto-capture from notifications and messages, AI planning and sync are optional and off by default. You can turn them on in Settings and More.", color = t.mut, style = MaterialTheme.typography.bodyLarge)
-                    GhostButton("Explore with sample data first", { finish(true) }, Modifier.fillMaxWidth())
                 }
             }
         }
         val valid = when (step) { 1 -> cur.length == 3 && runCatching { java.util.Currency.getInstance(cur) }.isSuccess; 2 -> budget.isEmpty() || Money.parse(budget, cur) != null; else -> true }
-        PrimaryButton(if (step < last) "Continue" else "Start", { if (step < last) step++ else finish(false) }, enabled = valid)
+        PrimaryButton(if (step < last) "Continue" else "Start", { if (step < last) step++ else finish() }, enabled = valid)
     }
 }

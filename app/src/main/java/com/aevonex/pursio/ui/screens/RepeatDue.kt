@@ -26,7 +26,8 @@ import java.time.LocalDate
 internal fun rememberRepeatDue(vm: MainVm): Pair<RecurringE, LocalDate>? {
     val list by vm.recurring.collectAsState()
     val today = Dates.today()
-    return list.mapNotNull { r -> vm.repo.dueDate(r, today)?.let { r to it } }.minByOrNull { it.second }
+    val open by vm.accounts.collectAsState()
+    return list.filter { r -> open.any { it.id == r.accountId } }.mapNotNull { r -> vm.repo.dueDate(r, today)?.let { r to it } }.minByOrNull { it.second }
 }
 
 /** "Salary is due today. Did it arrive?" Nothing is added to the balance until the user says yes. */

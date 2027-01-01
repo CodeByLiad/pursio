@@ -225,15 +225,19 @@ How to work:
     fun days(a: JSONObject): Set<DayOfWeek> = a.optJSONArray("days")?.let { arr -> (0 until arr.length()).mapNotNull { weekdays[arr.optString(it).trim().take(3).uppercase()] }.toSet() }.orEmpty()
 
     /** How many times in [month] a cost "per day" on [days] happens; every day when none are named. */
-    fun timesIn(month: YearMonth, days: Set<DayOfWeek>): Int =
-        if (days.isEmpty()) month.lengthOfMonth() else (1..month.lengthOfMonth()).count { month.atDay(it).dayOfWeek in days }
+    fun timesIn(month: YearMonth, days: Set<DayOfWeek>, startDay: Int = 1): Int {
+        // The budget month may start on salary day rather than the 1st.
+        val start = month.atDay(startDay.coerceIn(1, 28))
+        val length = java.time.temporal.ChronoUnit.DAYS.between(start, start.plusMonths(1)).toInt()
+        return if (days.isEmpty()) length else (0 until length).count { start.plusDays(it.toLong()).dayOfWeek in days }
+    }
 
     /** A tag budget turned into this month's figure: per day and per week are multiplied out by the app. */
-    fun monthly(a: JSONObject, currency: String, month: YearMonth): Long? {
+    fun monthly(a: JSONObject, currency: String, month: YearMonth, startDay: Int = 1): Long? {
         val each = amount(a, "amount", currency) ?: return null
         return when (text(a, "per").lowercase()) {
-            "day" -> each * timesIn(month, days(a))
-            "week" -> BigDecimal.valueOf(each).multiply(BigDecimal.valueOf(month.lengthOfMonth().toLong())).divide(BigDecimal.valueOf(7), 0, RoundingMode.HALF_UP).toLong()
+            "day" -> each * timesIn(month, days(a), startDay)
+            "week" -> BigDecimal.valueOf(each).multiply(BigDecimal.valueOf(timesIn(month, emptySet(), startDay).toLong())).divide(BigDecimal.valueOf(7), 0, RoundingMode.HALF_UP).toLong()
             else -> each
         }
     }
@@ -250,7 +254,9 @@ How to work:
     fun findEntry(a: JSONObject, d: AiData): TxnE? {
         val name = text(a, "name"); val amt = amount(a, "amount", d.currency); val on = date(a)
         if (name.isEmpty() && amt == null) return null
+        // Debt and split money is changed where it belongs, or the record and the account would disagree.
         return d.txns.filter { t ->
+            !com.aevonex.pursio.engine.DebtRows.isDebtTxn(t.id) && !t.id.startsWith("sp-") && !t.id.startsWith("st-") &&
             (amt == null || t.amountMinor == amt) && (on == null || Dates.toDate(t.occurredAt) == on) &&
                 (name.isEmpty() || t.merchant.contains(name, true) || t.note.contains(name, true) || d.categories.firstOrNull { it.id == t.categoryId }?.name.equals(name, true))
         }.maxByOrNull { it.occurredAt }
@@ -323,11 +329,11 @@ How to work:
             "dps" -> "DPS: $name, $amt a month for ${a.optInt("months")} months"
             "fdr" -> "FDR: $name, $amt for ${a.optInt("months")} months"
             "tag_budget" -> {
-                val month = YearMonth.from(d.today)
-                val total = monthly(a, cur, month)
+                val month = YearMonth.from(com.aevonex.pursio.engine.Period.of(d.today, d.budgetDay).start)
+                val total = monthly(a, cur, month, d.budgetDay)
                 val tag = text(a, "tag")
                 if (total == null) "Remove the $tag limit" else when (text(a, "per").lowercase()) {
-                    "day" -> "$tag ${money(total)} this month ($amt \u00d7 ${timesIn(month, days(a))} days)"
+                    "day" -> "$tag ${money(total)} this month ($amt \u00d7 ${timesIn(month, days(a), d.budgetDay)} days)"
                     "week" -> "$tag ${money(total)} this month ($amt a week)"
                     else -> "$tag limit ${money(total)} a month"
                 }
@@ -376,7 +382,7 @@ How to work:
                 "repeat" -> (if (text(a, "kind") == "income") income else fixed)[name] = amt!!
                 "bill", "emi" -> fixed[name] = amt!!
                 "dps" -> savings[name] = amt!!
-                "tag_budget" -> monthly(a, cur, month).let { if (it == null) tags.remove(k(text(a, "tag"))) else tags[k(text(a, "tag"))] = it }
+                "tag_budget" -> monthly(a, cur, YearMonth.from(com.aevonex.pursio.engine.Period.of(d.today, d.budgetDay).start), d.budgetDay).let { if (it == null) tags.remove(k(text(a, "tag"))) else tags[k(text(a, "tag"))] = it }
                 "budget" -> total = amt
                 "delete" -> { fixed.remove(name); income.remove(name) }
             }

@@ -20,8 +20,6 @@ class Prefs(ctx: Context) {
     /** system | light | dark */
     var themeMode: String get() = p.getString("themeMode", "system") ?: "system"; set(v) = p.edit().putString("themeMode", v).apply()
     var autoAdjust: Boolean get() = p.getBoolean("autoAdjust", true); set(v) = p.edit().putBoolean("autoAdjust", v).apply()
-    var planApproved: Boolean get() = p.getBoolean("planApproved", false); set(v) = p.edit().putBoolean("planApproved", v).apply()
-    var demoData: Boolean get() = p.getBoolean("demoData", false); set(v) = p.edit().putBoolean("demoData", v).apply()
     var aiMode: String get() = p.getString("aiMode", "none") ?: "none"; set(v) = p.edit().putString("aiMode", v).apply()
     var aiBaseUrl: String get() = p.getString("aiBaseUrl", "https://api.openai.com/v1") ?: ""; set(v) = p.edit().putString("aiBaseUrl", v).apply()
     var aiModel: String get() = p.getString("aiModel", "gpt-4o-mini") ?: ""; set(v) = p.edit().putString("aiModel", v).apply()
@@ -42,6 +40,11 @@ class Prefs(ctx: Context) {
     var goalNudgeMinute: Int get() = p.getInt("goalNudgeMin", 20 * 60 + 30); set(v) = p.edit().putInt("goalNudgeMin", v.coerceIn(0, 1439)).apply()
     /** Changes whenever the profile picture is set or removed; 0 means none. */
     var avatarVersion: Long get() = p.getLong("avatarV", 0L); set(v) = p.edit().putLong("avatarV", v).apply()
+    /** The day of the month the budget starts over: 1, or salary day. */
+    var budgetDay: Int get() = p.getInt("budgetDay", 1); set(v) = p.edit().putInt("budgetDay", v).apply()
+    /** What the daily limit was worked out from, and since which day: see ensureSnapshot. */
+    var limitBasis: String get() = p.getString("limitBasis", "") ?: ""; set(v) = p.edit().putString("limitBasis", v).apply()
+    var limitBasisFrom: Int get() = p.getInt("limitBasisFrom", 0); set(v) = p.edit().putInt("limitBasisFrom", v).apply()
     /** Exchange rates the user typed in: JSON map of currency code to how many units of the home currency one unit is worth. */
     var rates: String get() = p.getString("rates", "{}") ?: "{}"; set(v) = p.edit().putString("rates", v).apply()
     var profileName: String get() = p.getString("profileName", "") ?: ""; set(v) = p.edit().putString("profileName", v.trim().take(30)).apply()
